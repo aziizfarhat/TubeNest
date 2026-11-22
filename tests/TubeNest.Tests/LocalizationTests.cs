@@ -1,0 +1,167 @@
+using System.ComponentModel;
+using System.Reflection;
+using TubeNest.Infrastructure;
+using TubeNest.Services.Localization;
+
+namespace TubeNest.Tests;
+
+public class LocalizationTests
+{
+    private static IReadOnlyList<LanguageCatalog> LoadCatalogs() =>
+        LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly);
+
+    private static LanguageCatalog Catalog(string code, params (string Key, string Value)[] entries) =>
+        new(
+            new LanguageInfo(code, code.ToUpperInvariant(), code),
+            entries.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal));
+
+    [Fact]
+    public void Embedded_catalogs_contain_english_and_french()
+    {
+        var codes = LoadCatalogs().Select(catalog => catalog.Info.Code).ToArray();
+
+        Assert.Contains("en", codes);
+        Assert.Contains("fr", codes);
+    }
+
+    [Fact]
+    public void Every_language_defines_the_same_keys_as_english()
+    {
+        var catalogs = LoadCatalogs();
+        var englishKeys = catalogs.Single(c => c.Info.Code == "en").Strings.Keys.ToHashSet(StringComparer.Ordinal);
+
+        foreach (var catalog in catalogs.Where(c => c.Info.Code != "en"))
+        {
+            var missing = englishKeys.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
+            var extra = catalog.Strings.Keys.Except(englishKeys, StringComparer.Ordinal).ToArray();
+
+            Assert.True(missing.Length == 0, $"{catalog.Info.Code} is missing keys: {string.Join(", ", missing)}");
+            Assert.True(extra.Length == 0, $"{catalog.Info.Code} has unknown keys: {string.Join(", ", extra)}");
+        }
+    }
+
+    [Fact]
+    public void Language_metadata_is_exposed_for_the_selector()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        Assert.Equal(new[] { "en", "fr" }, service.AvailableLanguages.Select(info => info.Code));
+        Assert.Equal("Français", service.AvailableLanguages.Single(info => info.Code == "fr").NativeName);
+    }
+
+    [Fact]
+    public void Get_returns_the_value_of_the_current_language()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        Assert.Equal("Welcome to TubeNest", service.Get("Welcome.Title"));
+
+        service.SetLanguage("fr");
+
+        Assert.Equal("fr", service.CurrentLanguage);
+        Assert.Equal("Bienvenue dans TubeNest", service.Get("Welcome.Title"));
+    }
+
+    [Fact]
+    public void Existing_entries_update_in_place_and_notify()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+        var entry = service["Welcome.Title"];
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)entry).PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        service.SetLanguage("fr");
+
+        Assert.Same(entry, service["Welcome.Title"]);
+        Assert.Equal("Bienvenue dans TubeNest", entry.Value);
+        Assert.Contains("Value", changed);
+    }
+
+    [Fact]
+    public void LanguageChanged_is_raised_once_per_effective_switch()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+        var raised = 0;
+        service.LanguageChanged += (_, _) => raised++;
+
+        service.SetLanguage("fr");
+        service.SetLanguage("fr");
+        service.SetLanguage("en");
+
+        Assert.Equal(2, raised);
+    }
+
+    [Fact]
+    public void Missing_translation_falls_back_to_english_then_to_the_key()
+    {
+        var service = new LocalizationService(new[]
+        {
+            Catalog("en", ("Only.English", "English text")),
+            Catalog("fr", ("Shared", "Partagé")),
+        });
+
+        service.SetLanguage("fr");
+
+        Assert.Equal("Partagé", service.Get("Shared"));
+        Assert.Equal("English text", service.Get("Only.English"));
+        Assert.Equal("Unknown.Key", service.Get("Unknown.Key"));
+    }
+
+    [Fact]
+    public void Unknown_language_is_rejected()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        Assert.Throws<ArgumentException>(() => service.SetLanguage("de"));
+    }
+
+    [Fact]
+    public void Fallback_language_is_required()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new LocalizationService(new[] { Catalog("fr", ("A", "B")) }));
+    }
+
+    [Fact]
+    public void Parse_rejects_malformed_json()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() =>
+            LanguageCatalogProvider.Parse("{ not json", "broken.json"));
+
+        Assert.Contains("broken.json", exception.Message);
+    }
+
+    [Fact]
+    public void Parse_rejects_a_catalog_without_strings()
+    {
+        const string json = """{ "language": { "code": "de" }, "strings": {} }""";
+
+        Assert.Throws<InvalidDataException>(() => LanguageCatalogProvider.Parse(json, "de.json"));
+    }
+
+    [Fact]
+    public void Parse_reads_metadata_and_strings()
+    {
+        const string json = """
+            {
+              "language": { "code": "es", "displayName": "Spanish", "nativeName": "Español" },
+              "strings": { "Hello": "Hola" }
+            }
+            """;
+
+        var catalog = LanguageCatalogProvider.Parse(json, "es.json");
+
+        Assert.Equal("es", catalog.Info.Code);
+        Assert.Equal("Español", catalog.Info.NativeName);
+        Assert.Equal("Hola", catalog.Strings["Hello"]);
+    }
+
+    [Fact]
+    public void Catalog_resources_are_embedded_with_the_expected_names()
+    {
+        var names = typeof(AppInfo).Assembly.GetManifestResourceNames();
+
+        Assert.Contains("TubeNest.Resources.Languages.en.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.fr.json", names);
+    }
+}

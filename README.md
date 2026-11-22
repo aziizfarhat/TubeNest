@@ -1,0 +1,119 @@
+# TubeNest
+
+**Your Personal YouTube Channel Library** — version **0.1.0**
+
+TubeNest is a cross-platform desktop application for organising YouTube channels by topic.
+It is a personal library, not a player: add channels, sort them into categories, search them,
+and keep everything on your own machine.
+
+- Works **offline** — your library is local JSON data.
+- **No account required** — no Google login, no OAuth.
+- **API key optional** — paste a channel URL and add it manually at any time.
+- **English and French** — switch language instantly, no restart.
+- **Light, dark or system theme.**
+
+> **Status: Phase 1 of 10 complete.** This build contains the application shell,
+> localization and theming infrastructure. The channel library, categories, search,
+> import/export and publishing profiles arrive in later phases. See
+> [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+
+![TubeNest shell, light theme](docs/screenshots/shell-light-en.png)
+
+![TubeNest shell, dark theme, French](docs/screenshots/shell-dark-fr.png)
+
+## What works today (0.1.0, Phase 1)
+
+| Capability | State |
+|---|---|
+| Avalonia shell with sidebar and content area | Working |
+| MVVM with a single composition root (DI) | Working |
+| Localization from embedded JSON catalogs | Working |
+| Instant language switching (English / French) | Working |
+| Light / dark / system themes from theme resources | Working |
+| Centralized color tokens (no colors in views) | Working |
+| Automated test suite (unit + headless UI) | Working, 31 tests |
+
+Everything listed as "working" is implemented and covered by tests. Nothing in the UI is a
+placeholder button.
+
+## Planned features
+
+Channel library with manual and API-assisted add · 18 built-in categories plus custom ones ·
+search, filters, favorites, sorting · grid and list views with drag-and-drop ·
+local avatar cache · JSON autosave with corruption recovery · ZIP import/export ·
+API key settings · publish profiles for Windows, Linux and macOS.
+
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Windows x64 | **Verified** — built and run on Windows 10/11 |
+| Linux x64 | *Unverified* — expected to work, not yet tested |
+| macOS x64 | *Unverified* — expected to work, not yet tested |
+| macOS ARM64 | *Unverified* — expected to work, not yet tested |
+
+Publish profiles are added in Phase 10. Until a platform has actually been run, it is
+documented as unverified.
+
+## Requirements
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (LTS) — the project pins SDK `10.0.401`
+  via `global.json` with `rollForward: latestFeature`.
+- No database, no external service, no API key needed to build or run.
+
+## Build and run
+
+```powershell
+# from the repository root
+dotnet restore
+dotnet build TubeNest.sln
+dotnet run --project src/TubeNest/TubeNest.csproj
+```
+
+### Tests
+
+```powershell
+dotnet test TubeNest.sln
+```
+
+The suite includes headless Avalonia UI tests, so it needs no display server and no network.
+
+## Project layout
+
+```
+TubeNest.sln
+src/TubeNest/
+  App.axaml(.cs)          application entry, resources and styles
+  Program.cs              Avalonia bootstrap
+  Infrastructure/         composition root, app metadata
+  Models/                 data models (later phases)
+  ViewModels/             MVVM view models
+  Views/                  XAML views
+  Services/               Localization, Themes (more in later phases)
+  Resources/Languages/    en.json, fr.json — embedded catalogs
+  Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces)
+  Helpers/                {loc:Tr} markup extension
+tests/TubeNest.Tests/     xUnit v3 tests, including headless UI tests
+docs/                     architecture notes and screenshots
+```
+
+## Adding a language
+
+1. Copy `src/TubeNest/Resources/Languages/en.json` to `<code>.json`.
+2. Translate the `strings` values and update `language.code`, `displayName` and `nativeName`.
+3. Build. The language appears in the selector automatically — no code change.
+
+A test fails if a catalog is missing keys that exist in English, or defines unknown keys.
+
+## Data and privacy
+
+TubeNest stores its data in the OS application-data directory. No telemetry is sent anywhere.
+When the YouTube Data API is used, it is with **your own** API key, stored in a separate
+`secrets.json` that is never committed, exported or included in backups. A desktop API key
+cannot be fully secret; restrict the key in Google Cloud and monitor its quota.
+
+## Documentation
+
+- [DEVELOPMENT.md](DEVELOPMENT.md) — phase status, build/test results, known issues
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — structure and design decisions
+- [AGENTS.md](AGENTS.md) — permanent project rules

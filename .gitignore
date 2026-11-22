@@ -1,0 +1,39 @@
+## Build output
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+
+## Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+
+## Test results
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+coverage*.json
+coverage*.xml
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+## OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## TubeNest local data / secrets — never commit
+secrets.json
+*.secrets.json
+data/

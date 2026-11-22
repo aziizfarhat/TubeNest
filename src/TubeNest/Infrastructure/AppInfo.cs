@@ -1,0 +1,27 @@
+using System.Reflection;
+
+namespace TubeNest.Infrastructure;
+
+/// <summary>Static facts about the application.</summary>
+public static class AppInfo
+{
+    /// <summary>Product name used for folders and diagnostics (never shown as UI text).</summary>
+    public const string ProductName = "TubeNest";
+
+    /// <summary>Semantic version without build metadata, for example <c>0.1.0</c>.</summary>
+    public static string Version { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        var assembly = typeof(AppInfo).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+        }
+
+        var metadataSeparator = informational.IndexOf('+');
+        return metadataSeparator >= 0 ? informational[..metadataSeparator] : informational;
+    }
+}

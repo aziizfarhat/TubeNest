@@ -1,0 +1,27 @@
+{
+  "language": {
+    "code": "fr",
+    "displayName": "French",
+    "nativeName": "Français"
+  },
+  "strings": {
+    "App.Name": "TubeNest",
+    "App.Tagline": "Votre bibliothèque personnelle de chaînes YouTube",
+
+    "Common.Version": "Version",
+
+    "Welcome.Eyebrow": "POUR COMMENCER",
+    "Welcome.Title": "Bienvenue dans TubeNest",
+    "Welcome.Body": "TubeNest rassemble vos chaînes YouTube préférées, classées par thème, dans un espace clair et apaisé. Tout reste sur votre appareil : la bibliothèque fonctionne hors ligne et vous appartient.",
+    "Welcome.Footnote": "Choisissez une langue et un thème. Les deux s'appliquent immédiatement, et la suite de la bibliothèque arrive dans les prochaines étapes.",
+
+    "Settings.Language": "Langue",
+    "Settings.LanguageHint": "L'interface change instantanément, sans redémarrage.",
+    "Settings.Theme": "Apparence",
+    "Settings.ThemeHint": "Suivez le système, ou gardez TubeNest en clair ou en sombre.",
+
+    "Theme.System": "Système",
+    "Theme.Light": "Clair",
+    "Theme.Dark": "Sombre"
+  }
+}

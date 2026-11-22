@@ -1,0 +1,27 @@
+{
+  "language": {
+    "code": "en",
+    "displayName": "English",
+    "nativeName": "English"
+  },
+  "strings": {
+    "App.Name": "TubeNest",
+    "App.Tagline": "Your Personal YouTube Channel Library",
+
+    "Common.Version": "Version",
+
+    "Welcome.Eyebrow": "GETTING STARTED",
+    "Welcome.Title": "Welcome to TubeNest",
+    "Welcome.Body": "TubeNest keeps your favourite YouTube channels organised by topic, in one calm place. Everything lives on your device, so the library works offline and stays yours.",
+    "Welcome.Footnote": "Choose a language and a theme. Both apply instantly, and the rest of the library follows in the next steps.",
+
+    "Settings.Language": "Language",
+    "Settings.LanguageHint": "The interface switches instantly, without a restart.",
+    "Settings.Theme": "Appearance",
+    "Settings.ThemeHint": "Follow your system, or keep TubeNest light or dark.",
+
+    "Theme.System": "System",
+    "Theme.Light": "Light",
+    "Theme.Dark": "Dark"
+  }
+}
