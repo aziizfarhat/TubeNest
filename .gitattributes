@@ -1,0 +1,9 @@
+# Normalize text files to LF in the repository; Git handles checkout conversion.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.zip binary
+*.nupkg binary
