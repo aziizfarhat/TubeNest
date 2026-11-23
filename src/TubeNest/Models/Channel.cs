@@ -1,0 +1,69 @@
+namespace TubeNest.Models;
+
+/// <summary>
+/// A YouTube channel in the personal library.
+/// </summary>
+/// <remarks>
+/// User-editable values live on this type. API-provided values live in <see cref="Metadata"/>.
+/// When a user value is empty, the metadata value is used as a fallback, so a metadata
+/// refresh can update the library without destroying manual edits.
+/// </remarks>
+public sealed class Channel
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>YouTube channel ID when known. Primary key for duplicate detection.</summary>
+    public string? ChannelId { get; set; }
+
+    /// <summary>User-editable display name. Empty means "use the metadata name".</summary>
+    public string Name { get; set; } = string.Empty;
+
+    public string? Handle { get; set; }
+
+    /// <summary>Canonical channel URL. Required; used as the fallback identity.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    /// <summary>Local cached avatar path, relative to the data folder. Filled in Phase 5.</summary>
+    public string? ThumbnailPath { get; set; }
+
+    /// <summary>Category reference, or <c>null</c> for the virtual "Uncategorized" filter.</summary>
+    public string? CategoryId { get; set; }
+
+    public bool IsFavorite { get; set; }
+
+    /// <summary>Ordering inside the category context. Persisted in Phase 6.</summary>
+    public int SortOrder { get; set; }
+
+    public DateTimeOffset DateAdded { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Free-form personal notes.</summary>
+    public string? CustomNotes { get; set; }
+
+    public ChannelMetadata? Metadata { get; set; }
+
+    /// <summary>Best available name: user value, then API value, then handle, then URL.</summary>
+    public string DisplayName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Name))
+            {
+                return Name;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Metadata?.Name))
+            {
+                return Metadata!.Name!;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Handle))
+            {
+                return Handle!;
+            }
+
+            return Url;
+        }
+    }
+}

@@ -1,0 +1,87 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.SettingsDialog"
+        x:DataType="vm:SettingsViewModel"
+        Title="{loc:Tr Settings.Title}"
+        Width="560"
+        Height="470"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+
+        <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="{loc:Tr Settings.Title}" />
+            <TextBlock Classes="caption" Text="{loc:Tr App.Tagline}" />
+        </StackPanel>
+
+        <Border Grid.Row="1"
+                Classes="card"
+                Padding="24"
+                VerticalAlignment="Top"
+                Margin="0,24,0,0">
+            <StackPanel Spacing="22">
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Classes="h2" Text="{loc:Tr Settings.Language}" />
+                        <TextBlock Classes="caption"
+                                   TextTrimming="None"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Tr Settings.LanguageHint}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1"
+                              Width="200"
+                              VerticalAlignment="Center"
+                              ItemsSource="{Binding Languages}"
+                              SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LanguageOption">
+                                <TextBlock Text="{Binding NativeName}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
+                <Border Classes="divider" />
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Classes="h2" Text="{loc:Tr Settings.Theme}" />
+                        <TextBlock Classes="caption"
+                                   TextTrimming="None"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Tr Settings.ThemeHint}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1"
+                              Width="200"
+                              VerticalAlignment="Center"
+                              ItemsSource="{Binding Themes}"
+                              SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ThemeOption">
+                                <TextBlock Text="{Binding Label.Value}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,24,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Classes="caption" Text="{loc:Tr Common.Version}" />
+                <TextBlock Classes="caption" Text="{Binding Version}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="primary"
+                    Content="{loc:Tr Common.Close}"
+                    Click="OnCloseClick" />
+        </Grid>
+
+    </Grid>
+
+</Window>

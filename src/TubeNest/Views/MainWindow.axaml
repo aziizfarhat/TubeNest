@@ -1,148 +1,354 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:infra="using:TubeNest.Infrastructure"
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{loc:Tr App.Name}"
-        Width="1180"
-        Height="760"
-        MinWidth="900"
-        MinHeight="600"
+        Width="1240"
+        Height="820"
+        MinWidth="980"
+        MinHeight="640"
         WindowStartupLocation="CenterScreen">
 
-    <Design.DataContext>
-        <vm:MainWindowViewModel />
-    </Design.DataContext>
+    <Window.Resources>
 
-    <Grid ColumnDefinitions="272,*">
+        <DataTemplate x:Key="NavItemTemplate" x:DataType="vm:NavigationItemViewModel">
+            <Button Classes="nav"
+                    Classes.selected="{Binding IsSelected}"
+                    Command="{Binding SelectCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding DisplayName}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="1" Classes="countPill">
+                        <TextBlock Classes="caption" Text="{Binding Count}" />
+                    </Border>
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+    </Window.Resources>
+
+    <Grid ColumnDefinitions="282,*">
 
         <!-- Sidebar -->
         <Border Grid.Column="0"
                 Background="{DynamicResource SidebarBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,0,1,0">
-            <DockPanel Margin="24,28">
+            <DockPanel Margin="14,20,14,16">
 
-                <StackPanel DockPanel.Dock="Top" Spacing="18">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="42"
-                                Height="42"
-                                CornerRadius="{DynamicResource RadiusMd}"
-                                Background="{DynamicResource AccentBrush}">
-                            <Path Width="19"
-                                  Height="19"
-                                  Stretch="Uniform"
-                                  Fill="{DynamicResource OnAccentBrush}"
-                                  HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"
-                                  Data="M2,3 H5 V19 H2 Z M8.5,3 H11.5 V19 H8.5 Z M15,3 H18 V19 H15 Z" />
-                        </Border>
-                        <TextBlock Classes="h1"
-                                   VerticalAlignment="Center"
-                                   Text="{loc:Tr App.Name}" />
-                    </StackPanel>
-
-                    <TextBlock Classes="body"
-                               TextTrimming="None"
-                               TextWrapping="Wrap"
-                               Text="{loc:Tr App.Tagline}" />
+                <StackPanel DockPanel.Dock="Top"
+                            Orientation="Horizontal"
+                            Spacing="12"
+                            Margin="10,0,10,20">
+                    <Border Width="40"
+                            Height="40"
+                            CornerRadius="{DynamicResource RadiusMd}"
+                            Background="{DynamicResource AccentBrush}">
+                        <Path Width="18"
+                              Height="18"
+                              Stretch="Uniform"
+                              Fill="{DynamicResource OnAccentBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Data="M2,3 H5 V19 H2 Z M8.5,3 H11.5 V19 H8.5 Z M15,3 H18 V19 H15 Z" />
+                    </Border>
+                    <TextBlock Classes="h1"
+                               VerticalAlignment="Center"
+                               Text="{loc:Tr App.Name}" />
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Spacing="14">
-                    <Border Classes="divider" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
+                    <Button x:Name="SettingsButton"
+                            Classes="nav"
+                            Command="{Binding OpenSettingsCommand}">
+                        <TextBlock Text="{loc:Tr Nav.Settings}" />
+                    </Button>
+                    <Border Classes="divider" Margin="10,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
                         <TextBlock Classes="caption" Text="{loc:Tr Common.Version}" />
-                        <TextBlock Classes="caption" Text="{Binding Version}" />
+                        <TextBlock Classes="caption" Text="{x:Static infra:AppInfo.Version}" />
                     </StackPanel>
                 </StackPanel>
 
-                <Panel />
+                <Grid RowDefinitions="Auto,Auto,*">
+
+                    <ItemsControl ItemsSource="{Binding PrimaryNavigation}"
+                                  ItemTemplate="{StaticResource NavItemTemplate}" />
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,18,4,6">
+                        <TextBlock Classes="eyebrow"
+                                   VerticalAlignment="Center"
+                                   Text="{loc:Tr Nav.Categories}" />
+                        <Button Grid.Column="1"
+                                Classes="iconGhost"
+                                IsEnabled="False"
+                                ToolTip.Tip="{loc:Tr Tooltip.AddCategory}"
+                                ToolTip.ShowOnDisabled="True">
+                            <PathIcon Width="11"
+                                      Height="11"
+                                      Data="M7,2 H11 V7 H16 V11 H11 V16 H7 V11 H2 V7 H7 Z" />
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="CategoriesItems"
+                                      ItemsSource="{Binding Categories}"
+                                      ItemTemplate="{StaticResource NavItemTemplate}"
+                                      Margin="0,0,4,0" />
+                    </ScrollViewer>
+
+                </Grid>
+
             </DockPanel>
         </Border>
 
         <!-- Content -->
-        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="52,48,52,52"
-                        Spacing="30"
-                        MaxWidth="760">
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
 
-                <StackPanel Spacing="12">
-                    <TextBlock Classes="eyebrow" Text="{loc:Tr Welcome.Eyebrow}" />
-                    <TextBlock x:Name="WelcomeTitle"
-                               Classes="display"
-                               TextTrimming="None"
-                               TextWrapping="Wrap"
-                               Text="{loc:Tr Welcome.Title}" />
-                    <TextBlock Classes="body"
-                               MaxWidth="600"
-                               HorizontalAlignment="Left"
-                               TextTrimming="None"
-                               TextWrapping="Wrap"
-                               Text="{loc:Tr Welcome.Body}" />
-                </StackPanel>
+            <!-- Toolbar -->
+            <Border Grid.Row="0"
+                    Padding="28,16"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
 
-                <Border Classes="card" Padding="28">
-                    <StackPanel Spacing="26">
+                    <TextBox x:Name="SearchBox"
+                             Width="320"
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Center"
+                             IsEnabled="False"
+                             PlaceholderText="{loc:Tr Toolbar.SearchWatermark}"
+                             ToolTip.Tip="{loc:Tr Tooltip.Search}"
+                             ToolTip.ShowOnDisabled="True" />
 
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-                            <StackPanel Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Classes="h2" Text="{loc:Tr Settings.Language}" />
-                                <TextBlock Classes="caption"
-                                           TextTrimming="None"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr Settings.LanguageHint}" />
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                VerticalAlignment="Center">
+
+                        <Button x:Name="AddChannelButton"
+                                Classes="primary"
+                                IsEnabled="False"
+                                ToolTip.Tip="{loc:Tr Tooltip.AddChannel}"
+                                ToolTip.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Width="11"
+                                          Height="11"
+                                          Data="M7,2 H11 V7 H16 V11 H11 V16 H7 V11 H2 V7 H7 Z" />
+                                <TextBlock Text="{loc:Tr Toolbar.AddChannel}" />
                             </StackPanel>
-                            <ComboBox x:Name="LanguageSelector"
-                                      Grid.Column="1"
-                                      Width="220"
-                                      VerticalAlignment="Center"
-                                      ItemsSource="{Binding Languages}"
-                                      SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LanguageOption">
-                                        <TextBlock Text="{Binding NativeName}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
+                        </Button>
 
-                        <Border Classes="divider" />
-
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-                            <StackPanel Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Classes="h2" Text="{loc:Tr Settings.Theme}" />
-                                <TextBlock Classes="caption"
-                                           TextTrimming="None"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr Settings.ThemeHint}" />
+                        <Border Classes="segmented">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="segment"
+                                        Classes.active="{Binding IsGridView}"
+                                        Command="{Binding SetGridViewCommand}"
+                                        ToolTip.Tip="{loc:Tr Toolbar.GridView}">
+                                    <PathIcon Width="14"
+                                              Height="14"
+                                              Data="M2,2 H8 V8 H2 Z M11,2 H17 V8 H11 Z M2,11 H8 V17 H2 Z M11,11 H17 V17 H11 Z" />
+                                </Button>
+                                <Button Classes="segment"
+                                        Classes.active="{Binding IsListView}"
+                                        Command="{Binding SetListViewCommand}"
+                                        ToolTip.Tip="{loc:Tr Toolbar.ListView}">
+                                    <PathIcon Width="14"
+                                              Height="14"
+                                              Data="M2,3 H17 V6 H2 Z M2,8.5 H17 V11.5 H2 Z M2,14 H17 V17 H2 Z" />
+                                </Button>
                             </StackPanel>
-                            <ComboBox x:Name="ThemeSelector"
-                                      Grid.Column="1"
-                                      Width="220"
-                                      VerticalAlignment="Center"
-                                      ItemsSource="{Binding Themes}"
-                                      SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ThemeOption">
-                                        <TextBlock Text="{Binding Label.Value}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
+                        </Border>
+
+                        <Button Classes="secondary"
+                                IsEnabled="False"
+                                ToolTip.Tip="{loc:Tr Tooltip.Sort}"
+                                ToolTip.ShowOnDisabled="True">
+                            <TextBlock Text="{loc:Tr Toolbar.Sort}" />
+                        </Button>
 
                     </StackPanel>
-                </Border>
+                </Grid>
+            </Border>
 
-                <TextBlock Classes="caption"
-                           TextTrimming="None"
-                           TextWrapping="Wrap"
-                           MaxWidth="620"
-                           HorizontalAlignment="Left"
-                           Text="{loc:Tr Welcome.Footnote}" />
-
+            <!-- Header -->
+            <StackPanel Grid.Row="1" Margin="28,22,28,0" Spacing="5">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock x:Name="HeaderTitle"
+                               Classes="h1"
+                               Text="{Binding HeaderTitle}" />
+                    <Border x:Name="SampleDataBadge"
+                            Classes="badge"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsDevelopmentSeed}">
+                        <TextBlock Classes="caption"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Text="{loc:Tr Dev.SampleData}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="HeaderSubtitle"
+                           Classes="caption"
+                           Text="{Binding HeaderSubtitle}" />
             </StackPanel>
-        </ScrollViewer>
+
+            <!-- Library -->
+            <Panel Grid.Row="2" Margin="28,18,28,24">
+
+                <StackPanel x:Name="EmptyState"
+                            IsVisible="{Binding ShowEmptyState}"
+                            MaxWidth="380"
+                            Spacing="10"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <TextBlock Classes="h2"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Text="{Binding EmptyTitle}" />
+                    <TextBlock Classes="body"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Text="{Binding EmptyBody}" />
+                </StackPanel>
+
+                <ScrollViewer x:Name="GridScroll"
+                              IsVisible="{Binding ShowGrid}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="GridItems" ItemsSource="{Binding VisibleChannels}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChannelViewModel">
+                                <Border Classes="channelCard"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Width="234"
+                                        Height="152"
+                                        Margin="0,0,16,16"
+                                        PointerPressed="OnChannelPointerPressed">
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{loc:Tr Channel.ActionsUnavailable}" IsEnabled="False" />
+                                            <Separator />
+                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Edit}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Delete}" IsEnabled="False" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+                                    <Grid RowDefinitions="Auto,*">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <Border Width="44"
+                                                    Height="44"
+                                                    CornerRadius="22"
+                                                    Background="{DynamicResource AccentSubtleBrush}">
+                                                <TextBlock Text="{Binding Initial}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                            <PathIcon Grid.Column="2"
+                                                      Width="15"
+                                                      Height="15"
+                                                      VerticalAlignment="Top"
+                                                      Foreground="{DynamicResource AccentBrush}"
+                                                      IsVisible="{Binding IsFavorite}"
+                                                      Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                        </Grid>
+                                        <StackPanel Grid.Row="1"
+                                                    Spacing="3"
+                                                    VerticalAlignment="Bottom"
+                                                    Margin="0,12,0,0">
+                                            <TextBlock Classes="h2"
+                                                       MaxLines="2"
+                                                       Text="{Binding DisplayName}" />
+                                            <TextBlock Classes="caption"
+                                                       Text="{Binding CategoryName}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="ListScroll"
+                              IsVisible="{Binding ShowList}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding VisibleChannels}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChannelViewModel">
+                                <Border Classes="channelRow"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Margin="0,0,0,8"
+                                        PointerPressed="OnChannelPointerPressed">
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{loc:Tr Channel.ActionsUnavailable}" IsEnabled="False" />
+                                            <Separator />
+                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Edit}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Delete}" IsEnabled="False" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                                        <Border Width="38"
+                                                Height="38"
+                                                CornerRadius="19"
+                                                Background="{DynamicResource AccentSubtleBrush}">
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontSize="15"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Classes="h2" Text="{Binding DisplayName}" />
+                                            <TextBlock Classes="caption" Text="{Binding CategoryName}" />
+                                        </StackPanel>
+                                        <PathIcon Grid.Column="2"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource AccentBrush}"
+                                                  IsVisible="{Binding IsFavorite}"
+                                                  Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                        <TextBlock Grid.Column="3"
+                                                   Classes="caption"
+                                                   MinWidth="150"
+                                                   TextAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Handle}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+            </Panel>
+
+        </Grid>
 
     </Grid>
 

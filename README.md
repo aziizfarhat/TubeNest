@@ -12,16 +12,17 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme.**
 
-> **Status: Phase 1 of 10 complete.** This build contains the application shell,
-> localization and theming infrastructure. The channel library, categories, search,
-> import/export and publishing profiles arrive in later phases. See
-> [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+> **Status: Phase 2 of 10 complete.** This build contains the application shell,
+> localization and theming infrastructure, plus the main interface: sidebar navigation,
+> category counts, grid and list views with selection, empty states and a settings dialog.
+> Channel persistence, search, import/export and publishing profiles arrive in later phases.
+> See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
-![TubeNest shell, light theme](docs/screenshots/shell-light-en.png)
+![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
-![TubeNest shell, dark theme, French](docs/screenshots/shell-dark-fr.png)
+![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 1)
+## What works today (0.1.0, Phase 2)
 
 | Capability | State |
 |---|---|
@@ -31,10 +32,19 @@ and keep everything on your own machine.
 | Instant language switching (English / French) | Working |
 | Light / dark / system themes from theme resources | Working |
 | Centralized color tokens (no colors in views) | Working |
-| Automated test suite (unit + headless UI) | Working, 31 tests |
+| Sidebar navigation: all, favorites, 18 categories, uncategorized | Working |
+| Live counts per navigation entry | Working |
+| Grid and list views sharing one data source | Working |
+| Single-click channel selection shared by both views | Working |
+| Localized empty states | Working |
+| Settings dialog (language, appearance) | Working |
+| Automated test suite (unit + headless UI) | Working, 110 tests |
 
-Everything listed as "working" is implemented and covered by tests. Nothing in the UI is a
-placeholder button.
+Everything listed as "working" is implemented and covered by tests. Actions that belong to
+later phases (search, add channel, sort, category management, channel actions) are visible but
+disabled, each with a tooltip explaining when it will work. In Debug builds the library is
+seeded with 16 fictional channels, identified by a "Sample data" badge; release builds start
+with an empty library.
 
 ## Planned features
 
@@ -86,10 +96,13 @@ src/TubeNest/
   App.axaml(.cs)          application entry, resources and styles
   Program.cs              Avalonia bootstrap
   Infrastructure/         composition root, app metadata
-  Models/                 data models (later phases)
-  ViewModels/             MVVM view models
-  Views/                  XAML views
-  Services/               Localization, Themes (more in later phases)
+  Models/                 Channel, ChannelMetadata, Category
+  ViewModels/             main shell, navigation, channels, settings
+  Views/                  MainWindow, SettingsDialog
+  Services/Categories/    built-in categories and the catalog
+  Services/Channels/      in-memory library and the Debug-only sample data
+  Services/Localization/  catalogs, observable strings, {loc:Tr}
+  Services/Themes/        theme mapping and the Avalonia applier
   Resources/Languages/    en.json, fr.json — embedded catalogs
   Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces)
   Helpers/                {loc:Tr} markup extension
@@ -107,7 +120,8 @@ A test fails if a catalog is missing keys that exist in English, or defines unkn
 
 ## Data and privacy
 
-TubeNest stores its data in the OS application-data directory. No telemetry is sent anywhere.
+TubeNest will store its data in the OS application-data directory (JSON persistence arrives in
+Phase 3). No telemetry is sent anywhere.
 When the YouTube Data API is used, it is with **your own** API key, stored in a separate
 `secrets.json` that is never committed, exported or included in backups. A desktop API key
 cannot be fully secret; restrict the key in Google Cloud and monitor its quota.

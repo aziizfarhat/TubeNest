@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
+using TubeNest.Models;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
@@ -12,62 +14,233 @@ using TubeNest.Views;
 namespace TubeNest.Tests;
 
 /// <summary>
-/// Boots the real shell in a headless Avalonia host. These tests prove that the
-/// localization markup extension and theme resources work end to end, not just in theory.
+/// Boots the real shell in a headless Avalonia host. These tests prove that bindings,
+/// the localization markup extension and the theme resources work end to end.
 /// </summary>
 public class ShellTests
 {
+    /// <summary>A shell with a controlled library, so tests do not depend on the Debug seed.</summary>
+    private sealed class ShellHost : IDisposable
+    {
+        public ShellHost(bool isDevelopmentSeed, params Channel[] channels)
+        {
+            Localization = TestData.CreateLocalization();
+            LocalizationHost.Initialize(Localization);
+
+            ViewModel = TestData.CreateViewModel(
+                TestData.CreateLibrary(channels),
+                localization: Localization,
+                isDevelopmentSeed: isDevelopmentSeed);
+
+            var settings = new SettingsViewModel(Localization, new ThemeService(new RecordingThemeApplier()));
+            Window = new MainWindow(ViewModel, settings);
+            Window.Show();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public MainWindow Window { get; }
+
+        public MainWindowViewModel ViewModel { get; }
+
+        public LocalizationService Localization { get; }
+
+        public void Dispose()
+        {
+            Window.Close();
+            ViewModel.Dispose();
+        }
+    }
+
+    private static MainWindow OpenSeededShell(ServiceProvider services)
+    {
+        var window = services.GetRequiredService<MainWindow>();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
     [AvaloniaFact]
     public void Localized_text_updates_in_the_live_view_when_the_language_changes()
     {
         using var services = CompositionRoot.Build();
-        var window = services.GetRequiredService<MainWindow>();
-        window.Show();
+        var window = OpenSeededShell(services);
 
-        var title = window.FindControl<TextBlock>("WelcomeTitle");
+        var title = window.FindControl<TextBlock>("HeaderTitle");
         Assert.NotNull(title);
-        Assert.Equal("Welcome to TubeNest", title!.Text);
+        Assert.Equal("All Channels", title!.Text);
 
         services.GetRequiredService<ILocalizationService>().SetLanguage("fr");
 
-        Assert.Equal("Bienvenue dans TubeNest", title.Text);
+        Assert.Equal("Toutes les chaînes", title.Text);
 
         window.Close();
     }
 
     [AvaloniaFact]
-    public void Language_selector_switches_the_whole_interface()
+    public void Grid_and_list_views_share_the_same_channel_source()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+
+        var grid = shell.Window.FindControl<ItemsControl>("GridItems");
+        var list = shell.Window.FindControl<ItemsControl>("ListItems");
+
+        Assert.NotNull(grid);
+        Assert.NotNull(list);
+        Assert.Same(shell.ViewModel.VisibleChannels, grid!.ItemsSource);
+        Assert.Same(shell.ViewModel.VisibleChannels, list!.ItemsSource);
+        Assert.Equal(2, shell.ViewModel.VisibleChannels.Count);
+    }
+
+    [AvaloniaFact]
+    public void View_switch_shows_one_presentation_at_a_time()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+
+        var gridScroll = shell.Window.FindControl<ScrollViewer>("GridScroll");
+        var listScroll = shell.Window.FindControl<ScrollViewer>("ListScroll");
+        Assert.NotNull(gridScroll);
+        Assert.NotNull(listScroll);
+        Assert.True(gridScroll!.IsVisible);
+        Assert.False(listScroll!.IsVisible);
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(gridScroll.IsVisible);
+        Assert.True(listScroll.IsVisible);
+
+        shell.ViewModel.SetGridViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(gridScroll.IsVisible);
+        Assert.False(listScroll.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Sidebar_lists_the_built_in_categories_and_uncategorized()
     {
         using var services = CompositionRoot.Build();
-        var window = services.GetRequiredService<MainWindow>();
-        window.Show();
-
+        var window = OpenSeededShell(services);
         var viewModel = services.GetRequiredService<MainWindowViewModel>();
-        var selector = window.FindControl<ComboBox>("LanguageSelector");
-        Assert.NotNull(selector);
 
-        viewModel.SelectedLanguage = viewModel.Languages.Single(option => option.Code == "fr");
+        var categories = window.FindControl<ItemsControl>("CategoriesItems");
+        Assert.NotNull(categories);
 
-        var title = window.FindControl<TextBlock>("WelcomeTitle");
-        Assert.Equal("Bienvenue dans TubeNest", title!.Text);
-        Assert.Equal("fr", services.GetRequiredService<ILocalizationService>().CurrentLanguage);
+        var items = categories!.ItemsSource!.Cast<NavigationItemViewModel>().ToArray();
+        Assert.Equal(viewModel.Categories.Count, items.Length);
+        Assert.Equal(19, items.Length);
+        Assert.Equal("Gaming", items[0].DisplayName);
+        Assert.Null(items[^1].CategoryId);
+        Assert.Equal("Uncategorized", items[^1].DisplayName);
 
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Selecting_navigation_updates_the_header()
+    {
+        using var services = CompositionRoot.Build();
+        var window = OpenSeededShell(services);
+        var viewModel = services.GetRequiredService<MainWindowViewModel>();
+
+        viewModel.PrimaryNavigation[1].SelectCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var title = window.FindControl<TextBlock>("HeaderTitle");
+        var subtitle = window.FindControl<TextBlock>("HeaderSubtitle");
+        Assert.NotNull(title);
+        Assert.NotNull(subtitle);
+        Assert.Equal("Favorites", title!.Text);
+        Assert.Equal(viewModel.HeaderSubtitle, subtitle!.Text);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Selection_is_reflected_in_the_shared_collection()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+
+        var first = shell.ViewModel.VisibleChannels[0];
+        shell.ViewModel.SelectedChannel = first;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(first.IsSelected);
+        Assert.Same(first, shell.ViewModel.SelectedChannel);
+    }
+
+    [AvaloniaFact]
+    public void Actions_that_belong_to_later_phases_are_disabled_with_an_explanation()
+    {
+        using var services = CompositionRoot.Build();
+        var window = OpenSeededShell(services);
+
+        var search = window.FindControl<TextBox>("SearchBox");
+        var addChannel = window.FindControl<Button>("AddChannelButton");
+        Assert.NotNull(search);
+        Assert.NotNull(addChannel);
+
+        Assert.False(search!.IsEnabled);
+        Assert.Equal("Instant search arrives with the channel library.", ToolTip.GetTip(search));
+
+        Assert.False(addChannel!.IsEnabled);
+        Assert.Equal("Adding channels arrives with the YouTube integration.", ToolTip.GetTip(addChannel));
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Development_sample_data_is_announced_in_the_header()
+    {
+        using var seeded = new ShellHost(isDevelopmentSeed: true, TestData.CreateChannel("Alpha"));
+        var seededBadge = seeded.Window.FindControl<Border>("SampleDataBadge");
+        Assert.NotNull(seededBadge);
+        Assert.True(seededBadge!.IsVisible);
+
+        using var production = new ShellHost(isDevelopmentSeed: false, TestData.CreateChannel("Alpha"));
+        var productionBadge = production.Window.FindControl<Border>("SampleDataBadge");
+        Assert.NotNull(productionBadge);
+        Assert.False(productionBadge!.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Empty_library_shows_the_empty_state_instead_of_the_library()
+    {
+        using var shell = new ShellHost(isDevelopmentSeed: false);
+
+        var emptyState = shell.Window.FindControl<StackPanel>("EmptyState");
+        var gridScroll = shell.Window.FindControl<ScrollViewer>("GridScroll");
+        var listScroll = shell.Window.FindControl<ScrollViewer>("ListScroll");
+        Assert.NotNull(emptyState);
+        Assert.NotNull(gridScroll);
+        Assert.NotNull(listScroll);
+        Assert.True(emptyState!.IsVisible);
+        Assert.False(gridScroll!.IsVisible);
+        Assert.False(listScroll!.IsVisible);
     }
 
     [AvaloniaFact]
     public void Theme_selector_applies_the_variant_to_the_application()
     {
         using var services = CompositionRoot.Build();
-        var viewModel = services.GetRequiredService<MainWindowViewModel>();
+        var settings = services.GetRequiredService<SettingsViewModel>();
 
-        viewModel.SelectedTheme = viewModel.Themes.Single(option => option.Theme == AppTheme.Dark);
+        settings.SelectedTheme = settings.Themes.Single(option => option.Theme == AppTheme.Dark);
         Assert.Same(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
 
-        viewModel.SelectedTheme = viewModel.Themes.Single(option => option.Theme == AppTheme.Light);
+        settings.SelectedTheme = settings.Themes.Single(option => option.Theme == AppTheme.Light);
         Assert.Same(ThemeVariant.Light, Application.Current.RequestedThemeVariant);
 
-        viewModel.SelectedTheme = viewModel.Themes.Single(option => option.Theme == AppTheme.System);
+        settings.SelectedTheme = settings.Themes.Single(option => option.Theme == AppTheme.System);
         Assert.Same(ThemeVariant.Default, Application.Current.RequestedThemeVariant);
     }
 

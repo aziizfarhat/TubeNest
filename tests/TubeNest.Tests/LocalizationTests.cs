@@ -54,26 +54,26 @@ public class LocalizationTests
     {
         var service = new LocalizationService(LoadCatalogs());
 
-        Assert.Equal("Welcome to TubeNest", service.Get("Welcome.Title"));
+        Assert.Equal("All Channels", service.Get("Nav.AllChannels"));
 
         service.SetLanguage("fr");
 
         Assert.Equal("fr", service.CurrentLanguage);
-        Assert.Equal("Bienvenue dans TubeNest", service.Get("Welcome.Title"));
+        Assert.Equal("Toutes les chaînes", service.Get("Nav.AllChannels"));
     }
 
     [Fact]
     public void Existing_entries_update_in_place_and_notify()
     {
         var service = new LocalizationService(LoadCatalogs());
-        var entry = service["Welcome.Title"];
+        var entry = service["Nav.AllChannels"];
         var changed = new List<string?>();
         ((INotifyPropertyChanged)entry).PropertyChanged += (_, args) => changed.Add(args.PropertyName);
 
         service.SetLanguage("fr");
 
-        Assert.Same(entry, service["Welcome.Title"]);
-        Assert.Equal("Bienvenue dans TubeNest", entry.Value);
+        Assert.Same(entry, service["Nav.AllChannels"]);
+        Assert.Equal("Toutes les chaînes", entry.Value);
         Assert.Contains("Value", changed);
     }
 

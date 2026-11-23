@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using TubeNest.Services.Categories;
+using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
@@ -42,7 +44,42 @@ public static class CompositionRoot
         services.AddSingleton<IThemeApplier, AvaloniaThemeApplier>();
         services.AddSingleton<IThemeService, ThemeService>();
 
-        services.AddSingleton<MainWindowViewModel>();
+        services.AddSingleton(_ => new CategoryCatalog(BuiltInCategories.Create()));
+
+        services.AddSingleton(_ =>
+        {
+            var library = new ChannelLibrary();
+
+#if DEBUG
+            // Development-only sample data. Release builds always start with an empty library
+            // until channel persistence (Phase 3) and channel creation (Phase 5) exist.
+            library.Replace(DevSeedData.CreateChannels());
+#endif
+
+            return library;
+        });
+
+        services.AddSingleton<SettingsViewModel>();
+
+        services.AddSingleton(provider => new MainWindowViewModel(
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<ILocalizationService>(),
+            isDevelopmentSeed: UsesDevelopmentSeed));
+
         services.AddSingleton<MainWindow>();
+    }
+
+    /// <summary>True only in Debug builds, where fictional sample channels are loaded.</summary>
+    public static bool UsesDevelopmentSeed
+    {
+        get
+        {
+#if DEBUG
+            return true;
+#else
+            return false;
+#endif
+        }
     }
 }

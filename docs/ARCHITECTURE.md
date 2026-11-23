@@ -9,6 +9,9 @@ Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
                                      │
                                      ├── ILocalizationService  (embedded JSON catalogs)
                                      ├── IThemeService         (IThemeApplier -> Avalonia)
+                                     ├── CategoryCatalog       (18 built-in categories)
+                                     ├── ChannelLibrary        (in-memory until Phase 3)
+                                     ├── SettingsViewModel     (language + appearance)
                                      └── MainWindow + MainWindowViewModel
 ```
 
@@ -50,7 +53,7 @@ injection — not a general service locator. Nothing else in the application rea
 - A test enforces key parity between catalogs, so a partially translated language cannot ship.
 
 ```xml
-<TextBlock Text="{loc:Tr Welcome.Title}" />
+<TextBlock Text="{loc:Tr Nav.AllChannels}" />
 ```
 
 Non-UI text (language names, user data) is never translated.
@@ -69,6 +72,23 @@ Non-UI text (language names, user data) is never translated.
 
 Accent customization (presets and a custom color) arrives in Phase 7 and will write into the
 same token layer.
+
+## Channel library (Phase 2)
+
+- `ChannelLibrary` is an `ObservableCollection<Channel>`; `Replace` raises a single reset event,
+  so bulk loads do not produce N notifications. Phase 3 swaps its backing store for a JSON file
+  without changing the view-model surface.
+- `MainWindowViewModel` projects the library into **one** `ChannelViewModel` per channel. Both
+  the grid and the list bind to the same `VisibleChannels` collection, so selection and filtering
+  cannot diverge between presentations. View mode only toggles which presentation is visible.
+- Channels reference categories by stable ID. `CategoryCatalog` resolves an ID to a `Category`,
+  and the displayed name is chosen at display time from the active language. Uncategorized is a
+  navigation filter (`null` ID), not a persisted category.
+- Actions whose logic belongs to a later phase (search, add, sort, category management, channel
+  actions) are rendered disabled with a localized tooltip. The shell never ships a button that
+  silently does nothing.
+- `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. A "Sample data"
+  badge tells the user when it is active; release builds start with an empty library.
 
 ## Testing strategy
 

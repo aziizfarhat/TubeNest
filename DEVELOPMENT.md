@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-22 · Version: 0.1.0 · **Current phase: 1 complete, awaiting Phase 2 approval**
+Last updated: 2026-11-23 · Version: 0.1.0 · **Current phase: 2 complete, awaiting Phase 3 approval**
 
 ## Environment
 
@@ -21,11 +21,14 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  31 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  110 passed, 0 failed, 0 skipped
+dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
+dotnet test  TubeNest.sln -c Release         ->  104 passed (the 6 seed-only tests are compiled out)
 ```
 
-Verified manually on Windows 10/11 (win-x64): the app launches, renders light and dark themes,
-and switches between English and French at runtime.
+Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
+views in light and dark themes, and reflects navigation, counts and selection correctly.
+Language switching is covered by headless UI tests (the header and sidebar labels update live).
 
 ## Phase 1 — Foundation (DONE)
 
@@ -38,24 +41,57 @@ and switches between English and French at runtime.
 - [x] Localization infrastructure: embedded JSON catalogs, fallback chain, observable strings
 - [x] `{loc:Tr Key}` markup extension for XAML, updates live on language change
 - [x] Theme infrastructure: semantic color tokens for Light/Dark, centralized typography styles
-- [x] App shell: sidebar branding + settings card with working language and theme selectors
+- [x] App shell with working language and theme selectors
 - [x] Test project with unit tests and headless Avalonia UI tests
 - [x] Documentation: README, ARCHITECTURE, AGENTS, this file
 
-## Phase 2 — Main interface (PENDING)
+## Phase 2 — Main interface (DONE)
 
-Not started. Planned: sidebar navigation (All Channels, Favorites, categories with counts),
-top toolbar (search, add channel, grid/list switch, sort), content area with empty states,
-channel card and compact row designs, basic dialogs and context menus.
+- [x] Models for the library: `Channel`, `ChannelMetadata`, `Category`
+- [x] In-memory `ChannelLibrary` (`ObservableCollection`) with a single-reset `Replace`
+- [x] 18 built-in categories with stable IDs, English/French names and sort order
+- [x] `CategoryCatalog` for ID-based lookup (the 19th sidebar entry is the virtual *Uncategorized*)
+- [x] Debug-only `DevSeedData`: 16 fictional channels, never compiled into release builds
+- [x] Sidebar: All Channels, Favorites, every category and Uncategorized, each with a live count
+- [x] Sidebar navigation filters the channel set and updates the header and empty state
+- [x] Toolbar: search, add channel, grid/list switch and sort
+- [x] Grid view and list view fed by the **same** `VisibleChannels` collection
+- [x] Single-click selection shared by both views (double-click opening is Phase 5)
+- [x] Empty states for the whole library, favorites and categories, all localized
+- [x] Channel context menu prepared but disabled until the actions exist
+- [x] Settings moved to a modal dialog (language and theme apply instantly)
+- [x] Section headers, count pills, cards, rows and segmented switch styled from theme tokens
+- [x] 79 new tests (110 total): view models, services, seed data and headless shell tests
+
+### Deliberately disabled in this phase
+
+Everything whose real logic belongs to a later phase is visible but disabled, with a localized
+tooltip explaining when it will work — there are no buttons that silently do nothing.
+
+| Control | Tooltip key | Real phase |
+|---|---|---|
+| Search box | `Tooltip.Search` | 4 (search/filter) |
+| Add channel | `Tooltip.AddChannel` | 5 (YouTube integration / manual add) |
+| Sort | `Tooltip.Sort` | 4 (organisation) |
+| Add category | `Tooltip.AddCategory` | 4 (category management) |
+| Channel context menu | `Channel.ActionsUnavailable` | 5–6 |
+
+## Phase 3 — Persistence (PENDING)
+
+Not started. Planned: JSON persistence of the library and settings, autosave, corruption
+recovery and migration of the in-memory store to a file-backed store behind the same
+`ChannelLibrary` surface.
 
 ## Known issues and limitations
 
 | Item | Notes |
 |---|---|
-| Settings are not persisted | Language/theme reset to defaults on restart. Deliberate: JSON persistence is Phase 3. |
-| Native window title bar stays light in dark theme | Windows draws the title bar itself. Will be addressed during theme polish (Phase 7) without Windows-only APIs in shared code. |
+| Library is in memory only | Deliberate: JSON persistence is Phase 3. |
+| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. Release builds start empty. |
+| Settings are not persisted | Language/theme reset to defaults on restart. JSON persistence is Phase 3. |
+| Native window title bar follows the OS | When the app theme is forced independently of the system, the title bar may not match. Theme polish is Phase 7, without Windows-only APIs in shared code. |
+| Sidebar category list scrolls | At the minimum window height (640 px) the 19 entries do not all fit; the list scrolls instead of compressing. A sidebar search arrives with Phase 4. |
 | Linux and macOS untested | Documented as *unverified*. No publish profiles yet (Phase 10). |
-| No channel data | Models and storage arrive in Phases 3–5. |
 
 ## Architecture decisions (Phase 1)
 
@@ -76,9 +112,30 @@ channel card and compact row designs, basic dialogs and context menus.
 6. **No speculative code.** Accent customization, persistence and services for later phases are
    not stubbed; they will be added when their phase starts.
 
+## Architecture decisions (Phase 2)
+
+1. **`ChannelLibrary` is the only mutable source.** It is an `ObservableCollection<Channel>` with
+   a `Replace` method that raises one reset instead of N add events. Phase 3 only changes what
+   feeds it; the view models keep listening to the same surface.
+2. **One `ChannelViewModel` per channel, shared by both views.** Grid and list bind to the same
+   `VisibleChannels` collection, so selection, filtering and future drag-and-drop cannot diverge.
+   Switching view mode only toggles which presentation is visible.
+3. **Categories are referenced by stable ID.** `Channel.CategoryId` never contains a display
+   name, so translating or renaming a category cannot corrupt channel data. Category names are
+   resolved at display time; custom categories (Phase 4) slot into the same catalog.
+4. **Uncategorized is a filter, not a category.** It is a navigation entry with a `null`
+   category ID, so no synthetic category row has to be persisted or exported.
+5. **Development data is compiled out of release builds.** `DevSeedData` is wrapped in
+   `#if DEBUG`; `CompositionRoot` reports `UsesDevelopmentSeed`, which shows a localized
+   "Sample data" badge. A release build therefore shows the real empty state.
+6. **Future actions are disabled, not hidden.** Every control whose logic belongs to Phases 4–6
+   is visible with `IsEnabled="False"` and a localized tooltip, so the shell communicates the
+   plan without pretending to work.
+7. **Settings live in a modal dialog.** The sidebar is reserved for navigation. Language and
+   theme still apply immediately and are covered by tests.
+
 ## Next steps
 
-1. Wait for approval to start Phase 2.
-2. Phase 2: build the real shell (sidebar, toolbar, content area, views) using only localized
-   strings and theme tokens.
-3. Phase 3: models and JSON persistence, replacing the in-memory defaults.
+1. Wait for approval to start Phase 3.
+2. Phase 3: JSON persistence for the library and app settings, autosave and corruption recovery.
+3. Phase 4: category management, custom categories, sidebar search and sorting.

@@ -9,12 +9,45 @@
     "App.Tagline": "Votre bibliothèque personnelle de chaînes YouTube",
 
     "Common.Version": "Version",
+    "Common.Close": "Fermer",
 
-    "Welcome.Eyebrow": "POUR COMMENCER",
-    "Welcome.Title": "Bienvenue dans TubeNest",
-    "Welcome.Body": "TubeNest rassemble vos chaînes YouTube préférées, classées par thème, dans un espace clair et apaisé. Tout reste sur votre appareil : la bibliothèque fonctionne hors ligne et vous appartient.",
-    "Welcome.Footnote": "Choisissez une langue et un thème. Les deux s'appliquent immédiatement, et la suite de la bibliothèque arrive dans les prochaines étapes.",
+    "Nav.AllChannels": "Toutes les chaînes",
+    "Nav.Favorites": "Favoris",
+    "Nav.Categories": "CATÉGORIES",
+    "Nav.Uncategorized": "Sans catégorie",
+    "Nav.Settings": "Paramètres",
 
+    "Toolbar.SearchWatermark": "Rechercher une chaîne",
+    "Toolbar.AddChannel": "Ajouter une chaîne",
+    "Toolbar.Sort": "Trier",
+    "Toolbar.GridView": "Vue en grille",
+    "Toolbar.ListView": "Vue en liste",
+
+    "Count.Channels.One": "{0} chaîne",
+    "Count.Channels.Other": "{0} chaînes",
+
+    "Empty.Library.Title": "Votre bibliothèque est vide",
+    "Empty.Library.Body": "Les chaînes que vous ajouterez apparaîtront ici, classées par thème.",
+    "Empty.Favorites.Title": "Aucun favori pour le moment",
+    "Empty.Favorites.Body": "Marquez une chaîne comme favorite pour la retrouver ici.",
+    "Empty.Category.Title": "Rien dans cette catégorie",
+    "Empty.Category.Body": "Les chaînes associées à cette catégorie apparaîtront ici.",
+
+    "Channel.ActionsUnavailable": "Les actions sur les chaînes ne sont pas encore disponibles",
+    "Channel.OpenOnYouTube": "Ouvrir sur YouTube",
+    "Channel.CopyUrl": "Copier l'URL",
+    "Channel.Edit": "Modifier",
+    "Channel.ChangeCategory": "Changer de catégorie",
+    "Channel.ToggleFavorite": "Favori",
+    "Channel.RefreshMetadata": "Actualiser les métadonnées",
+    "Channel.Delete": "Supprimer",
+
+    "Tooltip.AddChannel": "L'ajout de chaînes arrivera avec l'intégration YouTube.",
+    "Tooltip.AddCategory": "La création de catégories arrivera avec la gestion des catégories.",
+    "Tooltip.Search": "La recherche instantanée arrivera avec la bibliothèque de chaînes.",
+    "Tooltip.Sort": "Les options de tri arriveront avec l'organisation de la bibliothèque.",
+
+    "Settings.Title": "Paramètres",
     "Settings.Language": "Langue",
     "Settings.LanguageHint": "L'interface change instantanément, sans redémarrage.",
     "Settings.Theme": "Apparence",
@@ -22,6 +55,8 @@
 
     "Theme.System": "Système",
     "Theme.Light": "Clair",
-    "Theme.Dark": "Sombre"
+    "Theme.Dark": "Sombre",
+
+    "Dev.SampleData": "Données d'exemple"
   }
 }

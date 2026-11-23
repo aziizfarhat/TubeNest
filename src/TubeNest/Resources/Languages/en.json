@@ -9,12 +9,45 @@
     "App.Tagline": "Your Personal YouTube Channel Library",
 
     "Common.Version": "Version",
+    "Common.Close": "Close",
 
-    "Welcome.Eyebrow": "GETTING STARTED",
-    "Welcome.Title": "Welcome to TubeNest",
-    "Welcome.Body": "TubeNest keeps your favourite YouTube channels organised by topic, in one calm place. Everything lives on your device, so the library works offline and stays yours.",
-    "Welcome.Footnote": "Choose a language and a theme. Both apply instantly, and the rest of the library follows in the next steps.",
+    "Nav.AllChannels": "All Channels",
+    "Nav.Favorites": "Favorites",
+    "Nav.Categories": "CATEGORIES",
+    "Nav.Uncategorized": "Uncategorized",
+    "Nav.Settings": "Settings",
 
+    "Toolbar.SearchWatermark": "Search channels",
+    "Toolbar.AddChannel": "Add channel",
+    "Toolbar.Sort": "Sort",
+    "Toolbar.GridView": "Grid view",
+    "Toolbar.ListView": "List view",
+
+    "Count.Channels.One": "{0} channel",
+    "Count.Channels.Other": "{0} channels",
+
+    "Empty.Library.Title": "Your library is empty",
+    "Empty.Library.Body": "Channels you add will appear here, organised by topic.",
+    "Empty.Favorites.Title": "No favorites yet",
+    "Empty.Favorites.Body": "Mark a channel as a favorite to find it here quickly.",
+    "Empty.Category.Title": "Nothing in this category",
+    "Empty.Category.Body": "Channels assigned to this category will appear here.",
+
+    "Channel.ActionsUnavailable": "Channel actions are not available yet",
+    "Channel.OpenOnYouTube": "Open on YouTube",
+    "Channel.CopyUrl": "Copy URL",
+    "Channel.Edit": "Edit",
+    "Channel.ChangeCategory": "Change category",
+    "Channel.ToggleFavorite": "Favorite",
+    "Channel.RefreshMetadata": "Refresh metadata",
+    "Channel.Delete": "Delete",
+
+    "Tooltip.AddChannel": "Adding channels arrives with the YouTube integration.",
+    "Tooltip.AddCategory": "Creating categories arrives with category management.",
+    "Tooltip.Search": "Instant search arrives with the channel library.",
+    "Tooltip.Sort": "Sorting options arrive with library organisation.",
+
+    "Settings.Title": "Settings",
     "Settings.Language": "Language",
     "Settings.LanguageHint": "The interface switches instantly, without a restart.",
     "Settings.Theme": "Appearance",
@@ -22,6 +55,8 @@
 
     "Theme.System": "System",
     "Theme.Light": "Light",
-    "Theme.Dark": "Dark"
+    "Theme.Dark": "Dark",
+
+    "Dev.SampleData": "Sample data"
   }
 }
