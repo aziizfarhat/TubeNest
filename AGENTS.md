@@ -43,7 +43,7 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 - C#, Avalonia, MVVM, `async`/`await`, `HttpClient`, `ObservableCollection`.
 - Dependency injection via a clear composition root (`Microsoft.Extensions.DependencyInjection`).
 - `CommunityToolkit.Mvvm` is allowed where it simplifies things (observable properties, commands).
-- Strict separation: **UI** (`Views`) / **logic** (`ViewModels`, `Services`) / **persistence** (`Services`, `Infrastructure`).
+- Strict separation: **UI** (`Views`) / **logic** (`ViewModels`, `Services`) / **persistence** (`Persistence`, `Services`, `Infrastructure`).
 - Services are single-responsibility and independently testable.
 - All services that touch disk or network are async and cancellation-aware.
 
@@ -60,11 +60,14 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 - Categories are referenced by stable `Id` only. Built-in category IDs never change.
 - `Uncategorized` is virtual (`CategoryId = null`): not stored, not deletable, not reorderable.
 - `secrets.json` (API key) is never committed, never exported, never included in backups.
+- Debug builds use a separate `TubeNest-Dev` data folder. Development sample data is loaded in
+  memory only and is never written at startup.
 
 ## Testing rules
 
 - Automated tests (xUnit) from Phase 1 onward.
 - Tests must never require a real API key or Internet access; mock the YouTube API.
+- Persistence tests use temporary directories only and never write to the real profile.
 
 ## Excluded features (never implement)
 

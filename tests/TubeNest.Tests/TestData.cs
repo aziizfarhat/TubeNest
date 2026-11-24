@@ -1,5 +1,6 @@
 using TubeNest.Infrastructure;
 using TubeNest.Models;
+using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -44,10 +45,12 @@ internal static class TestData
         ChannelLibrary? library = null,
         CategoryCatalog? catalog = null,
         ILocalizationService? localization = null,
-        bool isDevelopmentSeed = false) =>
+        bool isDevelopmentSeed = false,
+        ISettingsService? settings = null) =>
         new(
             library ?? CreateLibrary(),
             catalog ?? CreateCatalog(),
             localization ?? CreateLocalization(),
+            settings ?? new RecordingSettingsService(),
             isDevelopmentSeed);
 }

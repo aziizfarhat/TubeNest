@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TubeNest.Models;
 
 /// <summary>
@@ -44,6 +46,7 @@ public sealed class Channel
     public ChannelMetadata? Metadata { get; set; }
 
     /// <summary>Best available name: user value, then API value, then handle, then URL.</summary>
+    [JsonIgnore]
     public string DisplayName
     {
         get

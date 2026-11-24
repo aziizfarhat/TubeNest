@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using TubeNest.Models;
+using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -14,10 +16,17 @@ namespace TubeNest.Infrastructure;
 public static class CompositionRoot
 {
     /// <summary>Builds the service provider and performs one-time startup wiring.</summary>
-    public static ServiceProvider Build()
+    /// <param name="options">Optional overrides, used by tests to keep the real profile untouched.</param>
+    public static ServiceProvider Build(CompositionRootOptions? options = null)
     {
+        options ??= new CompositionRootOptions();
+
+        var paths = new PersistencePaths(
+            options.DataDirectory ?? PersistencePaths.CreateDefault(UsesDevelopmentSeed).DataDirectory);
+        var useSeedData = options.UseDevelopmentSeedData ?? UsesDevelopmentSeed;
+
         var services = new ServiceCollection();
-        ConfigureServices(services);
+        ConfigureServices(services, paths, useSeedData);
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -28,15 +37,24 @@ public static class CompositionRoot
         // The {loc:Tr} markup extension cannot use constructor injection, so the
         // localization service is published once, after the container is built.
         LocalizationHost.Initialize(provider.GetRequiredService<ILocalizationService>());
-        provider.GetRequiredService<IThemeService>().Apply(AppTheme.System);
+
+        ApplyStartupSettings(
+            provider.GetRequiredService<ISettingsService>().Current,
+            provider.GetRequiredService<ILocalizationService>(),
+            provider.GetRequiredService<IThemeService>());
+
+        // Only now, after the initial library load, may collection changes reach the disk.
+        // The initial load (including development sample data) is never written by itself.
+        provider.GetRequiredService<ChannelLibraryPersistence>().Activate();
 
         return provider;
     }
 
     /// <summary>Registers services. Kept public so tests can reuse the registrations.</summary>
-    public static void ConfigureServices(IServiceCollection services)
+    public static void ConfigureServices(IServiceCollection services, PersistencePaths paths, bool useSeedData)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(paths);
 
         services.AddSingleton<ILocalizationService>(_ =>
             new LocalizationService(LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly)));
@@ -46,18 +64,18 @@ public static class CompositionRoot
 
         services.AddSingleton(_ => new CategoryCatalog(BuiltInCategories.Create()));
 
-        services.AddSingleton(_ =>
-        {
-            var library = new ChannelLibrary();
+        services.AddSingleton<ISettingsStore>(_ => new SettingsStore(paths.SettingsFile));
+        services.AddSingleton<ISettingsService, SettingsService>();
 
-#if DEBUG
-            // Development-only sample data. Release builds always start with an empty library
-            // until channel persistence (Phase 3) and channel creation (Phase 5) exist.
-            library.Replace(DevSeedData.CreateChannels());
-#endif
+        services.AddSingleton<IChannelStore>(_ => new ChannelStore(paths.ChannelsFile));
+        services.AddSingleton(provider => ChannelLibraryFactory.Create(
+            provider.GetRequiredService<IChannelStore>(),
+            useSeedData));
+        services.AddSingleton<ChannelLibraryPersistence>();
 
-            return library;
-        });
+        // Reserved for the YouTube integration. Intentionally separate from settings so an
+        // API key is never mixed with exported preferences.
+        services.AddSingleton<ISecretsStore>(_ => new SecretsStore(paths.SecretsFile));
 
         services.AddSingleton<SettingsViewModel>();
 
@@ -65,9 +83,29 @@ public static class CompositionRoot
             provider.GetRequiredService<ChannelLibrary>(),
             provider.GetRequiredService<CategoryCatalog>(),
             provider.GetRequiredService<ILocalizationService>(),
-            isDevelopmentSeed: UsesDevelopmentSeed));
+            provider.GetRequiredService<ISettingsService>(),
+            isDevelopmentSeed: useSeedData));
 
         services.AddSingleton<MainWindow>();
+    }
+
+    /// <summary>Restores the language and theme chosen during the previous session.</summary>
+    private static void ApplyStartupSettings(
+        AppSettings settings,
+        ILocalizationService localization,
+        IThemeService theme)
+    {
+        var language = localization.AvailableLanguages
+            .FirstOrDefault(info => string.Equals(info.Code, settings.Language, StringComparison.OrdinalIgnoreCase));
+
+        // An unknown language (for example from a hand-edited file) keeps the service's
+        // English fallback instead of failing startup.
+        if (language is not null)
+        {
+            localization.SetLanguage(language.Code);
+        }
+
+        theme.Apply(Enum.IsDefined(settings.Theme) ? settings.Theme : AppTheme.System);
     }
 
     /// <summary>True only in Debug builds, where fictional sample channels are loaded.</summary>

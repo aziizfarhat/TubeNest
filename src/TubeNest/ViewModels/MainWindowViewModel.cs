@@ -3,6 +3,8 @@ using System.Collections.Specialized;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Models;
+using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -23,6 +25,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly ChannelLibrary _library;
     private readonly CategoryCatalog _catalog;
     private readonly ILocalizationService _localization;
+    private readonly ISettingsService _settings;
     private readonly List<ChannelViewModel> _allChannels = new();
 
     private NavigationItemViewModel _selectedNavigation;
@@ -53,13 +56,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         ChannelLibrary library,
         CategoryCatalog catalog,
         ILocalizationService localization,
+        ISettingsService settings,
         bool isDevelopmentSeed = false)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         IsDevelopmentSeed = isDevelopmentSeed;
+
+        // Restore the stored presentation without triggering a redundant save.
+        _viewMode = settings.Current.DefaultView;
 
         PrimaryNavigation = new[]
         {
@@ -145,7 +153,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnViewModeChanged(LibraryViewMode value) => RaiseViewVisibility();
+    partial void OnViewModeChanged(LibraryViewMode value)
+    {
+        RaiseViewVisibility();
+        _settings.Update(current => current with { DefaultView = value });
+    }
 
     partial void OnIsEmptyChanged(bool value) => RaiseViewVisibility();
 

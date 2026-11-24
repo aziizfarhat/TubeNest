@@ -1,4 +1,4 @@
-namespace TubeNest.ViewModels;
+namespace TubeNest.Models;
 
 /// <summary>How the channel library is presented.</summary>
 public enum LibraryViewMode

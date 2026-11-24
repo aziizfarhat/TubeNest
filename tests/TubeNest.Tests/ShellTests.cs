@@ -32,7 +32,10 @@ public class ShellTests
                 localization: Localization,
                 isDevelopmentSeed: isDevelopmentSeed);
 
-            var settings = new SettingsViewModel(Localization, new ThemeService(new RecordingThemeApplier()));
+            var settings = new SettingsViewModel(
+                Localization,
+                new ThemeService(new RecordingThemeApplier()),
+                new RecordingSettingsService());
             Window = new MainWindow(ViewModel, settings);
             Window.Show();
             Dispatcher.UIThread.RunJobs();
@@ -51,6 +54,13 @@ public class ShellTests
         }
     }
 
+    private static ServiceProvider BuildServices(TempDirectory temp) =>
+        CompositionRoot.Build(new CompositionRootOptions
+        {
+            DataDirectory = temp.Path,
+            UseDevelopmentSeedData = false,
+        });
+
     private static MainWindow OpenSeededShell(ServiceProvider services)
     {
         var window = services.GetRequiredService<MainWindow>();
@@ -62,7 +72,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Localized_text_updates_in_the_live_view_when_the_language_changes()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var window = OpenSeededShell(services);
 
         var title = window.FindControl<TextBlock>("HeaderTitle");
@@ -125,7 +136,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Sidebar_lists_the_built_in_categories_and_uncategorized()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var window = OpenSeededShell(services);
         var viewModel = services.GetRequiredService<MainWindowViewModel>();
 
@@ -145,7 +157,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Selecting_navigation_updates_the_header()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var window = OpenSeededShell(services);
         var viewModel = services.GetRequiredService<MainWindowViewModel>();
 
@@ -181,7 +194,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Actions_that_belong_to_later_phases_are_disabled_with_an_explanation()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var window = OpenSeededShell(services);
 
         var search = window.FindControl<TextBox>("SearchBox");
@@ -231,7 +245,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Theme_selector_applies_the_variant_to_the_application()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var settings = services.GetRequiredService<SettingsViewModel>();
 
         settings.SelectedTheme = settings.Themes.Single(option => option.Theme == AppTheme.Dark);
@@ -247,7 +262,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Theme_brushes_resolve_for_both_variants()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var application = Application.Current!;
 
         foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -266,7 +282,8 @@ public class ShellTests
     [AvaloniaFact]
     public void Window_opens_with_the_expected_minimum_size()
     {
-        using var services = CompositionRoot.Build();
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
         var window = services.GetRequiredService<MainWindow>();
 
         Assert.True(window.MinWidth >= 800);

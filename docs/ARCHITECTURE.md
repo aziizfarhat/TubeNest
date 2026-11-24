@@ -1,8 +1,7 @@
 # Architecture
 
 TubeNest is a C# / Avalonia desktop application built with MVVM. The code is split into
-UI (`Views`), logic (`ViewModels`, `Services`) and persistence (`Services`, `Infrastructure`,
-added in later phases).
+UI (`Views`), logic (`ViewModels`, `Services`) and persistence (`Persistence`, `Infrastructure`).
 
 ```
 Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
@@ -10,7 +9,9 @@ Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
                                      ├── ILocalizationService  (embedded JSON catalogs)
                                      ├── IThemeService         (IThemeApplier -> Avalonia)
                                      ├── CategoryCatalog       (18 built-in categories)
-                                     ├── ChannelLibrary        (in-memory until Phase 3)
+                                     ├── ISettingsService      (settings.json, autosave)
+                                     ├── ChannelLibrary        (channels.json, load-or-seed)
+                                     ├── ISecretsStore         (secrets.json, reserved)
                                      ├── SettingsViewModel     (language + appearance)
                                      └── MainWindow + MainWindowViewModel
 ```
@@ -22,6 +23,7 @@ Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
 | `Views` | XAML only. No business logic, no literals for text or color. |
 | `ViewModels` | Presentation state and commands. No Avalonia controls. |
 | `Services` | Single-responsibility logic. Async and cancellation-aware when doing I/O. |
+| `Persistence` | JSON documents, file stores, autosave services and path resolution. |
 | `Infrastructure` | Composition root, application metadata, cross-cutting helpers. |
 | `Resources` | Languages (embedded JSON) and theme tokens/styles. |
 | `Helpers` | XAML markup extensions and converters. |
@@ -73,11 +75,13 @@ Non-UI text (language names, user data) is never translated.
 Accent customization (presets and a custom color) arrives in Phase 7 and will write into the
 same token layer.
 
-## Channel library (Phase 2)
+## Channel library (Phase 3)
 
 - `ChannelLibrary` is an `ObservableCollection<Channel>`; `Replace` raises a single reset event,
-  so bulk loads do not produce N notifications. Phase 3 swaps its backing store for a JSON file
-  without changing the view-model surface.
+  so bulk loads do not produce N notifications. Its content comes from `channels.json` at
+  startup; the observable surface stays the same for the view models.
+- `ChannelLibraryFactory` applies one order: stored channels, then (Debug builds only) the
+  sample library when no file exists, then an empty library. An existing empty file is respected.
 - `MainWindowViewModel` projects the library into **one** `ChannelViewModel` per channel. Both
   the grid and the list bind to the same `VisibleChannels` collection, so selection and filtering
   cannot diverge between presentations. View mode only toggles which presentation is visible.
@@ -90,6 +94,32 @@ same token layer.
 - `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. A "Sample data"
   badge tells the user when it is active; release builds start with an empty library.
 
+## Persistence
+
+- **Files.** `settings.json`, `channels.json` and `secrets.json` live in the per-user data folder
+  resolved by `AppDataPaths` (Release: `TubeNest`; Debug: `TubeNest-Dev`). `categories.json`
+  arrives with custom categories in Phase 4.
+- **Schema.** Every document has a `schemaVersion`. The current version is 1; version 0 is treated
+  as 1 because there are no migrations yet. A newer version is copied to a `.bak` file and never
+  interpreted as current data.
+- **Safe writes.** `JsonFileStore<T>` serializes to a temporary file in the target folder, flushes,
+  then replaces the target with `File.Move(..., overwrite: true)`. A per-path semaphore serializes
+  writes from any store instance in the process. Files are UTF-8 without a BOM, with readable
+  non-ASCII text.
+- **Recovery.** Unreadable or empty files are copied to `<name>.<reason>-<timestamp>-<guid>.bak`
+  before falling back. Settings are sanitized per field; channel entries are repaired individually
+  (blank or duplicate IDs, whitespace, missing URLs that can be rebuilt). One broken entry never
+  discards a valid library.
+- **Autosave.** `SettingsService` keeps the immutable `AppSettings` in memory and chains writes
+  on a background queue; `ChannelLibraryPersistence` does the same for the library, capturing a
+  snapshot per change. `FlushAsync` is awaited at shutdown. Neither service writes on construction
+  or on the startup load.
+- **Activation.** The composition root loads settings, applies language and theme, then activates
+  channel persistence. This ordering is what guarantees that merely opening the app never
+  rewrites the library (in particular, never writes the Debug sample data).
+- **Secrets.** `secrets.json` is separate by design so the YouTube API key can never leak into
+  exported preferences. Nothing consumes it yet; the API settings UI arrives later.
+
 ## Testing strategy
 
 - Pure unit tests for services and view models (no Avalonia required).
@@ -99,11 +129,17 @@ same token layer.
 - Test parallelization is disabled because Avalonia's headless host and the localization host
   are process-wide.
 - Tests never require the network or an API key.
+- Persistence tests create a unique temporary directory and delete it afterwards; they never
+  touch the real user profile.
 
-## Data (planned)
+## Data
 
-JSON files (`channels.json`, `categories.json`, `settings.json`, plus `secrets.json`) in the OS
-application-data directory, each with a `schemaVersion`. Writes will be serialized, written to a
-temporary file and atomically replaced, with corrupted files backed up and recovered.
-API-provided metadata and user overrides are stored separately so refreshes never destroy
-manual edits. `secrets.json` is excluded from exports and backups.
+JSON files in the OS application-data directory, each with a `schemaVersion`: `settings.json`,
+`channels.json`, `secrets.json` (separate, reserved for the API key) and, from Phase 4,
+`categories.json`. Writes are serialized, written to a temporary file and atomically replaced;
+corrupted files are backed up before recovery. API-provided metadata and user overrides are
+stored separately so refreshes never destroy manual edits. `secrets.json` is excluded from
+exports and backups.
+
+Debug builds use a separate `TubeNest-Dev` folder. The development sample library is loaded in
+memory only and is never written at startup, so it cannot reach a real user profile.

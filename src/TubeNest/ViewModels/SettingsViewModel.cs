@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using TubeNest.Infrastructure;
+using TubeNest.Persistence;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 
@@ -7,12 +8,13 @@ namespace TubeNest.ViewModels;
 
 /// <summary>
 /// Language and appearance settings. Used by the settings dialog; changes apply
-/// immediately through the localization and theme services.
+/// immediately through the localization and theme services and are persisted.
 /// </summary>
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly ILocalizationService _localization;
     private readonly IThemeService _theme;
+    private readonly ISettingsService _settings;
 
     [ObservableProperty]
     private LanguageOption? _selectedLanguage;
@@ -20,10 +22,14 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private ThemeOption? _selectedTheme;
 
-    public SettingsViewModel(ILocalizationService localization, IThemeService theme)
+    public SettingsViewModel(
+        ILocalizationService localization,
+        IThemeService theme,
+        ISettingsService settings)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _theme = theme ?? throw new ArgumentNullException(nameof(theme));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         Languages = localization.AvailableLanguages
             .Select(info => new LanguageOption(info.Code, info.DisplayName, info.NativeName))
@@ -58,6 +64,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
 
         _localization.SetLanguage(value.Code);
+        _settings.Update(current => current with { Language = value.Code });
     }
 
     partial void OnSelectedThemeChanged(ThemeOption? value)
@@ -68,5 +75,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
 
         _theme.Apply(value.Theme);
+        _settings.Update(current => current with { Theme = value.Theme });
     }
 }

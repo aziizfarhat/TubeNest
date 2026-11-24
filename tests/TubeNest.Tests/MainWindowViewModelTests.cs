@@ -1,3 +1,4 @@
+using TubeNest.Models;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.ViewModels;
@@ -190,6 +191,35 @@ public class MainWindowViewModelTests
         Assert.True(viewModel.IsGridView);
         Assert.True(viewModel.ShowGrid);
         Assert.False(viewModel.ShowList);
+    }
+
+    [Fact]
+    public void The_stored_default_view_is_restored_on_startup()
+    {
+        var settings = new RecordingSettingsService(new AppSettings
+        {
+            DefaultView = LibraryViewMode.List,
+        });
+
+        using var viewModel = TestData.CreateViewModel(
+            TestData.CreateLibrary(TestData.CreateChannel("Alpha")),
+            settings: settings);
+
+        Assert.Equal(LibraryViewMode.List, viewModel.ViewMode);
+        Assert.True(viewModel.IsListView);
+        Assert.True(viewModel.ShowList);
+        Assert.False(viewModel.ShowGrid);
+    }
+
+    [Fact]
+    public void Switching_the_view_persists_it_as_the_default()
+    {
+        var settings = new RecordingSettingsService();
+        using var viewModel = TestData.CreateViewModel(settings: settings);
+
+        viewModel.SetListViewCommand.Execute(null);
+
+        Assert.Equal(LibraryViewMode.List, settings.Current.DefaultView);
     }
 
     [Fact]
