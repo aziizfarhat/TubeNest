@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-24 · Version: 0.1.0 · **Current phase: 3 complete, awaiting Phase 4 approval**
+Last updated: 2026-11-26 · Version: 0.1.0 · **Current phase: 4 complete, awaiting Phase 5 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  177 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  256 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  170 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  249 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -72,11 +72,12 @@ tooltip explaining when it will work — there are no buttons that silently do n
 
 | Control | Tooltip key | Real phase |
 |---|---|---|
-| Search box | `Tooltip.Search` | 4 (search/filter) |
+| Search box | `Tooltip.Search` | later (search/filter) |
 | Add channel | `Tooltip.AddChannel` | 5 (YouTube integration / manual add) |
-| Sort | `Tooltip.Sort` | 4 (organisation) |
-| Add category | `Tooltip.AddCategory` | 4 (category management) |
+| Sort | `Tooltip.Sort` | later (organisation) |
 | Channel context menu | `Channel.ActionsUnavailable` | 5–6 |
+
+The "Add category" button is now active (Phase 4); it is no longer part of this table.
 
 ## Phase 3 — Persistence (DONE)
 
@@ -107,17 +108,61 @@ Startup never writes the sample library: `ChannelLibraryPersistence` is activate
 initial load, so a file appears only when the user actually changes something. Even then, Debug
 builds write to `TubeNest-Dev`, never to the real `TubeNest` folder.
 
+## Phase 4 — Categories (DONE)
+
+- [x] `categories.json` with `schemaVersion`, one interleaved `categoryOrder` list and the custom
+      categories (name, optional translations, icon, color)
+- [x] Built-in and custom categories share one order; built-ins keep stable IDs and localized names
+- [x] Custom categories: create, rename, change icon/color, optional translations, delete
+- [x] Base name is mandatory (trimmed, ≤ 60 characters, unique case-insensitively); translations
+      are optional and fall back to the base name
+- [x] Displayed names follow the active language live, including while the editor is open
+- [x] Delete asks where the channels go (Uncategorized or another category) and never deletes a
+      channel; reassignment and deletion are queued as one consistent save
+- [x] Add/Edit/Delete category dialogs, fully localized, with icon picker, palette and custom color
+- [x] Drag-and-drop reorder in the sidebar with a clear drop indicator and a movement threshold;
+      All Channels, Favorites and Uncategorized are not reorderable
+- [x] Corrupted or inconsistent files are backed up and repaired: unknown/duplicate order IDs and
+      unusable custom entries are dropped; channels pointing at a missing category become
+      Uncategorized (with an `inconsistent-references` backup)
+- [x] Category actions for later phases stay visible but disabled with tooltips
+- [x] 79 new tests (256 total): validation, normalization, localization fallback, CRUD with channel
+      reassignment, ordering persistence, catalog repair, file store recovery, startup restore and
+      headless dialog/sidebar tests
+
+### Category data model
+
+`categories.json` stores only what the user can change; built-in names stay in the language
+catalogs.
+
+```json
+{
+  "schemaVersion": 1,
+  "categoryOrder": ["custom-...", "gaming", "science"],
+  "customCategories": [
+    { "id": "custom-...", "baseName": "Photography", "icon": "tag", "color": "#112233",
+      "translations": { "fr": "Photographie" } }
+  ]
+}
+```
+
+- Custom IDs are `custom-<guid>` and never change on rename, so channels keep their reference.
+- `CategoryCatalogFactory` merges the stored order with the built-in set, appends anything missing,
+  and reports whether a repair happened (so the original file can be backed up).
+- `CategoryManager` owns validation, reordering, deletion/reassignment and an ordered save queue;
+  write failures are exposed through `LastError` instead of surfacing on the UI thread.
+
 ## Known issues and limitations
 
 | Item | Notes |
 |---|---|
 | No channel editing yet | Persistence is ready, but adding/removing channels through the UI arrives in Phase 5. Tests exercise autosave directly. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They live in memory and are stored only in `TubeNest-Dev` if the library changes. Release builds start empty. |
-| Custom categories not persisted yet | Built-in categories are application data with stable IDs; `categories.json` arrives with category management in Phase 4. |
+| Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
 | Native window title bar follows the OS | When the app theme is forced independently of the system, the title bar may not match. Theme polish is Phase 7, without Windows-only APIs in shared code. |
-| Sidebar category list scrolls | At the minimum window height (640 px) the 19 entries do not all fit; the list scrolls instead of compressing. A sidebar search arrives with Phase 4. |
+| Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls instead of compressing. Sidebar search is not implemented yet. |
 | Linux and macOS untested | Documented as *unverified*. No publish profiles yet (Phase 10). |
 
 ## Architecture decisions (Phase 1)
@@ -155,7 +200,7 @@ builds write to `TubeNest-Dev`, never to the real `TubeNest` folder.
 5. **Development data is compiled out of release builds.** `DevSeedData` is wrapped in
    `#if DEBUG`; `CompositionRoot` reports `UsesDevelopmentSeed`, which shows a localized
    "Sample data" badge. A release build therefore shows the real empty state.
-6. **Future actions are disabled, not hidden.** Every control whose logic belongs to Phases 4–6
+6. **Future actions are disabled, not hidden.** Every control whose logic belongs to a later phase
    is visible with `IsEnabled="False"` and a localized tooltip, so the shell communicates the
    plan without pretending to work.
 7. **Settings live in a modal dialog.** The sidebar is reserved for navigation. Language and
@@ -187,8 +232,34 @@ builds write to `TubeNest-Dev`, never to the real `TubeNest` folder.
    startup load, which makes "opening the app must not rewrite the file" a structural guarantee
    rather than a convention.
 
+## Architecture decisions (Phase 4)
+
+1. **One order list for built-in and custom categories.** `categories.json` stores a single
+   `categoryOrder` of IDs, so a custom category can sit between built-ins. Only custom categories
+   store names; built-in names stay in the language catalogs.
+2. **Stable IDs, mutable names.** Custom IDs are `custom-<guid>` and survive renames, so
+   `Channel.CategoryId` never has to be rewritten for an edit. Deleting a category is the only
+   operation that changes channel references, and it reassigns them explicitly.
+3. **The catalog repairs, the store preserves.** `CategoryStore` backs up unreadable files;
+   `CategoryCatalogFactory` merges and repairs a readable but inconsistent file (unknown or
+   duplicate order entries, unusable custom entries, missing categories) and reports that a repair
+   happened so the original can also be backed up. Channel references to missing categories are
+   reset to Uncategorized at startup.
+4. **Validation is pure and shared.** `CategoryValidator` trims and checks drafts (mandatory unique
+   name, lengths, icon key, `#RRGGBB` color) before anything reaches the catalog. The editor and
+   `CategoryManager` use the same rules, so the dialog can show an error without mutating state.
+5. **Deletion is a single transaction-like save.** Reassigning the channels and removing the
+   category are queued together; the ordered save queue writes the channel snapshot before the
+   category snapshot, so a failure is exposed rather than leaving a dangling reference.
+6. **Drag-and-drop is optimistic but bounded.** Reordering starts after a 6 px movement threshold,
+   uses a private application data format carrying the stable ID, and clamps the target index
+   before the virtual Uncategorized entry. A failed write is surfaced through `CategoryManager`.
+7. **Built-ins are locked by capability, not by ID checks in the view.** Built-in items get null
+   edit/delete commands and `CanEdit`/`CanDelete` flags; the same row template serves both, so
+   there is no duplicate UI path.
+
 ## Next steps
 
-1. Wait for approval to start Phase 4.
-2. Phase 4: category management, custom categories (with `categories.json`), sidebar search and sorting.
-3. Phase 5: YouTube integration and channel creation/editing.
+1. Wait for approval to start Phase 5.
+2. Phase 5: YouTube integration and channel creation/editing.
+3. Later: sidebar search and sorting controls, then the remaining phases.

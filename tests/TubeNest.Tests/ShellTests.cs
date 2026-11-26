@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
+using TubeNest.Services.Categories;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
@@ -288,5 +289,64 @@ public class ShellTests
 
         Assert.True(window.MinWidth >= 800);
         Assert.True(window.MinHeight >= 560);
+    }
+
+    [AvaloniaFact]
+    public void The_add_category_button_is_enabled_and_starts_the_request()
+    {
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
+        var window = OpenSeededShell(services);
+        var viewModel = services.GetRequiredService<MainWindowViewModel>();
+
+        var button = window.FindControl<Button>("AddCategoryButton");
+        Assert.NotNull(button);
+        Assert.True(button!.IsEnabled);
+        Assert.Same(viewModel.AddCategoryCommand, button.Command);
+        Assert.Equal("Create a new category.", ToolTip.GetTip(button));
+
+        var requested = 0;
+        viewModel.AddCategoryRequested += (_, _) => requested++;
+        button.Command!.Execute(button.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1, requested);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_custom_category_appears_in_the_sidebar_with_edit_and_reorder_affordances()
+    {
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
+        var window = OpenSeededShell(services);
+        var manager = services.GetRequiredService<CategoryManager>();
+
+        var created = manager.Create(new CategoryDraft
+        {
+            BaseName = "Photography",
+            Icon = "tag",
+            Color = "#112233",
+        });
+        Assert.True(created.IsValid);
+        Dispatcher.UIThread.RunJobs();
+
+        var categories = window.FindControl<ItemsControl>("CategoriesItems");
+        Assert.NotNull(categories);
+
+        var items = categories!.ItemsSource!.Cast<NavigationItemViewModel>().ToArray();
+        var custom = items.Single(item => item.DisplayName == "Photography");
+        Assert.True(custom.CanEdit);
+        Assert.True(custom.CanDelete);
+        Assert.True(custom.CanReorder);
+        Assert.False(custom.IsBuiltIn);
+        Assert.NotNull(custom.IconGeometry);
+        Assert.NotNull(custom.ColorBrush);
+        Assert.NotNull(custom.EditCommand);
+        Assert.Null(items[^1].CategoryId);
+        Assert.False(items[^1].CanReorder);
+
+        window.Close();
     }
 }

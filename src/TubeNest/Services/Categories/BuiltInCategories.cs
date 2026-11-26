@@ -32,28 +32,33 @@ public static class BuiltInCategories
     {
         return new List<Category>
         {
-            Build(GamingId, "Gaming", "Gaming", 0),
-            Build(ArtificialIntelligenceId, "Artificial Intelligence", "Intelligence artificielle", 1),
-            Build(ScienceId, "Science", "Science", 2),
-            Build(TechnologyId, "Technology", "Technologie", 3),
-            Build(PoliticsId, "Politics", "Politique", 4),
-            Build(HistoryId, "History", "Histoire", 5),
-            Build(HumorId, "Humor", "Humour", 6),
-            Build(DocumentariesId, "Documentaries", "Documentaires", 7),
-            Build(NewsId, "News", "Actualités", 8),
-            Build(MusicId, "Music", "Musique", 9),
-            Build(EducationId, "Education", "Éducation", 10),
-            Build(MiscellaneousId, "Miscellaneous", "Divers", 11),
-            Build(ShowsId, "Shows", "Spectacles", 12),
-            Build(MangaAnimeId, "Manga / Anime", "Manga / Anime", 13),
-            Build(ReligionId, "Religion", "Religion", 14),
-            Build(DiyId, "DIY", "DIY / Bricolage", 15),
-            Build(NatureId, "Nature", "Nature", 16),
-            Build(AnimalsId, "Animals", "Animaux", 17),
+            Build(GamingId, "Gaming", "Gaming", 0, "gamepad"),
+            Build(ArtificialIntelligenceId, "Artificial Intelligence", "Intelligence artificielle", 1, "sparkle"),
+            Build(ScienceId, "Science", "Science", 2, "flask"),
+            Build(TechnologyId, "Technology", "Technologie", 3, "chip"),
+            Build(PoliticsId, "Politics", "Politique", 4, "politics"),
+            Build(HistoryId, "History", "Histoire", 5, "history"),
+            Build(HumorId, "Humor", "Humour", 6, "smile"),
+            Build(DocumentariesId, "Documentaries", "Documentaires", 7, "film"),
+            Build(NewsId, "News", "Actualités", 8, "news"),
+            Build(MusicId, "Music", "Musique", 9, "music"),
+            Build(EducationId, "Education", "Éducation", 10, "book"),
+            Build(MiscellaneousId, "Miscellaneous", "Divers", 11, "compass"),
+            Build(ShowsId, "Shows", "Spectacles", 12, "play"),
+            Build(MangaAnimeId, "Manga / Anime", "Manga / Anime", 13, "brush"),
+            Build(ReligionId, "Religion", "Religion", 14, "religion"),
+            Build(DiyId, "DIY", "DIY / Bricolage", 15, "tag"),
+            Build(NatureId, "Nature", "Nature", 16, "leaf"),
+            Build(AnimalsId, "Animals", "Animaux", 17, "paw"),
         };
     }
 
-    private static Category Build(string id, string englishName, string frenchName, int sortOrder) => new()
+    private static Category Build(
+        string id,
+        string englishName,
+        string frenchName,
+        int sortOrder,
+        string icon) => new()
     {
         Id = id,
         BaseName = englishName,
@@ -62,6 +67,7 @@ public static class BuiltInCategories
             ["en"] = englishName,
             ["fr"] = frenchName,
         },
+        Icon = icon,
         SortOrder = sortOrder,
         IsBuiltIn = true,
     };

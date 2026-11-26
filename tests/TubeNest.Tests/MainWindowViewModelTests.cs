@@ -428,4 +428,156 @@ public class MainWindowViewModelTests
         viewModel.Dispose();
         viewModel.Dispose();
     }
+
+    [Fact]
+    public void Custom_categories_are_editable_and_appear_before_uncategorized()
+    {
+        var catalog = TestData.CreateCatalog();
+        var custom = new Category
+        {
+            Id = "custom-photo",
+            BaseName = "Photography",
+            Icon = "tag",
+            Color = "#112233",
+            Translations = new Dictionary<string, string> { ["fr"] = "Photographie" },
+        };
+        Assert.True(catalog.Add(custom));
+
+        using var viewModel = TestData.CreateViewModel(catalog: catalog);
+
+        var item = Category(viewModel, custom.Id);
+        Assert.Equal("Photography", item.DisplayName);
+        Assert.True(item.CanEdit);
+        Assert.True(item.CanDelete);
+        Assert.True(item.CanReorder);
+        Assert.False(item.IsBuiltIn);
+        Assert.True(item.HasColor);
+        Assert.Null(viewModel.Categories[^1].CategoryId);
+    }
+
+    [Fact]
+    public void Built_in_categories_can_be_reordered_but_not_renamed_or_deleted()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var item = Category(viewModel, BuiltInCategories.GamingId);
+
+        Assert.True(item.CanReorder);
+        Assert.True(item.IsBuiltIn);
+        Assert.False(item.CanEdit);
+        Assert.False(item.CanDelete);
+        Assert.Null(item.EditCommand);
+        Assert.Null(item.DeleteCommand);
+    }
+
+    [Fact]
+    public void Uncategorized_cannot_be_reordered_or_edited()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var item = Category(viewModel, null);
+
+        Assert.False(item.CanReorder);
+        Assert.False(item.CanEdit);
+        Assert.False(item.CanDelete);
+        Assert.True(item.IsUncategorized);
+    }
+
+    [Fact]
+    public void Adding_a_category_rebuilds_the_sidebar_and_keeps_the_selection()
+    {
+        var catalog = TestData.CreateCatalog();
+        using var viewModel = TestData.CreateViewModel(catalog: catalog);
+        Category(viewModel, BuiltInCategories.GamingId).SelectCommand.Execute(null);
+
+        Assert.True(catalog.Add(new Category { Id = "custom-new", BaseName = "New topic" }));
+
+        Assert.Equal(20, viewModel.Categories.Count);
+        Assert.Equal("custom-new", viewModel.Categories[^2].CategoryId);
+        Assert.Equal(BuiltInCategories.GamingId, viewModel.SelectedNavigation.CategoryId);
+        Assert.True(Category(viewModel, BuiltInCategories.GamingId).IsSelected);
+    }
+
+    [Fact]
+    public void Editing_a_category_updates_its_sidebar_label_in_place()
+    {
+        var catalog = TestData.CreateCatalog();
+        var custom = new Category { Id = "custom-photo", BaseName = "Photography" };
+        Assert.True(catalog.Add(custom));
+        using var viewModel = TestData.CreateViewModel(catalog: catalog);
+        Category(viewModel, custom.Id).SelectCommand.Execute(null);
+
+        custom.BaseName = "Cameras";
+        catalog.NotifyChanged();
+
+        Assert.Equal("Cameras", Category(viewModel, custom.Id).DisplayName);
+        Assert.Equal("Cameras", viewModel.HeaderTitle);
+        Assert.Equal(custom.Id, viewModel.SelectedNavigation.CategoryId);
+    }
+
+    [Fact]
+    public void Deleting_the_selected_category_falls_back_to_all_channels()
+    {
+        var catalog = TestData.CreateCatalog();
+        var custom = new Category { Id = "custom-photo", BaseName = "Photography" };
+        Assert.True(catalog.Add(custom));
+        using var viewModel = TestData.CreateViewModel(catalog: catalog);
+        Category(viewModel, custom.Id).SelectCommand.Execute(null);
+
+        Assert.True(catalog.Remove(custom.Id));
+
+        Assert.DoesNotContain(viewModel.Categories, item => item.CategoryId == custom.Id);
+        Assert.Equal(NavigationKind.AllChannels, viewModel.SelectedNavigation.Kind);
+        Assert.True(viewModel.PrimaryNavigation[0].IsSelected);
+    }
+
+    [Fact]
+    public void A_custom_category_name_follows_a_live_language_change()
+    {
+        var catalog = TestData.CreateCatalog();
+        Assert.True(catalog.Add(new Category
+        {
+            Id = "custom-photo",
+            BaseName = "Photography",
+            Translations = new Dictionary<string, string> { ["fr"] = "Photographie" },
+        }));
+
+        var localization = TestData.CreateLocalization();
+        using var viewModel = TestData.CreateViewModel(catalog: catalog, localization: localization);
+
+        Assert.Equal("Photography", Category(viewModel, "custom-photo").DisplayName);
+
+        localization.SetLanguage("fr");
+
+        Assert.Equal("Photographie", Category(viewModel, "custom-photo").DisplayName);
+    }
+
+    [Fact]
+    public void Add_category_raises_the_requested_event()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var raised = 0;
+        viewModel.AddCategoryRequested += (_, _) => raised++;
+
+        viewModel.AddCategoryCommand.Execute(null);
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void Edit_and_delete_commands_raise_the_category_requested_event()
+    {
+        var catalog = TestData.CreateCatalog();
+        Assert.True(catalog.Add(new Category { Id = "custom-photo", BaseName = "Photography" }));
+        using var viewModel = TestData.CreateViewModel(catalog: catalog);
+
+        string? edited = null;
+        string? deleted = null;
+        viewModel.EditCategoryRequested += (_, args) => edited = args.CategoryId;
+        viewModel.DeleteCategoryRequested += (_, args) => deleted = args.CategoryId;
+
+        Category(viewModel, "custom-photo").EditCommand!.Execute(null);
+        Category(viewModel, "custom-photo").DeleteCommand!.Execute(null);
+
+        Assert.Equal("custom-photo", edited);
+        Assert.Equal("custom-photo", deleted);
+    }
 }

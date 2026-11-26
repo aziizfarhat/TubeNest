@@ -98,3 +98,73 @@ internal sealed class FakeChannelStore : IChannelStore
         }
     }
 }
+
+/// <summary>Category store that records writes and backups in memory.</summary>
+internal sealed class FakeCategoryStore : ICategoryStore
+{
+    private readonly object _gate = new();
+    private readonly List<CategoryDocument> _saved = new();
+    private readonly List<string> _backups = new();
+
+    public CategoryDocument? LoadResult { get; set; }
+
+    public Func<CategoryDocument, Task>? SaveOverride { get; set; }
+
+    public int SaveCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _saved.Count;
+            }
+        }
+    }
+
+    public IReadOnlyList<CategoryDocument> Saved
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _saved.ToList();
+            }
+        }
+    }
+
+    public IReadOnlyList<string> BackupReasons
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _backups.ToList();
+            }
+        }
+    }
+
+    public CategoryDocument? Load() => LoadResult;
+
+    public async Task SaveAsync(CategoryDocument document, CancellationToken cancellationToken = default)
+    {
+        if (SaveOverride is not null)
+        {
+            await SaveOverride(document).ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
+            _saved.Add(document);
+        }
+    }
+
+    public string? Backup(string reason)
+    {
+        lock (_gate)
+        {
+            _backups.Add(reason);
+        }
+
+        return null;
+    }
+}

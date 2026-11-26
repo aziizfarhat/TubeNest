@@ -29,6 +29,67 @@
             </Button>
         </DataTemplate>
 
+        <DataTemplate x:Key="CategoryNavItemTemplate" x:DataType="vm:NavigationItemViewModel">
+            <Border Classes="categoryRow"
+                    Margin="0,1"
+                    DragDrop.AllowDrop="True"
+                    DragDrop.DragOver="OnCategoryDragOver"
+                    DragDrop.DragLeave="OnCategoryDragLeave"
+                    DragDrop.Drop="OnCategoryDrop">
+                <Grid RowDefinitions="Auto,Auto,Auto">
+                    <Border Grid.Row="0"
+                            Classes="dropIndicator"
+                            IsVisible="{Binding ShowDropBefore}" />
+
+                    <Button Grid.Row="1"
+                            Classes="nav"
+                            Classes.selected="{Binding IsSelected}"
+                            Command="{Binding SelectCommand}">
+                        <Button.ContextMenu>
+                            <ContextMenu x:DataType="vm:NavigationItemViewModel">
+                                <MenuItem Header="{loc:Tr Category.Edit}"
+                                          IsVisible="{Binding CanEdit}"
+                                          Command="{Binding EditCommand}" />
+                                <MenuItem Header="{loc:Tr Category.Delete}"
+                                          IsVisible="{Binding CanDelete}"
+                                          Command="{Binding DeleteCommand}" />
+                                <MenuItem Header="{loc:Tr Category.BuiltInLocked}"
+                                          IsVisible="{Binding IsBuiltIn}"
+                                          IsEnabled="False" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                            <Panel Width="16" Height="16" VerticalAlignment="Center">
+                                <PathIcon Width="15"
+                                          Height="15"
+                                          Data="{Binding IconGeometry}"
+                                          IsVisible="{Binding HasIcon}" />
+                                <Ellipse Width="7"
+                                         Height="7"
+                                         Fill="{Binding ColorBrush}"
+                                         IsVisible="{Binding HasColor}"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Bottom"
+                                         Stroke="{DynamicResource SidebarBackgroundBrush}"
+                                         StrokeThickness="1.5" />
+                            </Panel>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding DisplayName}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Border Grid.Column="2" Classes="countPill">
+                                <TextBlock Classes="caption" Text="{Binding Count}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <Border Grid.Row="2"
+                            Classes="dropIndicator"
+                            IsVisible="{Binding ShowDropAfter}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
     </Window.Resources>
 
     <Grid ColumnDefinitions="282,*">
@@ -74,32 +135,39 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Grid RowDefinitions="Auto,Auto,*">
+                <Grid RowDefinitions="Auto,Auto,Auto,*">
 
                     <ItemsControl ItemsSource="{Binding PrimaryNavigation}"
                                   ItemTemplate="{StaticResource NavItemTemplate}" />
 
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,18,4,6">
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,18,4,2">
                         <TextBlock Classes="eyebrow"
                                    VerticalAlignment="Center"
                                    Text="{loc:Tr Nav.Categories}" />
                         <Button Grid.Column="1"
+                                x:Name="AddCategoryButton"
                                 Classes="iconGhost"
-                                IsEnabled="False"
-                                ToolTip.Tip="{loc:Tr Tooltip.AddCategory}"
-                                ToolTip.ShowOnDisabled="True">
+                                Command="{Binding AddCategoryCommand}"
+                                ToolTip.Tip="{loc:Tr Tooltip.AddCategory}">
                             <PathIcon Width="11"
                                       Height="11"
                                       Data="M7,2 H11 V7 H16 V11 H11 V16 H7 V11 H2 V7 H7 Z" />
                         </Button>
                     </Grid>
 
-                    <ScrollViewer Grid.Row="2"
+                    <TextBlock Grid.Row="2"
+                               Classes="caption"
+                               Margin="12,0,8,8"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{loc:Tr Category.ReorderHint}" />
+
+                    <ScrollViewer Grid.Row="3"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl x:Name="CategoriesItems"
                                       ItemsSource="{Binding Categories}"
-                                      ItemTemplate="{StaticResource NavItemTemplate}"
+                                      ItemTemplate="{StaticResource CategoryNavItemTemplate}"
                                       Margin="0,0,4,0" />
                     </ScrollViewer>
 

@@ -12,17 +12,19 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme.**
 
-> **Status: Phase 3 of 10 complete.** This build contains the application shell,
+> **Status: Phase 4 of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
-> counts, grid and list views with selection, empty states and a settings dialog) and JSON
-> persistence with autosave and corruption recovery. Search, import/export and publishing
-> profiles arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+> counts, grid and list views with selection, empty states and a settings dialog), JSON
+> persistence with autosave and corruption recovery, and full category management: built-in
+> and custom categories, localized names, icons, colors and drag-and-drop ordering. Search,
+> import/export and publishing profiles arrive in later phases. See
+> [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 3)
+## What works today (0.1.0, Phase 4)
 
 | Capability | State |
 |---|---|
@@ -32,8 +34,13 @@ and keep everything on your own machine.
 | Instant language switching (English / French) | Working |
 | Light / dark / system themes from theme resources | Working |
 | Centralized color tokens (no colors in views) | Working |
-| Sidebar navigation: all, favorites, 18 categories, uncategorized | Working |
+| Sidebar navigation: all, favorites, built-in and custom categories, uncategorized | Working |
 | Live counts per navigation entry | Working |
+| Create, rename and delete custom categories | Working |
+| Optional category translations (English / French) with base-name fallback | Working |
+| Category icons and accent colors | Working |
+| Drag-and-drop category ordering, restored across restarts | Working |
+| Deleting a category reassigns its channels instead of deleting them | Working |
 | Grid and list views sharing one data source | Working |
 | Single-click channel selection shared by both views | Working |
 | Localized empty states | Working |
@@ -41,14 +48,14 @@ and keep everything on your own machine.
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 177 tests |
+| Automated test suite (unit + headless UI) | Working, 256 tests |
 
 Everything listed as "working" is implemented and covered by tests. Actions that belong to
-later phases (search, add channel, sort, category management, channel actions) are visible but
-disabled, each with a tooltip explaining when it will work. In Debug builds the library is
-seeded with 16 fictional channels, identified by a "Sample data" badge; the seed stays in memory
-and Debug builds use their own `TubeNest-Dev` data folder, so it can never replace real user data.
-Release builds start with an empty library.
+later phases (search, add channel, sort, channel actions) are visible but disabled, each with a
+tooltip explaining when it will work. In Debug builds the library is seeded with 16 fictional
+channels, identified by a "Sample data" badge; the seed stays in memory and Debug builds use their
+own `TubeNest-Dev` data folder, so it can never replace real user data. Release builds start with
+an empty library.
 
 ## Planned features
 
@@ -103,8 +110,8 @@ src/TubeNest/
   Models/                 Channel, ChannelMetadata, Category, AppSettings, AppSecrets
   Persistence/            JSON stores, paths, safe writes, settings and library services
   ViewModels/             main shell, navigation, channels, settings
-  Views/                  MainWindow, SettingsDialog
-  Services/Categories/    built-in categories and the catalog
+  Views/                  MainWindow, SettingsDialog, category dialogs
+  Services/Categories/    built-in categories, validation, catalog, manager
   Services/Channels/      observable library, load-or-seed factory, Debug-only sample data
   Services/Localization/  catalogs, observable strings, {loc:Tr}
   Services/Themes/        theme mapping and the Avalonia applier
@@ -129,7 +136,7 @@ TubeNest stores its data in the OS application-data directory:
 
 | Build | Folder | Contents |
 |---|---|---|
-| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `secrets.json` |
+| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `categories.json`, `secrets.json` |
 | Debug | `%APPDATA%\TubeNest-Dev` | the same files, never shared with a release install |
 
 Each file carries a `schemaVersion`. Writes go to a temporary file first and replace the target,

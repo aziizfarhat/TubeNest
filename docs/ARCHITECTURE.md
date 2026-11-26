@@ -8,7 +8,8 @@ Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
                                      │
                                      ├── ILocalizationService  (embedded JSON catalogs)
                                      ├── IThemeService         (IThemeApplier -> Avalonia)
-                                     ├── CategoryCatalog       (18 built-in categories)
+                                     ├── CategoryCatalog       (built-in + custom categories)
+                                     ├── CategoryManager       (create/edit/delete/reorder)
                                      ├── ISettingsService      (settings.json, autosave)
                                      ├── ChannelLibrary        (channels.json, load-or-seed)
                                      ├── ISecretsStore         (secrets.json, reserved)
@@ -88,17 +89,39 @@ same token layer.
 - Channels reference categories by stable ID. `CategoryCatalog` resolves an ID to a `Category`,
   and the displayed name is chosen at display time from the active language. Uncategorized is a
   navigation filter (`null` ID), not a persisted category.
-- Actions whose logic belongs to a later phase (search, add, sort, category management, channel
-  actions) are rendered disabled with a localized tooltip. The shell never ships a button that
-  silently does nothing.
+- Actions whose logic belongs to a later phase (search, add, sort, channel actions) are rendered
+  disabled with a localized tooltip. The shell never ships a button that silently does nothing.
 - `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. A "Sample data"
   badge tells the user when it is active; release builds start with an empty library.
 
+## Categories (Phase 4)
+
+- **One catalog, two kinds of categories.** `CategoryCatalog` holds built-in and custom categories
+  in one display order. Built-in IDs (`gaming`, `science`, …) are stable application data; custom
+  IDs are `custom-<guid>` and never change on rename. Only custom categories are persisted.
+- **`categories.json`.** Stores `categoryOrder` (every ID, so custom entries can interleave with
+  built-ins) and the custom categories (base name, optional translations, icon key, `#RRGGBB`
+  color). Built-in names come from the language catalogs at display time.
+- **Startup merge and repair.** `CategoryStore` backs up unreadable or newer-schema files.
+  `CategoryCatalogFactory` merges the stored order with the built-in set, drops unknown/duplicate
+  order IDs and unusable custom entries, appends anything missing, and reports that a repair
+  happened so the original file is preserved. `CategoryConsistency` resets channel references to
+  missing categories to Uncategorized (with a backup).
+- **Validation.** `CategoryValidator` normalizes and checks drafts: mandatory, trimmed, unique
+  base name; ≤ 60 characters for names and translations; known icon key; `#RRGGBB` color.
+  Translation fallback is current language → base name.
+- **Editing and deletion.** `CategoryManager` owns create/update/delete/reorder and an ordered
+  save queue. Deleting a category asks where its channels go and reassigns them; channels are
+  never deleted. Built-in categories expose no edit/delete command.
+- **Sidebar.** `MainWindowViewModel` rebuilds the category items when the catalog changes, keeping
+  the current selection where possible. Drag-and-drop uses a private data format with the stable
+  ID, a movement threshold and a visible drop indicator; All Channels, Favorites and Uncategorized
+  are not reorderable.
+
 ## Persistence
 
-- **Files.** `settings.json`, `channels.json` and `secrets.json` live in the per-user data folder
-  resolved by `AppDataPaths` (Release: `TubeNest`; Debug: `TubeNest-Dev`). `categories.json`
-  arrives with custom categories in Phase 4.
+- **Files.** `settings.json`, `channels.json`, `categories.json` and `secrets.json` live in the
+  per-user data folder resolved by `AppDataPaths` (Release: `TubeNest`; Debug: `TubeNest-Dev`).
 - **Schema.** Every document has a `schemaVersion`. The current version is 1; version 0 is treated
   as 1 because there are no migrations yet. A newer version is copied to a `.bak` file and never
   interpreted as current data.
@@ -135,11 +158,10 @@ same token layer.
 ## Data
 
 JSON files in the OS application-data directory, each with a `schemaVersion`: `settings.json`,
-`channels.json`, `secrets.json` (separate, reserved for the API key) and, from Phase 4,
-`categories.json`. Writes are serialized, written to a temporary file and atomically replaced;
-corrupted files are backed up before recovery. API-provided metadata and user overrides are
-stored separately so refreshes never destroy manual edits. `secrets.json` is excluded from
-exports and backups.
+`channels.json`, `categories.json`, `secrets.json` (separate, reserved for the API key). Writes are
+serialized, written to a temporary file and atomically replaced; corrupted files are backed up
+before recovery. API-provided metadata and user overrides are stored separately so refreshes never
+destroy manual edits. `secrets.json` is excluded from exports and backups.
 
 Debug builds use a separate `TubeNest-Dev` folder. The development sample library is loaded in
 memory only and is never written at startup, so it cannot reach a real user profile.

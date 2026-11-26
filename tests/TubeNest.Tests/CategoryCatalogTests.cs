@@ -72,4 +72,99 @@ public class CategoryCatalogTests
     {
         Assert.Throws<ArgumentNullException>(() => new CategoryCatalog(null!));
     }
+
+    [Fact]
+    public void Add_appends_the_category_and_raises_changed()
+    {
+        var catalog = new CategoryCatalog(new[] { Build("first", 0) });
+        var changed = 0;
+        catalog.Changed += (_, _) => changed++;
+
+        var added = catalog.Add(new Category { Id = "second", BaseName = "Second" });
+
+        Assert.True(added);
+        Assert.Equal(new[] { "first", "second" }, catalog.Categories.Select(category => category.Id));
+        Assert.Equal(1, catalog.Categories[1].SortOrder);
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public void Add_rejects_blank_and_duplicate_ids()
+    {
+        var catalog = new CategoryCatalog(new[] { Build("first", 0) });
+
+        Assert.False(catalog.Add(new Category { Id = "  ", BaseName = "Blank" }));
+        Assert.False(catalog.Add(new Category { Id = "first", BaseName = "Duplicate" }));
+        Assert.Single(catalog.Categories);
+    }
+
+    [Fact]
+    public void Remove_deletes_the_category_and_compacts_the_sort_orders()
+    {
+        var catalog = new CategoryCatalog(new[]
+        {
+            Build("first", 0),
+            Build("second", 1),
+            Build("third", 2),
+        });
+        var changed = 0;
+        catalog.Changed += (_, _) => changed++;
+
+        var removed = catalog.Remove("second");
+
+        Assert.True(removed);
+        Assert.Equal(new[] { "first", "third" }, catalog.Categories.Select(category => category.Id));
+        Assert.Equal(new[] { 0, 1 }, catalog.Categories.Select(category => category.SortOrder));
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public void Remove_reports_an_unknown_category()
+    {
+        var catalog = new CategoryCatalog(new[] { Build("first", 0) });
+
+        Assert.False(catalog.Remove("missing"));
+    }
+
+    [Fact]
+    public void Move_reorders_and_clamps_the_target_index()
+    {
+        var catalog = new CategoryCatalog(new[]
+        {
+            Build("first", 0),
+            Build("second", 1),
+            Build("third", 2),
+        });
+
+        Assert.True(catalog.Move("third", 0));
+        Assert.Equal(new[] { "third", "first", "second" }, catalog.Categories.Select(category => category.Id));
+
+        Assert.True(catalog.Move("third", 99));
+        Assert.Equal(new[] { "first", "second", "third" }, catalog.Categories.Select(category => category.Id));
+        Assert.Equal(new[] { 0, 1, 2 }, catalog.Categories.Select(category => category.SortOrder));
+    }
+
+    [Fact]
+    public void Move_to_the_same_position_or_an_unknown_id_changes_nothing()
+    {
+        var catalog = new CategoryCatalog(new[] { Build("first", 0), Build("second", 1) });
+        var changed = 0;
+        catalog.Changed += (_, _) => changed++;
+
+        Assert.False(catalog.Move("first", 0));
+        Assert.False(catalog.Move("missing", 0));
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public void NotifyChanged_announces_an_in_place_edit()
+    {
+        var catalog = new CategoryCatalog(new[] { Build("first", 0) });
+        var changed = 0;
+        catalog.Changed += (_, _) => changed++;
+
+        catalog.NotifyChanged();
+
+        Assert.Equal(1, changed);
+    }
 }

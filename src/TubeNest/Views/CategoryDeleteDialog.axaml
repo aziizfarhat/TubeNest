@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.CategoryDeleteDialog"
+        x:DataType="vm:CategoryDeleteViewModel"
+        Title="{Binding Title}"
+        Width="540"
+        Height="380"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+
+        <StackPanel Spacing="6">
+            <TextBlock Classes="h1"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding Title}" />
+            <TextBlock Classes="body"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding Summary}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,24,0,0" Spacing="16">
+
+            <StackPanel Spacing="8" IsVisible="{Binding HasChannels}">
+                <TextBlock Classes="h2" Text="{loc:Tr Category.DeleteTarget}" />
+                <ComboBox x:Name="DeleteTargetBox"
+                          ItemsSource="{Binding Targets}"
+                          SelectedItem="{Binding SelectedTarget, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoryDeleteTarget">
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+
+            <Border Classes="dangerBadge">
+                <TextBlock Classes="caption"
+                           Foreground="{DynamicResource DangerBrush}"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{loc:Tr Category.DeleteWarning}" />
+            </Border>
+
+            <TextBlock Classes="error"
+                       IsVisible="{Binding HasError}"
+                       Text="{Binding ErrorMessage}" />
+
+        </StackPanel>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10">
+            <Button Classes="secondary"
+                    Content="{loc:Tr Category.Cancel}"
+                    IsCancel="True"
+                    Command="{Binding CancelCommand}" />
+            <Button Classes="danger"
+                    Content="{Binding ConfirmLabel}"
+                    Command="{Binding DeleteCommand}" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

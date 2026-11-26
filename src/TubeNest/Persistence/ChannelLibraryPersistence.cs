@@ -84,6 +84,30 @@ public sealed class ChannelLibraryPersistence : IDisposable
         await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Queues a save of the current channel set even though no collection change occurred.
+    /// Used when a category is deleted and its channels are reassigned in place.
+    /// </summary>
+    /// <returns>The queued write, which completes when that snapshot reaches the disk.</returns>
+    public Task SaveSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        Task pending;
+        lock (_gate)
+        {
+            // Snapshot now so later UI changes cannot alter what this queued write stores.
+            IReadOnlyList<Channel> snapshot = _library.ToList();
+            _pending = _pending.ContinueWith(
+                _ => SaveCoreAsync(snapshot),
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default).Unwrap();
+
+            pending = _pending;
+        }
+
+        return pending.WaitAsync(cancellationToken);
+    }
+
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         lock (_gate)

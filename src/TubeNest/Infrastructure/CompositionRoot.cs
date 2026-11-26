@@ -25,8 +25,17 @@ public static class CompositionRoot
             options.DataDirectory ?? PersistencePaths.CreateDefault(UsesDevelopmentSeed).DataDirectory);
         var useSeedData = options.UseDevelopmentSeedData ?? UsesDevelopmentSeed;
 
+        // Categories are resolved first: channel references must be repaired before any
+        // persistence observes the library.
+        var categoryStore = new CategoryStore(paths.CategoriesFile);
+        var categoryBuild = CategoryCatalogFactory.Create(BuiltInCategories.Create(), categoryStore.Load());
+        if (categoryBuild.Repaired)
+        {
+            categoryStore.Backup(CategoryCatalogFactory.InconsistentReason);
+        }
+
         var services = new ServiceCollection();
-        ConfigureServices(services, paths, useSeedData);
+        ConfigureServices(services, paths, useSeedData, categoryStore, categoryBuild.Catalog);
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -43,6 +52,15 @@ public static class CompositionRoot
             provider.GetRequiredService<ILocalizationService>(),
             provider.GetRequiredService<IThemeService>());
 
+        // A channel whose category disappeared (for example after a hand-edited file) is
+        // shown as Uncategorized instead of becoming invisible. The bad file stays available.
+        var catalog = provider.GetRequiredService<CategoryCatalog>();
+        var library = provider.GetRequiredService<ChannelLibrary>();
+        if (CategoryConsistency.ResetMissingReferences(library, catalog) > 0)
+        {
+            categoryStore.Backup(CategoryConsistency.InconsistentReferencesReason);
+        }
+
         // Only now, after the initial library load, may collection changes reach the disk.
         // The initial load (including development sample data) is never written by itself.
         provider.GetRequiredService<ChannelLibraryPersistence>().Activate();
@@ -53,8 +71,28 @@ public static class CompositionRoot
     /// <summary>Registers services. Kept public so tests can reuse the registrations.</summary>
     public static void ConfigureServices(IServiceCollection services, PersistencePaths paths, bool useSeedData)
     {
+        var categoryStore = new CategoryStore(paths.CategoriesFile);
+        var build = CategoryCatalogFactory.Create(BuiltInCategories.Create(), categoryStore.Load());
+        if (build.Repaired)
+        {
+            categoryStore.Backup(CategoryCatalogFactory.InconsistentReason);
+        }
+
+        ConfigureServices(services, paths, useSeedData, categoryStore, build.Catalog);
+    }
+
+    /// <summary>Registers services with an already resolved category catalog.</summary>
+    public static void ConfigureServices(
+        IServiceCollection services,
+        PersistencePaths paths,
+        bool useSeedData,
+        ICategoryStore categoryStore,
+        CategoryCatalog categoryCatalog)
+    {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(categoryStore);
+        ArgumentNullException.ThrowIfNull(categoryCatalog);
 
         services.AddSingleton<ILocalizationService>(_ =>
             new LocalizationService(LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly)));
@@ -62,7 +100,8 @@ public static class CompositionRoot
         services.AddSingleton<IThemeApplier, AvaloniaThemeApplier>();
         services.AddSingleton<IThemeService, ThemeService>();
 
-        services.AddSingleton(_ => new CategoryCatalog(BuiltInCategories.Create()));
+        services.AddSingleton<ICategoryStore>(_ => categoryStore);
+        services.AddSingleton(_ => categoryCatalog);
 
         services.AddSingleton<ISettingsStore>(_ => new SettingsStore(paths.SettingsFile));
         services.AddSingleton<ISettingsService, SettingsService>();
@@ -72,6 +111,13 @@ public static class CompositionRoot
             provider.GetRequiredService<IChannelStore>(),
             useSeedData));
         services.AddSingleton<ChannelLibraryPersistence>();
+
+        services.AddSingleton(provider => new CategoryManager(
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<ICategoryStore>(),
+            provider.GetRequiredService<ChannelLibraryPersistence>(),
+            provider.GetRequiredService<ILocalizationService>().AvailableLanguages.Select(info => info.Code)));
 
         // Reserved for the YouTube integration. Intentionally separate from settings so an
         // API key is never mixed with exported preferences.

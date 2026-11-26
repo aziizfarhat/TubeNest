@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
 using TubeNest.Persistence;
+using TubeNest.Services.Categories;
 using TubeNest.Views;
 
 namespace TubeNest;
@@ -51,6 +52,7 @@ public partial class App : Application
         {
             services.GetRequiredService<ISettingsService>().FlushAsync().GetAwaiter().GetResult();
             services.GetRequiredService<ChannelLibraryPersistence>().FlushAsync().GetAwaiter().GetResult();
+            services.GetRequiredService<CategoryManager>().FlushAsync().GetAwaiter().GetResult();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

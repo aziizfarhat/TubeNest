@@ -23,6 +23,10 @@
             <Color x:Key="AccentPressedColor">#4A3CC0</Color>
             <Color x:Key="AccentSubtleColor">#EFECFF</Color>
             <Color x:Key="OnAccentColor">#FFFFFF</Color>
+            <Color x:Key="DangerColor">#C62F3E</Color>
+            <Color x:Key="DangerHoverColor">#AE2432</Color>
+            <Color x:Key="DangerSubtleColor">#FDECEE</Color>
+            <Color x:Key="OnDangerColor">#FFFFFF</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -38,6 +42,10 @@
             <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource AccentPressedColor}" />
             <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
             <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+            <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+            <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHoverColor}" />
+            <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
+            <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
 
             <BoxShadows x:Key="CardShadow">0 10 30 0 #12000000</BoxShadows>
         </ResourceDictionary>
@@ -57,6 +65,10 @@
             <Color x:Key="AccentPressedColor">#7A6AE8</Color>
             <Color x:Key="AccentSubtleColor">#221E3A</Color>
             <Color x:Key="OnAccentColor">#0E1015</Color>
+            <Color x:Key="DangerColor">#F06473</Color>
+            <Color x:Key="DangerHoverColor">#F5808C</Color>
+            <Color x:Key="DangerSubtleColor">#3A1D24</Color>
+            <Color x:Key="OnDangerColor">#1A0A0D</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -72,6 +84,10 @@
             <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource AccentPressedColor}" />
             <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
             <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+            <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+            <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHoverColor}" />
+            <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
+            <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
 
             <BoxShadows x:Key="CardShadow">0 12 34 0 #66000000</BoxShadows>
         </ResourceDictionary>

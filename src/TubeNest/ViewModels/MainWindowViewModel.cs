@@ -16,9 +16,9 @@ namespace TubeNest.ViewModels;
 /// grid/list presentation and selection.
 /// </summary>
 /// <remarks>
-/// Phase 2 scope: navigation filters, view switching and selection are live.
-/// Search, sorting, favorites toggling and channel actions belong to later phases and are
-/// disabled in the UI rather than simulated here.
+/// Category management is delegated to <see cref="CategoryManager"/> through events; this view
+/// model only rebuilds the sidebar when the catalog changes. Channel actions that belong to
+/// later phases stay disabled in the UI rather than being simulated here.
 /// </remarks>
 public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
@@ -75,10 +75,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             new NavigationItemViewModel(NavigationKind.Favorites, null, SelectNavigation),
         };
 
-        Categories = catalog.Categories
-            .Select(category => new NavigationItemViewModel(NavigationKind.Category, category.Id, SelectNavigation))
-            .Append(new NavigationItemViewModel(NavigationKind.Category, null, SelectNavigation))
-            .ToArray();
+        Categories = new ObservableCollection<NavigationItemViewModel>();
+        BuildCategories();
 
         _selectedNavigation = PrimaryNavigation[0];
         _selectedNavigation.IsSelected = true;
@@ -87,6 +85,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         _library.CollectionChanged += OnLibraryChanged;
         _localization.LanguageChanged += OnLanguageChanged;
+        _catalog.Changed += OnCategoriesChanged;
 
         UpdateLocalizedText();
         ReloadChannels();
@@ -95,11 +94,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>Raised when the user asks to open the settings dialog.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Raised when the user clicks "Add category".</summary>
+    public event EventHandler? AddCategoryRequested;
+
+    /// <summary>Raised when a custom category asks to be edited.</summary>
+    public event EventHandler<CategoryRequestedEventArgs>? EditCategoryRequested;
+
+    /// <summary>Raised when a custom category asks to be deleted.</summary>
+    public event EventHandler<CategoryRequestedEventArgs>? DeleteCategoryRequested;
+
     /// <summary>All Channels and Favorites, in display order.</summary>
     public IReadOnlyList<NavigationItemViewModel> PrimaryNavigation { get; }
 
-    /// <summary>The 18 built-in categories followed by the virtual Uncategorized filter.</summary>
-    public IReadOnlyList<NavigationItemViewModel> Categories { get; }
+    /// <summary>The catalog categories in display order, followed by the virtual Uncategorized filter.</summary>
+    public ObservableCollection<NavigationItemViewModel> Categories { get; }
 
     /// <summary>Channels matching the current navigation filter. Shared by the grid and the list.</summary>
     public ObservableCollection<ChannelViewModel> VisibleChannels { get; }
@@ -129,6 +137,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _library.CollectionChanged -= OnLibraryChanged;
         _localization.LanguageChanged -= OnLanguageChanged;
+        _catalog.Changed -= OnCategoriesChanged;
     }
 
     [RelayCommand]
@@ -139,6 +148,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void AddCategory() => AddCategoryRequested?.Invoke(this, EventArgs.Empty);
 
     partial void OnSelectedChannelChanged(ChannelViewModel? oldValue, ChannelViewModel? newValue)
     {
@@ -176,9 +188,105 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         RefreshVisibleChannels();
     }
 
+    private void RequestEditCategory(NavigationItemViewModel item)
+    {
+        if (item.CanEdit && item.CategoryId is not null)
+        {
+            EditCategoryRequested?.Invoke(this, new CategoryRequestedEventArgs(item.CategoryId));
+        }
+    }
+
+    private void RequestDeleteCategory(NavigationItemViewModel item)
+    {
+        if (item.CanDelete && item.CategoryId is not null)
+        {
+            DeleteCategoryRequested?.Invoke(this, new CategoryRequestedEventArgs(item.CategoryId));
+        }
+    }
+
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e) => ReloadChannels();
 
     private void OnLanguageChanged(object? sender, EventArgs e) => UpdateLocalizedText();
+
+    private void OnCategoriesChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var kind = _selectedNavigation.Kind;
+        var categoryId = _selectedNavigation.CategoryId;
+
+        BuildCategories();
+        RestoreSelection(kind, categoryId);
+        ReloadChannels();
+        UpdateLocalizedText();
+    }
+
+    private void BuildCategories()
+    {
+        Categories.Clear();
+
+        foreach (var category in _catalog.Categories)
+        {
+            var geometry = CategoryVisuals.GetGeometry(category.Icon);
+            var brush = CategoryVisuals.GetBrush(category.Color);
+
+            Categories.Add(new NavigationItemViewModel(
+                NavigationKind.Category,
+                category.Id,
+                SelectNavigation,
+                category.IsBuiltIn ? null : RequestEditCategory,
+                category.IsBuiltIn ? null : RequestDeleteCategory)
+            {
+                DisplayName = category.GetDisplayName(_localization.CurrentLanguage),
+                CanEdit = !category.IsBuiltIn,
+                CanDelete = !category.IsBuiltIn,
+                IsBuiltIn = category.IsBuiltIn,
+                CanReorder = true,
+                IconGeometry = geometry,
+                HasIcon = geometry is not null,
+                ColorBrush = brush,
+                HasColor = brush is not null,
+            });
+        }
+
+        Categories.Add(new NavigationItemViewModel(
+            NavigationKind.Category,
+            null,
+            SelectNavigation)
+        {
+            DisplayName = _localization.Get("Nav.Uncategorized"),
+            CanReorder = false,
+        });
+    }
+
+    private void RestoreSelection(NavigationKind kind, string? categoryId)
+    {
+        NavigationItemViewModel target = kind switch
+        {
+            NavigationKind.AllChannels => PrimaryNavigation[0],
+            NavigationKind.Favorites => PrimaryNavigation[1],
+            _ => Categories.FirstOrDefault(item =>
+                     string.Equals(item.CategoryId, categoryId, StringComparison.Ordinal))
+                 ?? PrimaryNavigation[0],
+        };
+
+        foreach (var item in PrimaryNavigation)
+        {
+            item.IsSelected = false;
+        }
+
+        foreach (var item in Categories)
+        {
+            item.IsSelected = false;
+        }
+
+        _selectedNavigation = target;
+        target.IsSelected = true;
+        OnPropertyChanged(nameof(SelectedNavigation));
+    }
 
     private void ReloadChannels()
     {
@@ -281,10 +389,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         foreach (var item in Categories)
         {
-            item.DisplayName = item.CategoryId is null
+            item.DisplayName = item.IsUncategorized
                 ? _localization.Get("Nav.Uncategorized")
                 : _catalog.FindById(item.CategoryId)?.GetDisplayName(_localization.CurrentLanguage)
-                  ?? item.CategoryId;
+                  ?? item.CategoryId
+                  ?? string.Empty;
         }
 
         foreach (var channel in _allChannels)

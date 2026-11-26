@@ -38,6 +38,7 @@ public class AppDataPathsTests
 
         Assert.Equal(Path.Combine("unit-test-data", "settings.json"), paths.SettingsFile);
         Assert.Equal(Path.Combine("unit-test-data", "channels.json"), paths.ChannelsFile);
+        Assert.Equal(Path.Combine("unit-test-data", "categories.json"), paths.CategoriesFile);
         Assert.Equal(Path.Combine("unit-test-data", "secrets.json"), paths.SecretsFile);
     }
 }

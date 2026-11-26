@@ -124,4 +124,142 @@ public class StartupPersistenceTests
         Assert.Single(Directory.GetFiles(temp.Path, "*.invalid-json-*.bak"));
         Assert.Equal("not a channel library", File.ReadAllText(channelsPath));
     }
+
+    [AvaloniaFact]
+    public void Custom_categories_and_their_order_survive_a_restart()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var channelId = Guid.NewGuid();
+        string categoryId;
+
+        using (var first = CompositionRoot.Build(options))
+        {
+            var manager = first.GetRequiredService<CategoryManager>();
+
+            var created = manager.Create(new CategoryDraft
+            {
+                BaseName = "Photography",
+                Icon = "tag",
+                Color = "#112233",
+                Translations = new Dictionary<string, string> { ["fr"] = "Photographie" },
+            });
+            Assert.True(created.IsValid);
+
+            categoryId = manager.Categories[^1].Id;
+            Assert.True(manager.Move(categoryId, 0).IsValid);
+
+            first.GetRequiredService<ChannelLibrary>().Add(new Channel
+            {
+                Id = channelId,
+                Name = "Photo Channel",
+                Url = "https://www.youtube.com/@photo",
+                CategoryId = categoryId,
+            });
+
+            manager.FlushAsync().GetAwaiter().GetResult();
+        }
+
+        Assert.True(File.Exists(Path.Combine(temp.Path, "categories.json")));
+
+        using var second = CompositionRoot.Build(options);
+        var catalog = second.GetRequiredService<CategoryCatalog>();
+
+        Assert.Equal(categoryId, catalog.Categories[0].Id);
+        Assert.Equal("Photography", catalog.Categories[0].GetDisplayName("en"));
+        Assert.Equal("Photographie", catalog.Categories[0].GetDisplayName("fr"));
+        Assert.Equal("#112233", catalog.Categories[0].Color);
+
+        var restored = second.GetRequiredService<ChannelLibrary>().Single(channel => channel.Id == channelId);
+        Assert.Equal(categoryId, restored.CategoryId);
+    }
+
+    [AvaloniaFact]
+    public void Startup_does_not_create_a_categories_file_by_itself()
+    {
+        using var temp = new TempDirectory();
+
+        using (var services = CompositionRoot.Build(Options(temp)))
+        {
+            services.GetRequiredService<CategoryManager>().FlushAsync().GetAwaiter().GetResult();
+        }
+
+        Assert.False(File.Exists(Path.Combine(temp.Path, "categories.json")));
+    }
+
+    [AvaloniaFact]
+    public void A_corrupted_categories_file_falls_back_to_the_built_ins_and_keeps_the_original()
+    {
+        using var temp = new TempDirectory();
+        var categoriesPath = Path.Combine(temp.Path, "categories.json");
+        File.WriteAllText(categoriesPath, "{ not categories");
+
+        using var services = CompositionRoot.Build(Options(temp));
+
+        var catalog = services.GetRequiredService<CategoryCatalog>();
+        Assert.Equal(BuiltInCategories.Create().Count, catalog.Categories.Count);
+        Assert.All(catalog.Categories, category => Assert.True(category.IsBuiltIn));
+        Assert.Single(Directory.GetFiles(temp.Path, "*.invalid-json-*.bak"));
+        Assert.Equal("{ not categories", File.ReadAllText(categoriesPath));
+    }
+
+    [AvaloniaFact]
+    public void An_inconsistent_categories_file_is_backed_up_and_repaired()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(
+            Path.Combine(temp.Path, "categories.json"),
+            """
+            {
+              "schemaVersion": 1,
+              "categoryOrder": ["custom-photo"],
+              "customCategories": [
+                { "id": "custom-photo", "baseName": "Photography", "icon": "tag", "color": "#112233" }
+              ]
+            }
+            """);
+
+        using var services = CompositionRoot.Build(Options(temp));
+
+        var catalog = services.GetRequiredService<CategoryCatalog>();
+        Assert.Equal("custom-photo", catalog.Categories[0].Id);
+        Assert.Equal(BuiltInCategories.Create().Count + 1, catalog.Categories.Count);
+        Assert.Single(Directory.GetFiles(temp.Path, "*.inconsistent-*.bak"));
+    }
+
+    [AvaloniaFact]
+    public void Channels_pointing_at_a_missing_category_become_uncategorized_with_a_backup()
+    {
+        using var temp = new TempDirectory();
+        var channelId = Guid.NewGuid();
+
+        // A complete, consistent category file. Only the channel reference is stale, which is
+        // what the startup consistency pass repairs.
+        new CategoryStore(temp.Combine("categories.json"))
+            .SaveAsync(CategoryDocument.From(BuiltInCategories.Create()))
+            .GetAwaiter()
+            .GetResult();
+
+        File.WriteAllText(
+            Path.Combine(temp.Path, "channels.json"),
+            $$"""
+            {
+              "schemaVersion": 1,
+              "channels": [
+                {
+                  "id": "{{channelId}}",
+                  "name": "Orphan",
+                  "url": "https://www.youtube.com/@orphan",
+                  "categoryId": "custom-gone"
+                }
+              ]
+            }
+            """);
+
+        using var services = CompositionRoot.Build(Options(temp));
+
+        var channel = services.GetRequiredService<ChannelLibrary>().Single(item => item.Id == channelId);
+        Assert.Null(channel.CategoryId);
+        Assert.Single(Directory.GetFiles(temp.Path, "*.inconsistent-references-*.bak"));
+    }
 }
