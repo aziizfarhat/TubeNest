@@ -1,0 +1,42 @@
+namespace TubeNest.Services.Channels;
+
+/// <summary>Reason a channel draft was rejected. Mapped to a localized message by the UI.</summary>
+public enum ChannelValidationError
+{
+    None,
+    NameRequired,
+    NameTooLong,
+    UrlRequired,
+    UrlNotYouTube,
+    UrlUnsupportedScheme,
+    UrlMalformed,
+    UrlShortLink,
+    UrlVideo,
+    UrlPlaylist,
+    UrlUnsupported,
+    UrlInvalidHandle,
+    UrlInvalidChannelId,
+    UrlInvalidUserName,
+    Duplicate,
+    CategoryNotFound,
+    InvalidHandle,
+    AvatarMissing,
+    AvatarNotAnImage,
+    AvatarTooLarge,
+    AvatarCopyFailed,
+    SampleLocked,
+    NotFound,
+}
+
+/// <summary>Outcome of a channel create/update/delete/toggle operation.</summary>
+public readonly record struct ChannelSaveResult(
+    bool IsSuccess,
+    Models.Channel? Channel,
+    ChannelValidationError Error)
+{
+    public static ChannelSaveResult Success(Models.Channel channel) =>
+        new(true, channel, ChannelValidationError.None);
+
+    public static ChannelSaveResult Fail(ChannelValidationError error) =>
+        new(false, null, error);
+}

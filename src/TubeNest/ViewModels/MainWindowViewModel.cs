@@ -20,12 +20,14 @@ namespace TubeNest.ViewModels;
 /// model only rebuilds the sidebar when the catalog changes. Channel actions that belong to
 /// later phases stay disabled in the UI rather than being simulated here.
 /// </remarks>
-public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
+public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IChannelInteraction
 {
     private readonly ChannelLibrary _library;
     private readonly CategoryCatalog _catalog;
     private readonly ILocalizationService _localization;
     private readonly ISettingsService _settings;
+    private readonly ChannelManager? _channelManager;
+    private readonly IAvatarImageProvider? _avatars;
     private readonly List<ChannelViewModel> _allChannels = new();
 
     private NavigationItemViewModel _selectedNavigation;
@@ -57,12 +59,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         CategoryCatalog catalog,
         ILocalizationService localization,
         ISettingsService settings,
-        bool isDevelopmentSeed = false)
+        bool isDevelopmentSeed = false,
+        ChannelManager? channelManager = null,
+        IAvatarImageProvider? avatars = null)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _channelManager = channelManager;
+        _avatars = avatars;
 
         IsDevelopmentSeed = isDevelopmentSeed;
 
@@ -86,6 +92,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _library.CollectionChanged += OnLibraryChanged;
         _localization.LanguageChanged += OnLanguageChanged;
         _catalog.Changed += OnCategoriesChanged;
+        if (_channelManager is not null)
+        {
+            _channelManager.Changed += OnChannelsChanged;
+        }
 
         UpdateLocalizedText();
         ReloadChannels();
@@ -93,6 +103,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>Raised when the user asks to open the settings dialog.</summary>
     public event EventHandler? SettingsRequested;
+
+    /// <summary>Raised when the user clicks "Add channel".</summary>
+    public event EventHandler? AddChannelRequested;
+
+    /// <summary>Raised when a channel asks to be opened in the default browser.</summary>
+    public event EventHandler<ChannelRequestedEventArgs>? OpenChannelRequested;
+
+    /// <summary>Raised when a channel URL should be copied to the clipboard.</summary>
+    public event EventHandler<ChannelRequestedEventArgs>? CopyChannelUrlRequested;
+
+    /// <summary>Raised when a channel asks to be edited.</summary>
+    public event EventHandler<ChannelRequestedEventArgs>? EditChannelRequested;
+
+    /// <summary>Raised when a channel asks to change category.</summary>
+    public event EventHandler<ChannelRequestedEventArgs>? ChangeChannelCategoryRequested;
+
+    /// <summary>Raised when a channel asks to be deleted.</summary>
+    public event EventHandler<ChannelRequestedEventArgs>? DeleteChannelRequested;
 
     /// <summary>Raised when the user clicks "Add category".</summary>
     public event EventHandler? AddCategoryRequested;
@@ -114,6 +142,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>True when the app is running with development sample data (Debug builds only).</summary>
     public bool IsDevelopmentSeed { get; }
+
+    /// <summary>True when manual channel management is available (always in the real app).</summary>
+    public bool CanManageChannels => _channelManager is not null;
 
     public NavigationItemViewModel SelectedNavigation => _selectedNavigation;
 
@@ -138,6 +169,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _library.CollectionChanged -= OnLibraryChanged;
         _localization.LanguageChanged -= OnLanguageChanged;
         _catalog.Changed -= OnCategoriesChanged;
+        if (_channelManager is not null)
+        {
+            _channelManager.Changed -= OnChannelsChanged;
+        }
     }
 
     [RelayCommand]
@@ -150,7 +185,28 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
+    private void AddChannel() => AddChannelRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
     private void AddCategory() => AddCategoryRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Finds a channel by id, using the live library so dialogs always see current values.</summary>
+    public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
+
+    /// <summary>Category choices shared by the editor and the change-category dialog.</summary>
+    public IReadOnlyList<ChannelCategoryOption> CreateCategoryOptions()
+    {
+        var options = new List<ChannelCategoryOption>
+        {
+            new(null, _localization.Get("Nav.Uncategorized")),
+        };
+
+        options.AddRange(_catalog.Categories.Select(category => new ChannelCategoryOption(
+            category.Id,
+            category.GetDisplayName(_localization.CurrentLanguage))));
+
+        return options;
+    }
 
     partial void OnSelectedChannelChanged(ChannelViewModel? oldValue, ChannelViewModel? newValue)
     {
@@ -204,7 +260,27 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
+    void IChannelInteraction.Open(ChannelViewModel channel) =>
+        OpenChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
+    void IChannelInteraction.CopyUrl(ChannelViewModel channel) =>
+        CopyChannelUrlRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
+    void IChannelInteraction.Edit(ChannelViewModel channel) =>
+        EditChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
+    void IChannelInteraction.ChangeCategory(ChannelViewModel channel) =>
+        ChangeChannelCategoryRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
+    void IChannelInteraction.ToggleFavorite(ChannelViewModel channel) =>
+        _channelManager?.ToggleFavorite(channel.Channel.Id);
+
+    void IChannelInteraction.Delete(ChannelViewModel channel) =>
+        DeleteChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e) => ReloadChannels();
+
+    private void OnChannelsChanged(object? sender, EventArgs e) => ReloadChannels();
 
     private void OnLanguageChanged(object? sender, EventArgs e) => UpdateLocalizedText();
 
@@ -297,7 +373,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
                      .OrderBy(channel => channel.SortOrder)
                      .ThenBy(channel => channel.DisplayName, StringComparer.CurrentCultureIgnoreCase))
         {
-            _allChannels.Add(new ChannelViewModel(channel)
+            _allChannels.Add(new ChannelViewModel(channel, this, _avatars)
             {
                 CategoryName = ResolveCategoryName(channel.CategoryId),
             });

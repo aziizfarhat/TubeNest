@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.ChannelCategoryDialog"
+        x:DataType="vm:ChannelCategoryViewModel"
+        Title="{Binding Title}"
+        Width="460"
+        Height="290"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+
+        <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="{Binding Title}" />
+            <TextBlock Classes="caption" Text="{Binding ChannelName}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="12" Margin="0,22,0,0">
+            <ComboBox x:Name="ChannelCategoryBox"
+                      ItemsSource="{Binding Categories}"
+                      SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChannelCategoryOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="error"
+                       IsVisible="{Binding HasError}"
+                       Text="{Binding ErrorMessage}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,20,0,0">
+            <Button Classes="secondary"
+                    Content="{loc:Tr Channel.Cancel}"
+                    IsCancel="True"
+                    Command="{Binding CancelCommand}" />
+            <Button Classes="primary"
+                    Content="{Binding SaveLabel}"
+                    IsDefault="True"
+                    IsEnabled="{Binding !IsSaving}"
+                    Command="{Binding SaveCommand}" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

@@ -202,7 +202,8 @@
 
                         <Button x:Name="AddChannelButton"
                                 Classes="primary"
-                                IsEnabled="False"
+                                IsEnabled="{Binding CanManageChannels}"
+                                Command="{Binding AddChannelCommand}"
                                 ToolTip.Tip="{loc:Tr Tooltip.AddChannel}"
                                 ToolTip.ShowOnDisabled="True">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -304,16 +305,25 @@
                                         Margin="0,0,16,16"
                                         PointerPressed="OnChannelPointerPressed">
                                     <Border.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="{loc:Tr Channel.ActionsUnavailable}" IsEnabled="False" />
+                                        <ContextMenu x:DataType="vm:ChannelViewModel">
+                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}"
+                                                      Command="{Binding OpenCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}"
+                                                      Command="{Binding CopyUrlCommand}" />
                                             <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.Edit}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.Delete}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Edit}"
+                                                      Command="{Binding EditCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}"
+                                                      Command="{Binding ChangeCategoryCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}"
+                                                      Command="{Binding ToggleFavoriteCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}"
+                                                      IsEnabled="False"
+                                                      ToolTip.Tip="{loc:Tr Tooltip.RefreshMetadata}"
+                                                      ToolTip.ShowOnDisabled="True" />
+                                            <MenuItem Header="{loc:Tr Channel.Delete}"
+                                                      Command="{Binding DeleteCommand}" />
                                         </ContextMenu>
                                     </Border.ContextMenu>
                                     <Grid RowDefinitions="Auto,*">
@@ -321,13 +331,20 @@
                                             <Border Width="44"
                                                     Height="44"
                                                     CornerRadius="22"
+                                                    ClipToBounds="True"
                                                     Background="{DynamicResource AccentSubtleBrush}">
-                                                <TextBlock Text="{Binding Initial}"
-                                                           FontSize="18"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentBrush}"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center" />
+                                                <Panel>
+                                                    <TextBlock Text="{Binding Initial}"
+                                                               FontSize="18"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               IsVisible="{Binding !HasAvatar}" />
+                                                    <Image Source="{Binding Avatar}"
+                                                           Stretch="UniformToFill"
+                                                           IsVisible="{Binding HasAvatar}" />
+                                                </Panel>
                                             </Border>
                                             <PathIcon Grid.Column="2"
                                                       Width="15"
@@ -366,29 +383,45 @@
                                         Margin="0,0,0,8"
                                         PointerPressed="OnChannelPointerPressed">
                                     <Border.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="{loc:Tr Channel.ActionsUnavailable}" IsEnabled="False" />
+                                        <ContextMenu x:DataType="vm:ChannelViewModel">
+                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}"
+                                                      Command="{Binding OpenCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}"
+                                                      Command="{Binding CopyUrlCommand}" />
                                             <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.Edit}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}" IsEnabled="False" />
-                                            <MenuItem Header="{loc:Tr Channel.Delete}" IsEnabled="False" />
+                                            <MenuItem Header="{loc:Tr Channel.Edit}"
+                                                      Command="{Binding EditCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}"
+                                                      Command="{Binding ChangeCategoryCommand}" />
+                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}"
+                                                      Command="{Binding ToggleFavoriteCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}"
+                                                      IsEnabled="False"
+                                                      ToolTip.Tip="{loc:Tr Tooltip.RefreshMetadata}"
+                                                      ToolTip.ShowOnDisabled="True" />
+                                            <MenuItem Header="{loc:Tr Channel.Delete}"
+                                                      Command="{Binding DeleteCommand}" />
                                         </ContextMenu>
                                     </Border.ContextMenu>
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
                                         <Border Width="38"
                                                 Height="38"
                                                 CornerRadius="19"
+                                                ClipToBounds="True"
                                                 Background="{DynamicResource AccentSubtleBrush}">
-                                            <TextBlock Text="{Binding Initial}"
-                                                       FontSize="15"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AccentBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
+                                            <Panel>
+                                                <TextBlock Text="{Binding Initial}"
+                                                           FontSize="15"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasAvatar}" />
+                                                <Image Source="{Binding Avatar}"
+                                                       Stretch="UniformToFill"
+                                                       IsVisible="{Binding HasAvatar}" />
+                                            </Panel>
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Classes="h2" Text="{Binding DisplayName}" />

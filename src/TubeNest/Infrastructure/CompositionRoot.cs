@@ -112,6 +112,15 @@ public static class CompositionRoot
             useSeedData));
         services.AddSingleton<ChannelLibraryPersistence>();
 
+        services.AddSingleton(_ => new AvatarCache(paths.DataDirectory));
+        services.AddSingleton<IAvatarImageProvider, AvaloniaAvatarImageProvider>();
+
+        services.AddSingleton(provider => new ChannelManager(
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<ChannelLibraryPersistence>(),
+            provider.GetRequiredService<AvatarCache>()));
+
         services.AddSingleton(provider => new CategoryManager(
             provider.GetRequiredService<CategoryCatalog>(),
             provider.GetRequiredService<ChannelLibrary>(),
@@ -130,7 +139,9 @@ public static class CompositionRoot
             provider.GetRequiredService<CategoryCatalog>(),
             provider.GetRequiredService<ILocalizationService>(),
             provider.GetRequiredService<ISettingsService>(),
-            isDevelopmentSeed: useSeedData));
+            isDevelopmentSeed: useSeedData,
+            channelManager: provider.GetRequiredService<ChannelManager>(),
+            avatars: provider.GetRequiredService<IAvatarImageProvider>()));
 
         services.AddSingleton<MainWindow>();
     }

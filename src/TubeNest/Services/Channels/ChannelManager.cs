@@ -1,0 +1,420 @@
+using TubeNest.Models;
+using TubeNest.Persistence;
+using TubeNest.Services.Categories;
+
+namespace TubeNest.Services.Channels;
+
+/// <summary>
+/// Owns manual channel management: validation, duplicate detection, avatar import, category and
+/// favorite changes, deletion, and persistence. API metadata is never written here, so a manual
+/// edit and a later metadata refresh can never overwrite each other.
+/// </summary>
+/// <remarks>
+/// Sample channels (Debug builds) are read-only to this manager: they are not real user data and
+/// are filtered out before anything reaches <c>channels.json</c>.
+/// </remarks>
+public sealed class ChannelManager
+{
+    /// <summary>Longest accepted display name.</summary>
+    public const int MaxNameLength = 120;
+
+    private readonly ChannelLibrary _library;
+    private readonly CategoryCatalog _catalog;
+    private readonly ChannelLibraryPersistence _persistence;
+    private readonly AvatarCache _avatars;
+
+    public ChannelManager(
+        ChannelLibrary library,
+        CategoryCatalog catalog,
+        ChannelLibraryPersistence persistence,
+        AvatarCache avatars)
+    {
+        _library = library ?? throw new ArgumentNullException(nameof(library));
+        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
+    }
+
+    /// <summary>
+    /// Raised after a property-only change (edit, favorite, category). Collection changes
+    /// (create, delete) are already announced by <see cref="ChannelLibrary"/>.
+    /// </summary>
+    public event EventHandler? Changed;
+
+    /// <summary>The last write failure, or <c>null</c>. Writes never throw on the UI thread.</summary>
+    public Exception? LastError => _persistence.LastError;
+
+    /// <summary>Categories in display order, for the editor and the change-category dialog.</summary>
+    public IReadOnlyList<Category> Categories => _catalog.Categories;
+
+    public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
+
+    /// <summary>Validates, imports the optional avatar, and adds a new real channel.</summary>
+    public async Task<ChannelSaveResult> CreateAsync(
+        ChannelDraft draft,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var normalized = Normalize(draft);
+        var basicError = ValidateBasics(normalized);
+        if (basicError != ChannelValidationError.None)
+        {
+            return ChannelSaveResult.Fail(basicError);
+        }
+
+        var parsed = YouTubeUrlParser.Parse(normalized.Url);
+        if (!parsed.IsSuccess)
+        {
+            return ChannelSaveResult.Fail(MapUrlError(parsed.Error));
+        }
+
+        var reference = parsed.Channel!;
+        if (FindDuplicate(reference, excludeId: null) is not null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate);
+        }
+
+        if (!IsKnownCategory(normalized.CategoryId))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.CategoryNotFound);
+        }
+
+        string? thumbnailPath = null;
+        if (!string.IsNullOrWhiteSpace(normalized.AvatarSourcePath))
+        {
+            var import = await _avatars.ImportAsync(normalized.AvatarSourcePath, cancellationToken)
+                .ConfigureAwait(true);
+            if (!import.IsSuccess)
+            {
+                return ChannelSaveResult.Fail(MapAvatarError(import.Error));
+            }
+
+            thumbnailPath = import.RelativePath;
+        }
+
+        var channel = new Channel
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = reference.ChannelId,
+            Name = normalized.Name,
+            Handle = normalized.Handle ?? reference.Handle,
+            Url = reference.CanonicalUrl,
+            Description = normalized.Description,
+            CustomNotes = normalized.Notes,
+            ThumbnailPath = thumbnailPath,
+            CategoryId = normalized.CategoryId,
+            DateAdded = DateTimeOffset.UtcNow,
+            SortOrder = NextSortOrder(),
+        };
+
+        _library.Add(channel);
+        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>Updates user values while leaving <see cref="Channel.Metadata"/> untouched.</summary>
+    public async Task<ChannelSaveResult> UpdateAsync(
+        Guid id,
+        ChannelDraft draft,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        var normalized = Normalize(draft);
+        var basicError = ValidateBasics(normalized);
+        if (basicError != ChannelValidationError.None)
+        {
+            return ChannelSaveResult.Fail(basicError);
+        }
+
+        var parsed = YouTubeUrlParser.Parse(normalized.Url);
+        if (!parsed.IsSuccess)
+        {
+            return ChannelSaveResult.Fail(MapUrlError(parsed.Error));
+        }
+
+        var reference = parsed.Channel!;
+        if (FindDuplicate(reference, excludeId: channel.Id) is not null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate);
+        }
+
+        if (!IsKnownCategory(normalized.CategoryId))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.CategoryNotFound);
+        }
+
+        var oldThumbnail = channel.ThumbnailPath;
+        string? replacementThumbnail = null;
+        var removeThumbnail = normalized.RemoveAvatar;
+
+        if (!string.IsNullOrWhiteSpace(normalized.AvatarSourcePath))
+        {
+            var import = await _avatars.ImportAsync(normalized.AvatarSourcePath, cancellationToken)
+                .ConfigureAwait(true);
+            if (!import.IsSuccess)
+            {
+                return ChannelSaveResult.Fail(MapAvatarError(import.Error));
+            }
+
+            replacementThumbnail = import.RelativePath;
+            removeThumbnail = false;
+        }
+
+        var identityChanged = !string.Equals(
+            CurrentIdentity(channel),
+            reference.Identity,
+            StringComparison.Ordinal);
+
+        channel.Name = normalized.Name;
+        channel.Url = reference.CanonicalUrl;
+        channel.Handle = normalized.Handle ?? reference.Handle;
+        channel.Description = normalized.Description;
+        channel.CustomNotes = normalized.Notes;
+        channel.CategoryId = normalized.CategoryId;
+
+        if (identityChanged)
+        {
+            // The metadata belongs to the previous channel; keeping it would mislabel the new one.
+            channel.ChannelId = reference.ChannelId;
+            channel.Metadata = null;
+        }
+        else if (reference.ChannelId is not null)
+        {
+            channel.ChannelId = reference.ChannelId;
+        }
+
+        if (replacementThumbnail is not null)
+        {
+            channel.ThumbnailPath = replacementThumbnail;
+        }
+        else if (removeThumbnail)
+        {
+            channel.ThumbnailPath = null;
+        }
+
+        await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
+
+        if (oldThumbnail is not null &&
+            !string.Equals(oldThumbnail, channel.ThumbnailPath, StringComparison.Ordinal))
+        {
+            _avatars.Delete(oldThumbnail);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>Removes a real channel and its cached avatar. Sample channels are protected.</summary>
+    public async Task<ChannelSaveResult> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        var thumbnail = channel.ThumbnailPath;
+        _library.Remove(channel);
+        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+
+        if (thumbnail is not null)
+        {
+            _avatars.Delete(thumbnail);
+        }
+
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>Flips the favorite flag and queues a snapshot write.</summary>
+    public ChannelSaveResult ToggleFavorite(Guid id)
+    {
+        var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        channel.IsFavorite = !channel.IsFavorite;
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>Moves a channel to another category (<c>null</c> = Uncategorized).</summary>
+    public ChannelSaveResult ChangeCategory(Guid id, string? categoryId)
+    {
+        var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (!IsKnownCategory(categoryId))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.CategoryNotFound);
+        }
+
+        channel.CategoryId = categoryId;
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>Waits for every queued channel write.</summary>
+    public Task FlushAsync(CancellationToken cancellationToken = default) =>
+        _persistence.FlushAsync(cancellationToken);
+
+    private ChannelDraft Normalize(ChannelDraft draft) => new()
+    {
+        Name = draft.Name?.Trim() ?? string.Empty,
+        Url = draft.Url?.Trim() ?? string.Empty,
+        Handle = draft.Handle,
+        Description = TrimToNull(draft.Description),
+        Notes = TrimToNull(draft.Notes),
+        CategoryId = string.IsNullOrWhiteSpace(draft.CategoryId) ? null : draft.CategoryId.Trim(),
+        AvatarSourcePath = string.IsNullOrWhiteSpace(draft.AvatarSourcePath) ? null : draft.AvatarSourcePath,
+        RemoveAvatar = draft.RemoveAvatar,
+    };
+
+    private static ChannelValidationError ValidateBasics(ChannelDraft draft)
+    {
+        if (draft.Name.Length == 0)
+        {
+            return ChannelValidationError.NameRequired;
+        }
+
+        if (draft.Name.Length > MaxNameLength)
+        {
+            return ChannelValidationError.NameTooLong;
+        }
+
+        if (draft.Url.Length == 0)
+        {
+            return ChannelValidationError.UrlRequired;
+        }
+
+        if (!string.IsNullOrWhiteSpace(draft.Handle) &&
+            !YouTubeUrlParser.IsValidHandle(draft.Handle))
+        {
+            return ChannelValidationError.InvalidHandle;
+        }
+
+        return ChannelValidationError.None;
+    }
+
+    private bool IsKnownCategory(string? categoryId) =>
+        categoryId is null || _catalog.Contains(categoryId);
+
+    private Channel? FindDuplicate(YouTubeChannelReference reference, Guid? excludeId)
+    {
+        foreach (var existing in _library)
+        {
+            if (existing.IsSample || existing.Id == excludeId)
+            {
+                continue;
+            }
+
+            if (reference.ChannelId is not null)
+            {
+                if (string.Equals(existing.ChannelId, reference.ChannelId, StringComparison.Ordinal))
+                {
+                    return existing;
+                }
+            }
+
+            if (string.Equals(CurrentIdentity(existing), reference.NormalizedUrl, StringComparison.Ordinal))
+            {
+                return existing;
+            }
+        }
+
+        return null;
+    }
+
+    private static string CurrentIdentity(Channel channel)
+    {
+        if (!string.IsNullOrWhiteSpace(channel.ChannelId))
+        {
+            return channel.ChannelId.Trim();
+        }
+
+        var parsed = YouTubeUrlParser.Parse(channel.Url);
+        return parsed.IsSuccess
+            ? parsed.Channel!.NormalizedUrl
+            : channel.Url.Trim().TrimEnd('/').ToLowerInvariant();
+    }
+
+    private int NextSortOrder() =>
+        _library.Count == 0 ? 0 : _library.Max(channel => channel.SortOrder) + 1;
+
+    private async Task FlushQuietlyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _persistence.FlushAsync(cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The failure is already recorded by ChannelLibraryPersistence.LastError.
+        }
+    }
+
+    private static string? TrimToNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static ChannelValidationError MapUrlError(YouTubeUrlError error) => error switch
+    {
+        YouTubeUrlError.Empty => ChannelValidationError.UrlRequired,
+        YouTubeUrlError.NotYouTube => ChannelValidationError.UrlNotYouTube,
+        YouTubeUrlError.UnsupportedScheme => ChannelValidationError.UrlUnsupportedScheme,
+        YouTubeUrlError.Malformed => ChannelValidationError.UrlMalformed,
+        YouTubeUrlError.ShortLink => ChannelValidationError.UrlShortLink,
+        YouTubeUrlError.Video => ChannelValidationError.UrlVideo,
+        YouTubeUrlError.Playlist => ChannelValidationError.UrlPlaylist,
+        YouTubeUrlError.InvalidHandle => ChannelValidationError.UrlInvalidHandle,
+        YouTubeUrlError.InvalidChannelId => ChannelValidationError.UrlInvalidChannelId,
+        YouTubeUrlError.InvalidUserName => ChannelValidationError.UrlInvalidUserName,
+        _ => ChannelValidationError.UrlUnsupported,
+    };
+
+    private static ChannelValidationError MapAvatarError(AvatarImportError error) => error switch
+    {
+        AvatarImportError.SourceMissing => ChannelValidationError.AvatarMissing,
+        AvatarImportError.NotAnImage => ChannelValidationError.AvatarNotAnImage,
+        AvatarImportError.TooLarge => ChannelValidationError.AvatarTooLarge,
+        _ => ChannelValidationError.AvatarCopyFailed,
+    };
+}

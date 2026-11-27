@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using TubeNest.Services.Categories;
+using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.ViewModels;
 
@@ -20,9 +23,12 @@ public partial class MainWindow : Window
     private readonly SettingsViewModel? _settings;
     private readonly CategoryManager? _categoryManager;
     private readonly ILocalizationService? _localization;
+    private readonly ChannelManager? _channelManager;
+    private readonly IAvatarImageProvider? _avatars;
 
     private bool _isSettingsOpen;
     private bool _isCategoryDialogOpen;
+    private bool _isChannelDialogOpen;
 
     private NavigationItemViewModel? _pressedCategory;
     private PointerPressedEventArgs? _pressedEvent;
@@ -42,7 +48,7 @@ public partial class MainWindow : Window
     }
 
     public MainWindow(MainWindowViewModel viewModel, SettingsViewModel settings)
-        : this(viewModel, settings, null, null)
+        : this(viewModel, settings, null, null, null, null)
     {
     }
 
@@ -51,17 +57,36 @@ public partial class MainWindow : Window
         SettingsViewModel settings,
         CategoryManager? categoryManager,
         ILocalizationService? localization)
+        : this(viewModel, settings, categoryManager, localization, null, null)
+    {
+    }
+
+    public MainWindow(
+        MainWindowViewModel viewModel,
+        SettingsViewModel settings,
+        CategoryManager? categoryManager,
+        ILocalizationService? localization,
+        ChannelManager? channelManager,
+        IAvatarImageProvider? avatars)
         : this()
     {
         _settings = settings;
         _categoryManager = categoryManager;
         _localization = localization;
+        _channelManager = channelManager;
+        _avatars = avatars;
         DataContext = viewModel;
 
         viewModel.SettingsRequested += OnSettingsRequested;
         viewModel.AddCategoryRequested += OnAddCategoryRequested;
         viewModel.EditCategoryRequested += OnEditCategoryRequested;
         viewModel.DeleteCategoryRequested += OnDeleteCategoryRequested;
+        viewModel.AddChannelRequested += OnAddChannelRequested;
+        viewModel.OpenChannelRequested += OnOpenChannelRequested;
+        viewModel.CopyChannelUrlRequested += OnCopyChannelUrlRequested;
+        viewModel.EditChannelRequested += OnEditChannelRequested;
+        viewModel.ChangeChannelCategoryRequested += OnChangeChannelCategoryRequested;
+        viewModel.DeleteChannelRequested += OnDeleteChannelRequested;
         Closed += OnWindowClosed;
     }
 
@@ -76,6 +101,12 @@ public partial class MainWindow : Window
         viewModel.AddCategoryRequested -= OnAddCategoryRequested;
         viewModel.EditCategoryRequested -= OnEditCategoryRequested;
         viewModel.DeleteCategoryRequested -= OnDeleteCategoryRequested;
+        viewModel.AddChannelRequested -= OnAddChannelRequested;
+        viewModel.OpenChannelRequested -= OnOpenChannelRequested;
+        viewModel.CopyChannelUrlRequested -= OnCopyChannelUrlRequested;
+        viewModel.EditChannelRequested -= OnEditChannelRequested;
+        viewModel.ChangeChannelCategoryRequested -= OnChangeChannelCategoryRequested;
+        viewModel.DeleteChannelRequested -= OnDeleteChannelRequested;
     }
 
     private async void OnSettingsRequested(object? sender, EventArgs e)
@@ -165,6 +196,170 @@ public partial class MainWindow : Window
         finally
         {
             _isCategoryDialogOpen = false;
+        }
+    }
+
+    private async void OnAddChannelRequested(object? sender, EventArgs e)
+    {
+        if (_channelManager is null ||
+            _localization is null ||
+            _isChannelDialogOpen)
+        {
+            return;
+        }
+
+        var viewModel = new ChannelEditorViewModel(
+            _localization,
+            _channelManager.Categories,
+            existing: null,
+            draft => _channelManager.CreateAsync(draft),
+            _avatars);
+
+        await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
+    }
+
+    private async void OnEditChannelRequested(object? sender, ChannelRequestedEventArgs e)
+    {
+        if (_channelManager is null ||
+            _localization is null ||
+            _isChannelDialogOpen ||
+            DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        var channel = shell.FindChannel(e.ChannelId);
+        if (channel is null || channel.IsSample)
+        {
+            return;
+        }
+
+        var viewModel = new ChannelEditorViewModel(
+            _localization,
+            _channelManager.Categories,
+            channel,
+            draft => _channelManager.UpdateAsync(channel.Id, draft),
+            _avatars);
+
+        await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
+    }
+
+    private async void OnDeleteChannelRequested(object? sender, ChannelRequestedEventArgs e)
+    {
+        if (_channelManager is null ||
+            _localization is null ||
+            _isChannelDialogOpen ||
+            DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        var channel = shell.FindChannel(e.ChannelId);
+        if (channel is null || channel.IsSample)
+        {
+            return;
+        }
+
+        var viewModel = new ChannelDeleteViewModel(
+            _localization,
+            channel,
+            () => _channelManager.DeleteAsync(channel.Id));
+
+        await ShowChannelDialogAsync(new ChannelDeleteDialog(viewModel));
+    }
+
+    private async void OnChangeChannelCategoryRequested(object? sender, ChannelRequestedEventArgs e)
+    {
+        if (_channelManager is null ||
+            _localization is null ||
+            _isChannelDialogOpen ||
+            DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        var channel = shell.FindChannel(e.ChannelId);
+        if (channel is null || channel.IsSample)
+        {
+            return;
+        }
+
+        var viewModel = new ChannelCategoryViewModel(
+            _localization,
+            shell.CreateCategoryOptions(),
+            channel.CategoryId,
+            channel.DisplayName,
+            categoryId => Task.FromResult(_channelManager.ChangeCategory(channel.Id, categoryId)));
+
+        await ShowChannelDialogAsync(new ChannelCategoryDialog(viewModel));
+    }
+
+    private async void OnOpenChannelRequested(object? sender, ChannelRequestedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        var channel = shell.FindChannel(e.ChannelId);
+        if (channel is null || !YouTubeUrlParser.TryCreateLaunchUri(channel.Url, out var uri) || uri is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+            if (launcher is not null)
+            {
+                await launcher.LaunchUriAsync(uri);
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or InvalidOperationException or NotSupportedException)
+        {
+            // A missing browser must never crash the shell.
+        }
+    }
+
+    private async void OnCopyChannelUrlRequested(object? sender, ChannelRequestedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel shell)
+        {
+            return;
+        }
+
+        var channel = shell.FindChannel(e.ChannelId);
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (channel is null || clipboard is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetValueAsync(DataFormat.Text, channel.Url);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or InvalidOperationException or NotSupportedException)
+        {
+            // Clipboard access can be denied by the platform; the URL stays visible in the editor.
+        }
+    }
+
+    private async Task ShowChannelDialogAsync(Window dialog)
+    {
+        _isChannelDialogOpen = true;
+        try
+        {
+            await dialog.ShowDialog(this);
+        }
+        finally
+        {
+            _isChannelDialogOpen = false;
         }
     }
 

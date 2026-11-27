@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Services.Categories;
+using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
@@ -193,7 +195,7 @@ public class ShellTests
     }
 
     [AvaloniaFact]
-    public void Actions_that_belong_to_later_phases_are_disabled_with_an_explanation()
+    public void Search_stays_disabled_while_manual_channel_management_is_available()
     {
         using var temp = new TempDirectory();
         using var services = BuildServices(temp);
@@ -207,9 +209,57 @@ public class ShellTests
         Assert.False(search!.IsEnabled);
         Assert.Equal("Instant search arrives with the channel library.", ToolTip.GetTip(search));
 
-        Assert.False(addChannel!.IsEnabled);
-        Assert.Equal("Adding channels arrives with the YouTube integration.", ToolTip.GetTip(addChannel));
+        Assert.True(addChannel!.IsEnabled);
+        Assert.Equal("Add a channel manually.", ToolTip.GetTip(addChannel));
 
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_add_button_is_disabled_without_a_channel_manager()
+    {
+        using var shell = new ShellHost(isDevelopmentSeed: false);
+
+        var addChannel = shell.Window.FindControl<Button>("AddChannelButton");
+
+        Assert.NotNull(addChannel);
+        Assert.False(addChannel!.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task The_channel_context_menu_is_wired_to_the_shell_commands()
+    {
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
+        var window = OpenSeededShell(services);
+
+        var manager = services.GetRequiredService<ChannelManager>();
+        var created = await manager.CreateAsync(
+            new ChannelDraft { Name = "Alpha", Url = "https://www.youtube.com/@alpha" },
+            TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess);
+        Dispatcher.UIThread.RunJobs();
+
+        var border = window.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(control => control.ContextMenu is not null);
+        Assert.NotNull(border);
+
+        var menu = border!.ContextMenu!;
+        menu.Open(border);
+        Dispatcher.UIThread.RunJobs();
+
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(6, items.Count(item => item.Command is not null));
+
+        var open = items.Single(item => Equals(item.Header, "Open on YouTube"));
+        Assert.True(open.Command!.CanExecute(null));
+
+        var refresh = items.Single(item => Equals(item.Header, "Refresh metadata"));
+        Assert.False(refresh.IsEnabled);
+        Assert.Null(refresh.Command);
+
+        menu.Close();
         window.Close();
     }
 

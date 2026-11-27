@@ -46,11 +46,15 @@ internal static class TestData
         CategoryCatalog? catalog = null,
         ILocalizationService? localization = null,
         bool isDevelopmentSeed = false,
-        ISettingsService? settings = null) =>
+        ISettingsService? settings = null,
+        ChannelManager? channelManager = null,
+        IAvatarImageProvider? avatars = null) =>
         new(
             library ?? CreateLibrary(),
             catalog ?? CreateCatalog(),
             localization ?? CreateLocalization(),
             settings ?? new RecordingSettingsService(),
-            isDevelopmentSeed);
+            isDevelopmentSeed,
+            channelManager,
+            avatars);
 }

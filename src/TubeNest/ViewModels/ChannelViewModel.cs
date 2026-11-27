@@ -1,5 +1,8 @@
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TubeNest.Models;
+using TubeNest.Services.Channels;
 
 namespace TubeNest.ViewModels;
 
@@ -9,9 +12,42 @@ namespace TubeNest.ViewModels;
 /// </summary>
 public sealed partial class ChannelViewModel : ViewModelBase
 {
-    public ChannelViewModel(Channel channel)
+    private readonly IChannelInteraction? _interaction;
+
+    public ChannelViewModel(
+        Channel channel,
+        IChannelInteraction? interaction = null,
+        IAvatarImageProvider? avatars = null)
     {
         Channel = channel ?? throw new ArgumentNullException(nameof(channel));
+        _interaction = interaction;
+
+        CanModify = !channel.IsSample;
+        Avatar = avatars?.Get(channel.ThumbnailPath);
+
+        OpenCommand = new RelayCommand(
+            () => _interaction?.Open(this),
+            () => CanModify && _interaction is not null);
+
+        CopyUrlCommand = new RelayCommand(
+            () => _interaction?.CopyUrl(this),
+            () => CanModify && _interaction is not null);
+
+        EditCommand = new RelayCommand(
+            () => _interaction?.Edit(this),
+            () => CanModify && _interaction is not null);
+
+        ChangeCategoryCommand = new RelayCommand(
+            () => _interaction?.ChangeCategory(this),
+            () => CanModify && _interaction is not null);
+
+        ToggleFavoriteCommand = new RelayCommand(
+            () => _interaction?.ToggleFavorite(this),
+            () => CanModify && _interaction is not null);
+
+        DeleteCommand = new RelayCommand(
+            () => _interaction?.Delete(this),
+            () => CanModify && _interaction is not null);
     }
 
     public Channel Channel { get; }
@@ -22,8 +58,22 @@ public sealed partial class ChannelViewModel : ViewModelBase
 
     public bool IsFavorite => Channel.IsFavorite;
 
+    /// <summary>True for development sample channels, whose actions are disabled.</summary>
+    public bool IsSample => Channel.IsSample;
+
+    /// <summary>False for sample channels: they are not real data and cannot be edited or deleted.</summary>
+    public bool CanModify { get; }
+
     /// <summary>First letter or digit of the display name, used by the avatar placeholder.</summary>
     public string Initial => ComputeInitial(Channel.DisplayName);
+
+    /// <summary>Decoded cached avatar, or <c>null</c> when the channel uses the letter placeholder.</summary>
+    [ObservableProperty]
+    private Bitmap? _avatar;
+
+    public bool HasAvatar => Avatar is not null;
+
+    partial void OnAvatarChanged(Bitmap? value) => OnPropertyChanged(nameof(HasAvatar));
 
     /// <summary>Localized category name, assigned by the parent view model.</summary>
     [ObservableProperty]
@@ -32,6 +82,18 @@ public sealed partial class ChannelViewModel : ViewModelBase
     /// <summary>True for the single selected channel. Drives the selection visuals in both views.</summary>
     [ObservableProperty]
     private bool _isSelected;
+
+    public IRelayCommand OpenCommand { get; }
+
+    public IRelayCommand CopyUrlCommand { get; }
+
+    public IRelayCommand EditCommand { get; }
+
+    public IRelayCommand ChangeCategoryCommand { get; }
+
+    public IRelayCommand ToggleFavoriteCommand { get; }
+
+    public IRelayCommand DeleteCommand { get; }
 
     private static string ComputeInitial(string value)
     {

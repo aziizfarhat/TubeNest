@@ -154,6 +154,70 @@ public class ChannelStoreTests
     }
 
     [Fact]
+    public async Task Development_sample_channels_are_never_written_to_disk()
+    {
+        using var temp = new TempDirectory();
+        var store = new ChannelStore(temp.Combine("channels.json"));
+        var sample = TestData.CreateChannel("Fictional sample");
+        sample.IsSample = true;
+        var real = TestData.CreateChannel("Real channel");
+
+        await store.SaveAsync(new[] { sample, real }, TestContext.Current.CancellationToken);
+
+        var json = File.ReadAllText(store.Path);
+        Assert.DoesNotContain("Fictional sample", json, StringComparison.Ordinal);
+        var loaded = new ChannelStore(store.Path).Load();
+        Assert.Equal("Real channel", Assert.Single(loaded!).Name);
+    }
+
+    [Fact]
+    public async Task The_relative_avatar_path_round_trips()
+    {
+        using var temp = new TempDirectory();
+        var store = new ChannelStore(temp.Combine("channels.json"));
+        var channel = TestData.CreateChannel("Alpha");
+        channel.ThumbnailPath = "avatars/0123456789abcdef0123456789abcdef.png";
+
+        await store.SaveAsync(new[] { channel }, TestContext.Current.CancellationToken);
+        var restored = Assert.Single(new ChannelStore(store.Path).Load()!);
+
+        Assert.Equal("avatars/0123456789abcdef0123456789abcdef.png", restored.ThumbnailPath);
+        Assert.False(Path.IsPathRooted(restored.ThumbnailPath));
+    }
+
+    [Fact]
+    public async Task User_values_and_api_metadata_survive_a_round_trip_separately()
+    {
+        using var temp = new TempDirectory();
+        var store = new ChannelStore(temp.Combine("channels.json"));
+        var channel = TestData.CreateChannel("My own name", handle: "@mine");
+        channel.Url = "https://www.youtube.com/@mine";
+        channel.Description = "My description";
+        channel.CustomNotes = "My notes";
+        channel.Metadata = new ChannelMetadata
+        {
+            Name = "API name",
+            Handle = "@api",
+            Description = "API description",
+            RetrievedAt = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+
+        await store.SaveAsync(new[] { channel }, TestContext.Current.CancellationToken);
+        var restored = Assert.Single(new ChannelStore(store.Path).Load()!);
+
+        Assert.Equal("My own name", restored.Name);
+        Assert.Equal("My description", restored.Description);
+        Assert.Equal("My notes", restored.CustomNotes);
+        Assert.Equal("My own name", restored.DisplayName);
+
+        Assert.NotNull(restored.Metadata);
+        Assert.Equal("API name", restored.Metadata!.Name);
+        Assert.Equal("API description", restored.Metadata.Description);
+        Assert.Equal("@api", restored.Metadata.Handle);
+        Assert.Equal(channel.Metadata.RetrievedAt, restored.Metadata.RetrievedAt);
+    }
+
+    [Fact]
     public void Unknown_properties_are_ignored()
     {
         using var temp = new TempDirectory();

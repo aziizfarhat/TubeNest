@@ -45,6 +45,14 @@ public sealed class Channel
 
     public ChannelMetadata? Metadata { get; set; }
 
+    /// <summary>
+    /// True for the fictional channels produced by <c>DevSeedData</c> in Debug builds. Sample
+    /// channels are never persisted and never treated as real user data: their actions are
+    /// disabled and duplicate detection ignores them.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsSample { get; set; }
+
     /// <summary>Best available name: user value, then API value, then handle, then URL.</summary>
     [JsonIgnore]
     public string DisplayName

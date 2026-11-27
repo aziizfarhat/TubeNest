@@ -1,4 +1,5 @@
 using TubeNest.Models;
+using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.ViewModels;
@@ -579,5 +580,145 @@ public class MainWindowViewModelTests
 
         Assert.Equal("custom-photo", edited);
         Assert.Equal("custom-photo", deleted);
+    }
+
+    /// <summary>A view model wired to a real manager over a recording store.</summary>
+    private sealed class ManagerSample : IDisposable
+    {
+        public ManagerSample(params Channel[] channels)
+        {
+            Temp = new TempDirectory();
+            Library = TestData.CreateLibrary(channels);
+            Persistence = new ChannelLibraryPersistence(Library, Store);
+            Persistence.Activate();
+            Manager = new ChannelManager(
+                Library,
+                TestData.CreateCatalog(),
+                Persistence,
+                new AvatarCache(Temp.Path));
+            ViewModel = TestData.CreateViewModel(Library, channelManager: Manager);
+        }
+
+        public TempDirectory Temp { get; }
+
+        public ChannelLibrary Library { get; }
+
+        public FakeChannelStore Store { get; } = new();
+
+        public ChannelLibraryPersistence Persistence { get; }
+
+        public ChannelManager Manager { get; }
+
+        public MainWindowViewModel ViewModel { get; }
+
+        public void Dispose()
+        {
+            ViewModel.Dispose();
+            Persistence.Dispose();
+            Temp.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Channel_management_is_announced_only_when_a_manager_is_available()
+    {
+        using var without = TestData.CreateViewModel();
+        Assert.False(without.CanManageChannels);
+
+        using var with = new ManagerSample(TestData.CreateChannel("Alpha"));
+        Assert.True(with.ViewModel.CanManageChannels);
+    }
+
+    [Fact]
+    public void Add_channel_raises_the_requested_event()
+    {
+        using var sample = new ManagerSample(TestData.CreateChannel("Alpha"));
+        var raised = 0;
+        sample.ViewModel.AddChannelRequested += (_, _) => raised++;
+
+        sample.ViewModel.AddChannelCommand.Execute(null);
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void Channel_actions_raise_events_carrying_the_channel_id()
+    {
+        var channel = TestData.CreateChannel("Alpha");
+        using var sample = new ManagerSample(channel);
+        var item = sample.ViewModel.VisibleChannels.Single();
+
+        var opened = Guid.Empty;
+        var copied = Guid.Empty;
+        var edited = Guid.Empty;
+        var category = Guid.Empty;
+        var deleted = Guid.Empty;
+        sample.ViewModel.OpenChannelRequested += (_, args) => opened = args.ChannelId;
+        sample.ViewModel.CopyChannelUrlRequested += (_, args) => copied = args.ChannelId;
+        sample.ViewModel.EditChannelRequested += (_, args) => edited = args.ChannelId;
+        sample.ViewModel.ChangeChannelCategoryRequested += (_, args) => category = args.ChannelId;
+        sample.ViewModel.DeleteChannelRequested += (_, args) => deleted = args.ChannelId;
+
+        item.OpenCommand.Execute(null);
+        item.CopyUrlCommand.Execute(null);
+        item.EditCommand.Execute(null);
+        item.ChangeCategoryCommand.Execute(null);
+        item.DeleteCommand.Execute(null);
+
+        Assert.Equal(channel.Id, opened);
+        Assert.Equal(channel.Id, copied);
+        Assert.Equal(channel.Id, edited);
+        Assert.Equal(channel.Id, category);
+        Assert.Equal(channel.Id, deleted);
+    }
+
+    [Fact]
+    public void Toggling_favorite_goes_through_the_manager_and_refreshes_the_lists()
+    {
+        var channel = TestData.CreateChannel("Alpha");
+        using var sample = new ManagerSample(channel);
+        var item = sample.ViewModel.VisibleChannels.Single();
+        Assert.False(channel.IsFavorite);
+
+        item.ToggleFavoriteCommand.Execute(null);
+
+        Assert.True(channel.IsFavorite);
+        Assert.Equal(1, Navigation(sample.ViewModel, NavigationKind.Favorites).Count);
+
+        Navigation(sample.ViewModel, NavigationKind.Favorites).SelectCommand.Execute(null);
+
+        Assert.Equal(new[] { "Alpha" }, sample.ViewModel.VisibleChannels.Select(view => view.DisplayName));
+    }
+
+    [Fact]
+    public void Sample_channels_cannot_be_favorited_from_the_shell()
+    {
+        var sample = TestData.CreateChannel("Sample");
+        sample.IsSample = true;
+        using var context = new ManagerSample(sample);
+
+        var item = context.ViewModel.VisibleChannels.Single();
+        Assert.False(item.ToggleFavoriteCommand.CanExecute(null));
+
+        item.ToggleFavoriteCommand.Execute(null);
+
+        Assert.False(sample.IsFavorite);
+    }
+
+    [Fact]
+    public void Find_channel_and_the_category_options_expose_the_managed_data()
+    {
+        var channel = TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId);
+        using var sample = new ManagerSample(channel);
+        var viewModel = sample.ViewModel;
+
+        Assert.Same(channel, viewModel.FindChannel(channel.Id));
+        Assert.Null(viewModel.FindChannel(Guid.NewGuid()));
+
+        var options = viewModel.CreateCategoryOptions();
+
+        Assert.Null(options[0].Id);
+        Assert.Equal("Uncategorized", options[0].Name);
+        Assert.Contains(options, option => option.Id == BuiltInCategories.ScienceId);
     }
 }

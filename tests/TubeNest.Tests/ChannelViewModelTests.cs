@@ -1,4 +1,6 @@
+using Avalonia.Media.Imaging;
 using TubeNest.Models;
+using TubeNest.Services.Channels;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
@@ -82,5 +84,105 @@ public class ChannelViewModelTests
     public void Null_channel_is_rejected()
     {
         Assert.Throws<ArgumentNullException>(() => new ChannelViewModel(null!));
+    }
+
+    private sealed class RecordingInteraction : IChannelInteraction
+    {
+        public List<string> Calls { get; } = new();
+
+        public void Open(ChannelViewModel channel) => Calls.Add("open");
+
+        public void CopyUrl(ChannelViewModel channel) => Calls.Add("copy");
+
+        public void Edit(ChannelViewModel channel) => Calls.Add("edit");
+
+        public void ChangeCategory(ChannelViewModel channel) => Calls.Add("category");
+
+        public void ToggleFavorite(ChannelViewModel channel) => Calls.Add("favorite");
+
+        public void Delete(ChannelViewModel channel) => Calls.Add("delete");
+    }
+
+    private sealed class StubAvatarProvider : IAvatarImageProvider
+    {
+        public string? RequestedPath { get; private set; }
+
+        public Bitmap? Get(string? relativePath)
+        {
+            RequestedPath = relativePath;
+            return null;
+        }
+    }
+
+    [Fact]
+    public void Every_context_menu_command_calls_the_shell_interaction()
+    {
+        var interaction = new RecordingInteraction();
+        var viewModel = new ChannelViewModel(TestData.CreateChannel("Alpha"), interaction);
+
+        viewModel.OpenCommand.Execute(null);
+        viewModel.CopyUrlCommand.Execute(null);
+        viewModel.EditCommand.Execute(null);
+        viewModel.ChangeCategoryCommand.Execute(null);
+        viewModel.ToggleFavoriteCommand.Execute(null);
+        viewModel.DeleteCommand.Execute(null);
+
+        Assert.Equal(new[] { "open", "copy", "edit", "category", "favorite", "delete" }, interaction.Calls);
+    }
+
+    [Fact]
+    public void Commands_are_disabled_when_the_shell_does_not_handle_channels()
+    {
+        var viewModel = new ChannelViewModel(TestData.CreateChannel("Alpha"));
+
+        Assert.False(viewModel.OpenCommand.CanExecute(null));
+        Assert.False(viewModel.CopyUrlCommand.CanExecute(null));
+        Assert.False(viewModel.EditCommand.CanExecute(null));
+        Assert.False(viewModel.ChangeCategoryCommand.CanExecute(null));
+        Assert.False(viewModel.ToggleFavoriteCommand.CanExecute(null));
+        Assert.False(viewModel.DeleteCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Sample_channels_expose_no_mutating_actions()
+    {
+        var channel = TestData.CreateChannel("Sample");
+        channel.IsSample = true;
+
+        var viewModel = new ChannelViewModel(channel, new RecordingInteraction());
+
+        Assert.True(viewModel.IsSample);
+        Assert.False(viewModel.CanModify);
+        Assert.False(viewModel.OpenCommand.CanExecute(null));
+        Assert.False(viewModel.CopyUrlCommand.CanExecute(null));
+        Assert.False(viewModel.EditCommand.CanExecute(null));
+        Assert.False(viewModel.ChangeCategoryCommand.CanExecute(null));
+        Assert.False(viewModel.ToggleFavoriteCommand.CanExecute(null));
+        Assert.False(viewModel.DeleteCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void The_cached_avatar_is_resolved_through_the_image_provider()
+    {
+        var channel = TestData.CreateChannel("Alpha");
+        channel.ThumbnailPath = "avatars/0123456789abcdef0123456789abcdef.png";
+        var avatars = new StubAvatarProvider();
+
+        var viewModel = new ChannelViewModel(channel, avatars: avatars);
+
+        Assert.Equal("avatars/0123456789abcdef0123456789abcdef.png", avatars.RequestedPath);
+        Assert.False(viewModel.HasAvatar);
+    }
+
+    [Fact]
+    public void A_channel_without_an_avatar_uses_the_letter_placeholder()
+    {
+        var avatars = new StubAvatarProvider();
+
+        var viewModel = new ChannelViewModel(TestData.CreateChannel("Alpha"), avatars: avatars);
+
+        Assert.Null(avatars.RequestedPath);
+        Assert.False(viewModel.HasAvatar);
+        Assert.Equal("A", viewModel.Initial);
     }
 }

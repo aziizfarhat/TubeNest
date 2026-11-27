@@ -12,6 +12,9 @@ Program.cs ──> App.axaml.cs ──> CompositionRoot.Build()
                                      ├── CategoryManager       (create/edit/delete/reorder)
                                      ├── ISettingsService      (settings.json, autosave)
                                      ├── ChannelLibrary        (channels.json, load-or-seed)
+                                     ├── ChannelManager        (add/edit/delete/favorite/category)
+                                     ├── AvatarCache           (avatars/, validated copies)
+                                     ├── IAvatarImageProvider  (decoded avatars for the UI)
                                      ├── ISecretsStore         (secrets.json, reserved)
                                      ├── SettingsViewModel     (language + appearance)
                                      └── MainWindow + MainWindowViewModel
@@ -89,8 +92,9 @@ same token layer.
 - Channels reference categories by stable ID. `CategoryCatalog` resolves an ID to a `Category`,
   and the displayed name is chosen at display time from the active language. Uncategorized is a
   navigation filter (`null` ID), not a persisted category.
-- Actions whose logic belongs to a later phase (search, add, sort, channel actions) are rendered
+- Actions whose logic belongs to a later phase (search, sorting, metadata refresh) are rendered
   disabled with a localized tooltip. The shell never ships a button that silently does nothing.
+  Manual channel actions became active in Phase 5a.
 - `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. A "Sample data"
   badge tells the user when it is active; release builds start with an empty library.
 
@@ -118,10 +122,43 @@ same token layer.
   ID, a movement threshold and a visible drop indicator; All Channels, Favorites and Uncategorized
   are not reorderable.
 
+## Channels (Phase 5a)
+
+- **Pure URL parsing.** `YouTubeUrlParser` accepts channel addresses only: `youtube.com/@handle`,
+  `/channel/UC…`, `/user/…` and `/c/…`, with or without a scheme, on `youtube.com`, `www.`, `m.`
+  and `music.` hosts. It strips queries, fragments and known channel tabs, rejects video, Shorts,
+  live, embed, `youtu.be` and playlist links with a specific error, and refuses unsafe schemes,
+  credentials and non-YouTube hosts. `TryCreateLaunchUri` re-validates a stored URL before it is
+  ever handed to the browser, so a tampered file cannot launch an arbitrary URI.
+- **Canonical value, normalized identity.** The accepted URL is stored canonically for display and
+  opening; duplicate detection compares `ChannelId` first and the normalized URL second. Editing a
+  channel to the same URL never reports a duplicate of itself.
+- **Manual values and API metadata are separate.** `Channel.Name`, `Description` and `CustomNotes`
+  are user values; `Channel.Metadata` is API data. `ChannelManager.UpdateAsync` never writes
+  metadata, and when the URL identity changes it clears the metadata that described the previous
+  channel. `Channel.DisplayName` falls back user name → metadata name → handle → URL.
+- **One mutation path.** `ChannelManager` validates the draft, checks duplicates and categories,
+  imports an optional avatar, mutates the library and queues the save. Create and delete await the
+  write; favorite and category changes queue a snapshot. Failures return a typed
+  `ChannelValidationError` mapped to a localized message by the dialog.
+- **Avatars are untrusted input.** `AvatarCache` validates magic bytes (PNG, JPEG, GIF, BMP, WebP),
+  enforces a 5 MB limit, copies to `avatars/<32-hex-guid>.<detected-ext>` and stores the path
+  relative to the data folder. `Resolve` and `Delete` reject rooted, nested, traversal and
+  non-avatar paths. `AvaloniaAvatarImageProvider` decodes and caches bitmaps for display.
+- **Samples are read-only.** `Channel.IsSample` is `[JsonIgnore]`; `ChannelDocument.From` filters
+  samples out of every write, and the manager rejects mutations with `SampleLocked`. Samples are
+  ignored by duplicate detection.
+- **View boundary.** `ChannelViewModel` commands call `IChannelInteraction`. `MainWindowViewModel`
+  raises `Add/Open/Copy/Edit/ChangeCategory/DeleteChannelRequested`, and `MainWindow` owns the
+  dialogs, `TopLevel.Launcher`, the clipboard and the file picker. View models stay free of
+  Avalonia controls and platform APIs.
+
 ## Persistence
 
 - **Files.** `settings.json`, `channels.json`, `categories.json` and `secrets.json` live in the
   per-user data folder resolved by `AppDataPaths` (Release: `TubeNest`; Debug: `TubeNest-Dev`).
+  User-chosen avatars are copied into `avatars/` in the same folder; `channels.json` stores only
+  the relative path.
 - **Schema.** Every document has a `schemaVersion`. The current version is 1; version 0 is treated
   as 1 because there are no migrations yet. A newer version is copied to a `.bak` file and never
   interpreted as current data.
@@ -147,8 +184,9 @@ same token layer.
 
 - Pure unit tests for services and view models (no Avalonia required).
 - Headless Avalonia tests (`[AvaloniaFact]`) boot the real `App` and instantiate the real
-  `MainWindow`, asserting that localized text updates in the live visual tree and that theme
-  variants resolve their brushes.
+  `MainWindow`, asserting that localized text updates in the live visual tree, that theme
+  variants resolve their brushes, and that dialogs and context menus are bound to their view
+  models.
 - Test parallelization is disabled because Avalonia's headless host and the localization host
   are process-wide.
 - Tests never require the network or an API key.
@@ -158,7 +196,8 @@ same token layer.
 ## Data
 
 JSON files in the OS application-data directory, each with a `schemaVersion`: `settings.json`,
-`channels.json`, `categories.json`, `secrets.json` (separate, reserved for the API key). Writes are
+`channels.json`, `categories.json`, `secrets.json` (separate, reserved for the API key) and the
+`avatars/` folder for local copies. Writes are
 serialized, written to a temporary file and atomically replaced; corrupted files are backed up
 before recovery. API-provided metadata and user overrides are stored separately so refreshes never
 destroy manual edits. `secrets.json` is excluded from exports and backups.

@@ -68,6 +68,7 @@ public static class DevSeedData
         IsFavorite = favorite,
         SortOrder = sortOrder,
         DateAdded = BaseDate.AddDays(-daysAgo),
+        IsSample = true,
     };
 }
 #endif

@@ -1,0 +1,153 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.ChannelEditorDialog"
+        x:DataType="vm:ChannelEditorViewModel"
+        Title="{Binding Title}"
+        Width="640"
+        Height="800"
+        MinWidth="560"
+        MinHeight="640"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+
+        <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="{Binding Title}" />
+            <TextBlock Classes="caption"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{loc:Tr Channel.DialogHint}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1"
+                      Margin="0,20,0,0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="18">
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldName}" />
+                    <TextBox x:Name="ChannelNameBox"
+                             Text="{Binding Name, Mode=TwoWay}"
+                             PlaceholderText="{loc:Tr Channel.NamePlaceholder}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldUrl}" />
+                    <TextBlock Classes="caption"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{loc:Tr Channel.UrlHint}" />
+                    <TextBox x:Name="ChannelUrlBox"
+                             Text="{Binding Url, Mode=TwoWay}"
+                             PlaceholderText="{loc:Tr Channel.UrlPlaceholder}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldHandle}" />
+                    <TextBlock Classes="caption"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{loc:Tr Channel.HandleHint}" />
+                    <TextBox Text="{Binding Handle, Mode=TwoWay}"
+                             PlaceholderText="{loc:Tr Channel.HandlePlaceholder}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldCategory}" />
+                    <ComboBox ItemsSource="{Binding Categories}"
+                              SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChannelCategoryOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldDescription}" />
+                    <TextBox AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Height="72"
+                             VerticalContentAlignment="Top"
+                             Text="{Binding Description, Mode=TwoWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldNotes}" />
+                    <TextBox AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Height="72"
+                             VerticalContentAlignment="Top"
+                             Text="{Binding Notes, Mode=TwoWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="h2" Text="{loc:Tr Channel.Avatar}" />
+                    <TextBlock Classes="caption"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{loc:Tr Channel.AvatarHint}" />
+                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
+                        <Border Width="64"
+                                Height="64"
+                                CornerRadius="32"
+                                ClipToBounds="True"
+                                Background="{DynamicResource AccentSubtleBrush}">
+                            <Panel>
+                                <TextBlock Text="?"
+                                           FontSize="24"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasAvatar}" />
+                                <Image Source="{Binding AvatarPreview}"
+                                       Stretch="UniformToFill"
+                                       IsVisible="{Binding HasAvatar}" />
+                            </Panel>
+                        </Border>
+                        <StackPanel Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="secondary"
+                                    Content="{loc:Tr Channel.ChooseImage}"
+                                    Command="{Binding PickAvatarCommand}" />
+                            <Button Classes="secondary"
+                                    Content="{loc:Tr Channel.RemoveImage}"
+                                    Command="{Binding RemoveAvatarCommand}"
+                                    IsVisible="{Binding HasAvatar}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock Classes="error"
+                           IsVisible="{Binding HasError}"
+                           Text="{Binding ErrorMessage}" />
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,20,0,0">
+            <Button Classes="secondary"
+                    Content="{loc:Tr Channel.Cancel}"
+                    IsCancel="True"
+                    Command="{Binding CancelCommand}" />
+            <Button Classes="primary"
+                    Content="{Binding SaveLabel}"
+                    IsDefault="True"
+                    IsEnabled="{Binding !IsSaving}"
+                    Command="{Binding SaveCommand}" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

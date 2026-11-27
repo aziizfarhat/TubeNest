@@ -18,10 +18,12 @@ public sealed class ChannelDocument
     {
         ArgumentNullException.ThrowIfNull(channels);
 
+        // Development sample channels are in-memory only. Filtering here means every write path
+        // (including SaveSnapshotAsync) can never promote fictional data to the real library.
         return new ChannelDocument
         {
             SchemaVersion = ChannelStore.CurrentSchemaVersion,
-            Channels = channels.ToList(),
+            Channels = channels.Where(channel => !channel.IsSample).ToList(),
         };
     }
 

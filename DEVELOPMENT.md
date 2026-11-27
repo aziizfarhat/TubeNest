@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-26 · Version: 0.1.0 · **Current phase: 4 complete, awaiting Phase 5 approval**
+Last updated: 2026-11-27 · Version: 0.1.0 · **Current phase: 5a complete, awaiting Phase 5b approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  256 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  433 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  249 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  426 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -73,11 +73,10 @@ tooltip explaining when it will work — there are no buttons that silently do n
 | Control | Tooltip key | Real phase |
 |---|---|---|
 | Search box | `Tooltip.Search` | later (search/filter) |
-| Add channel | `Tooltip.AddChannel` | 5 (YouTube integration / manual add) |
 | Sort | `Tooltip.Sort` | later (organisation) |
-| Channel context menu | `Channel.ActionsUnavailable` | 5–6 |
 
-The "Add category" button is now active (Phase 4); it is no longer part of this table.
+The "Add channel" button and the channel context menu became active in Phase 5a; "Add category"
+became active in Phase 4. Only metadata refresh stays disabled inside the channel menu.
 
 ## Phase 3 — Persistence (DONE)
 
@@ -152,12 +151,52 @@ catalogs.
 - `CategoryManager` owns validation, reordering, deletion/reassignment and an ordered save queue;
   write failures are exposed through `LastError` instead of surfacing on the UI thread.
 
+## Phase 5a — Manual channel management (DONE)
+
+- [x] Pure `YouTubeUrlParser`: `youtube.com/@handle`, `/channel/UC…`, `/user/…` and `/c/…`, with or
+      without scheme, on `youtube.com`, `www.`, `m.` and `music.` hosts
+- [x] Video, Shorts, live, embed, `youtu.be` and playlist links are refused with a specific,
+      localized reason; non-YouTube hosts and unsafe schemes are refused before any I/O
+- [x] Normalized URLs (host/scheme/case, query, fragment, trailing tab) for duplicate detection;
+      the `UC…` channel ID is preferred when the URL provides one
+- [x] Add and Edit dialog: name (required), URL (required and validated), category, handle,
+      description, personal notes and an optional local avatar
+- [x] Duplicate detection by channel ID first, then normalized URL, with a localized message
+- [x] Delete with a confirmation dialog that names the channel; deleting removes the cached avatar
+      but never touches YouTube
+- [x] Change category and toggle favorite from the channel context menu
+- [x] Open on YouTube only for http/https YouTube URLs, through `TopLevel.Launcher` with a
+      `Process.Start` fallback; Copy URL uses the clipboard. Both are guarded against platform
+      failures and never crash the shell
+- [x] Avatar cache: images are validated by magic bytes (PNG, JPEG, GIF, BMP, WebP), limited to
+      5 MB, copied under a generated 32-hex name, and stored relative to the data folder
+- [x] Avatar paths are re-validated on read and delete, so a tampered `channels.json` cannot make
+      the app read or delete files outside `avatars/`
+- [x] API metadata and user values stay separate: editing a channel never writes `Metadata`, and
+      changing the URL clears stale metadata that belonged to the previous channel
+- [x] Development sample channels are read-only and never counted as duplicates; every write path
+      filters them out, so they cannot reach `channels.json`
+- [x] 177 new tests (433 total): parser variants including malicious input, avatar validation and
+      path traversal, manager CRUD/duplicates/metadata separation, store round-trips, dialog view
+      models, headless dialogs and context-menu wiring
+- [x] No network access and no API key are required in this phase
+
+### Deliberately deferred to Phase 5b and later
+
+| Capability | State | Phase |
+|---|---|---|
+| Refresh metadata from the YouTube Data API | Visible but disabled with a tooltip | 5b |
+| Search, sorting and drag-and-drop channel order | Visible but disabled with a tooltip | 6 |
+| Import/export, publishing profiles | Not present | later |
+
 ## Known issues and limitations
 
 | Item | Notes |
 |---|---|
-| No channel editing yet | Persistence is ready, but adding/removing channels through the UI arrives in Phase 5. Tests exercise autosave directly. |
-| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They live in memory and are stored only in `TubeNest-Dev` if the library changes. Release builds start empty. |
+| Metadata refresh not available | Manual add/edit works fully offline. Refreshing names, avatars and descriptions from the YouTube Data API is Phase 5b and stays disabled in the channel menu. |
+| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or used for duplicate detection. Release builds start empty. |
+| Manual avatars are local only | A chosen image is copied into `avatars/` (PNG, JPEG, GIF, BMP or WebP, 5 MB maximum). Remote avatars arrive with the API integration; there is no cropping or resizing yet. |
+| No channel search, sorting or drag-and-drop yet | The controls stay visible but disabled with a localized tooltip. Channels are listed by their stored `SortOrder`, then name. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
@@ -258,8 +297,36 @@ catalogs.
    edit/delete commands and `CanEdit`/`CanDelete` flags; the same row template serves both, so
    there is no duplicate UI path.
 
+## Architecture decisions (Phase 5a)
+
+1. **The URL parser is pure and static.** `YouTubeUrlParser` has no I/O and no network access, so
+   every rejection is testable and the editor can validate before touching the library. It
+   canonicalizes accepted URLs and computes a normalized identity used only for duplicate detection.
+2. **Identity first, URL second.** Duplicates are detected by `ChannelId` when the URL contains one,
+   otherwise by normalized URL. Handle URLs remain distinct from `/channel/UC…` URLs because YouTube
+   does not expose the mapping without the API; Phase 5b will reconcile them.
+3. **Manual values and API metadata are different fields.** `Channel` stores the user's name,
+   description and notes; `ChannelMetadata` stores API values. Editing never writes metadata, and
+   changing the URL clears metadata that described the previous channel, so a refresh can never
+   silently overwrite a manual edit.
+4. **The manager owns every mutation.** `ChannelManager` validates, imports the avatar, writes and
+   reports a typed error; view models only forward a `ChannelDraft`. A rejected save therefore never
+   leaves a partially mutated channel.
+5. **Avatars are copied, renamed and re-validated.** The original filename is never trusted: the
+   file is validated by magic bytes, size-limited, copied as `avatars/<guid>.<detected-ext>`, and
+   stored relative to the data folder. `Resolve` and `Delete` reject rooted, nested, traversal and
+   non-avatar paths, so a tampered JSON file cannot escape the avatar folder.
+6. **Samples are in-memory and read-only.** `Channel.IsSample` is `[JsonIgnore]`, `ChannelDocument.From`
+   filters samples out of every write, and `ChannelManager` rejects all mutations with
+   `SampleLocked` while ignoring them during duplicate detection.
+7. **Shell interactions stay in the view.** `ChannelViewModel` commands call `IChannelInteraction`;
+   `MainWindowViewModel` raises events and `MainWindow` owns dialogs, the browser launcher and the
+   clipboard. View models remain free of Avalonia controls and platform APIs.
+8. **Schema version 1 is unchanged.** Every persisted field (including `thumbnailPath`) already
+   existed in the model, so Phase 5a adds no migration; round-trip tests pin the format.
+
 ## Next steps
 
-1. Wait for approval to start Phase 5.
-2. Phase 5: YouTube integration and channel creation/editing.
+1. Wait for approval to start Phase 5b.
+2. Phase 5b: YouTube Data API metadata refresh, with user values always winning.
 3. Later: sidebar search and sorting controls, then the remaining phases.
