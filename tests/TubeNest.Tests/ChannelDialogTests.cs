@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TubeNest.Models;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
@@ -94,6 +95,81 @@ public class ChannelDialogTests
     }
 
     [AvaloniaFact]
+    public void The_validation_banner_is_outside_the_scroll_area_and_visible_on_error()
+    {
+        var localization = PrepareLocalization();
+        var viewModel = new ChannelEditorViewModel(
+            localization,
+            BuiltInCategories.Create(),
+            existing: null,
+            _ => Task.FromResult(
+                ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
+
+        var dialog = new ChannelEditorDialog(viewModel);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var scroll = dialog.FindControl<ScrollViewer>("EditorScroll");
+        var banner = dialog.FindControl<Border>("ValidationBanner");
+        var footer = dialog.FindControl<StackPanel>("EditorFooter");
+        Assert.NotNull(scroll);
+        Assert.NotNull(banner);
+        Assert.NotNull(footer);
+        Assert.False(banner!.IsVisible);
+        Assert.DoesNotContain(scroll, banner.GetVisualAncestors());
+        Assert.DoesNotContain(scroll, footer!.GetVisualAncestors());
+
+        viewModel.SaveCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(banner.IsVisible);
+        var bannerText = dialog.FindControl<TextBlock>("ValidationBannerText");
+        Assert.NotNull(bannerText);
+        Assert.Equal("This channel already exists: \"Deep Field\".", bannerText!.Text);
+
+        var urlError = dialog.FindControl<TextBlock>("ChannelUrlError");
+        Assert.NotNull(urlError);
+        Assert.True(urlError!.IsVisible);
+        Assert.Equal(viewModel.ErrorMessage, urlError.Text);
+
+        var urlBox = dialog.FindControl<TextBox>("ChannelUrlBox");
+        Assert.NotNull(urlBox);
+        Assert.True(urlBox!.IsFocused);
+
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_category_picker_filters_and_commits_the_selected_option()
+    {
+        var localization = PrepareLocalization();
+        var viewModel = NewEditor(localization);
+
+        var dialog = new ChannelEditorDialog(viewModel);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var picker = dialog.FindControl<CategoryPicker>("ChannelCategoryPicker");
+        Assert.NotNull(picker);
+        Assert.Same(viewModel.Categories, picker!.Options);
+        Assert.Same(viewModel.SelectedCategory, picker.SelectedOption);
+
+        picker.Open();
+        picker.FilterText = "sci";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new[] { "Science" }, picker.FilteredOptions.Select(option => option.Name));
+
+        picker.CommitHighlighted();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(BuiltInCategories.ScienceId, viewModel.SelectedCategory!.Id);
+        Assert.Same(viewModel.SelectedCategory, picker.SelectedOption);
+
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
     public void Cancelling_the_editor_dialog_closes_it()
     {
         var localization = PrepareLocalization();
@@ -148,13 +224,16 @@ public class ChannelDialogTests
         Assert.Same(viewModel, dialog.DataContext);
         Assert.Equal("Change category", dialog.Title);
 
-        var box = dialog.FindControl<ComboBox>("ChannelCategoryBox");
-        Assert.NotNull(box);
-        Assert.Same(viewModel.Categories, box!.ItemsSource);
-        Assert.Same(viewModel.SelectedCategory, box.SelectedItem);
+        var picker = dialog.FindControl<CategoryPicker>("ChannelCategoryPicker");
+        Assert.NotNull(picker);
+        Assert.Same(viewModel.Categories, picker!.Options);
+        Assert.Same(viewModel.SelectedCategory, picker.SelectedOption);
 
         var science = viewModel.Categories.Single(option => option.Id == BuiltInCategories.ScienceId);
-        box.SelectedItem = science;
+        picker.Open();
+        picker.FilterText = "sci";
+        Dispatcher.UIThread.RunJobs();
+        picker.CommitHighlighted();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(science, viewModel.SelectedCategory);

@@ -32,11 +32,14 @@ public enum ChannelValidationError
 public readonly record struct ChannelSaveResult(
     bool IsSuccess,
     Models.Channel? Channel,
-    ChannelValidationError Error)
+    ChannelValidationError Error,
+    string? ExistingChannelName = null)
 {
     public static ChannelSaveResult Success(Models.Channel channel) =>
         new(true, channel, ChannelValidationError.None);
 
-    public static ChannelSaveResult Fail(ChannelValidationError error) =>
-        new(false, null, error);
+    public static ChannelSaveResult Fail(
+        ChannelValidationError error,
+        string? existingChannelName = null) =>
+        new(false, null, error, existingChannelName);
 }

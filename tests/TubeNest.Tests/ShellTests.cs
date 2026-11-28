@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -242,11 +244,11 @@ public class ShellTests
 
         var border = window.GetVisualDescendants()
             .OfType<Border>()
-            .FirstOrDefault(control => control.ContextMenu is not null);
+            .FirstOrDefault(control => control.ContextFlyout is not null);
         Assert.NotNull(border);
 
-        var menu = border!.ContextMenu!;
-        menu.Open(border);
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(border!.ContextFlyout);
+        menu.ShowAt(border);
         Dispatcher.UIThread.RunJobs();
 
         var items = menu.Items.OfType<MenuItem>().ToList();
@@ -259,8 +261,225 @@ public class ShellTests
         Assert.False(refresh.IsEnabled);
         Assert.Null(refresh.Command);
 
-        menu.Close();
+        menu.Hide();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Cards_and_rows_and_menu_buttons_use_one_shared_menu_definition()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", favorite: true),
+            TestData.CreateChannel("Beta"));
+
+        var window = shell.Window;
+        var cards = window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("channelCard"))
+            .ToList();
+        Assert.Equal(2, cards.Count);
+
+        foreach (var card in cards)
+        {
+            Assert.IsType<ChannelActionsMenu>(card.ContextFlyout);
+        }
+
+        var first = Assert.IsType<ChannelActionsMenu>(cards[0].ContextFlyout);
+        var second = Assert.IsType<ChannelActionsMenu>(cards[1].ContextFlyout);
+        Assert.NotSame(first, second);
+        Assert.Equal(MenuHeaders(first), MenuHeaders(second));
+
+        var buttons = window.GetVisualDescendants()
+            .OfType<Button>()
+            .Where(button => button.Classes.Contains("channelMenu"))
+            .ToList();
+        Assert.Equal(2, buttons.Count);
+        foreach (var button in buttons)
+        {
+            Assert.IsType<ChannelActionsMenu>(button.Flyout);
+            Assert.Equal(MenuHeaders(first), MenuHeaders(Assert.IsAssignableFrom<MenuFlyout>(button.Flyout)));
+        }
+
+        var favoriteCard = cards.Single(card =>
+            ((ChannelViewModel)card.DataContext!).IsFavorite);
+        var favoriteMenu = Assert.IsAssignableFrom<MenuFlyout>(favoriteCard.ContextFlyout);
+        favoriteMenu.ShowAt(favoriteCard);
+        Dispatcher.UIThread.RunJobs();
+
+        var favoriteItem = favoriteMenu.Items.OfType<MenuItem>()
+            .Single(item => Equals(item.Header, "Remove from favorites"));
+        Assert.NotNull(favoriteItem.Command);
+
+        favoriteMenu.Hide();
+    }
+
+    [AvaloniaFact]
+    public void Clicking_the_menu_button_does_not_select_the_channel()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"));
+
+        var button = shell.Window.GetVisualDescendants()
+            .OfType<Button>()
+            .First(control => control.Classes.Contains("channelMenu"));
+        Assert.Null(shell.ViewModel.SelectedChannel);
+
+        var point = button.TranslatePoint(
+            new Point(button.Bounds.Width / 2, button.Bounds.Height / 2),
+            shell.Window);
+        Assert.NotNull(point);
+
+        shell.Window.MouseDown(point!.Value, MouseButton.Left);
+        shell.Window.MouseUp(point.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(shell.ViewModel.SelectedChannel);
+        (button.Flyout as MenuFlyout)?.Hide();
+    }
+
+    [AvaloniaFact]
+    public async Task Toggling_favorite_updates_the_card_indicator_and_menu_label_immediately()
+    {
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
+        var window = OpenSeededShell(services);
+
+        var manager = services.GetRequiredService<ChannelManager>();
+        var created = await manager.CreateAsync(
+            new ChannelDraft { Name = "Alpha", Url = "https://www.youtube.com/@alpha" },
+            TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess);
+        Dispatcher.UIThread.RunJobs();
+
+        var card = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(control => control.Classes.Contains("channelCard"));
+        var indicator = card.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .Single(icon => icon.Name == "FavoriteIndicator");
+        Assert.False(indicator.IsVisible);
+
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(card.ContextFlyout);
+        menu.ShowAt(card);
+        Dispatcher.UIThread.RunJobs();
+
+        var favorite = menu.Items.OfType<MenuItem>()
+            .Single(item => Equals(item.Header, "Add to favorites"));
+        Assert.NotNull(favorite.Command);
+        favorite.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var updatedCard = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(control => control.Classes.Contains("channelCard"));
+        var updatedIndicator = updatedCard.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .Single(icon => icon.Name == "FavoriteIndicator");
+        Assert.True(updatedIndicator.IsVisible);
+
+        var updatedMenu = Assert.IsAssignableFrom<MenuFlyout>(updatedCard.ContextFlyout);
+        updatedMenu.ShowAt(updatedCard);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(
+            updatedMenu.Items.OfType<MenuItem>(),
+            item => Equals(item.Header, "Remove from favorites"));
+
+        updatedMenu.Hide();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Double_clicking_a_card_opens_the_channel_in_the_default_browser()
+    {
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var viewModel = TestData.CreateViewModel(
+            TestData.CreateLibrary(TestData.CreateChannel("Alpha")),
+            localization: localization);
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            new RecordingSettingsService());
+
+        var window = new RecordingMainWindow(viewModel, settings);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var card = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelCard"));
+        var point = card.TranslatePoint(
+            new Point(card.Bounds.Width / 2, card.Bounds.Height / 2),
+            window);
+        Assert.NotNull(point);
+
+        window.MouseDown(point!.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(window.Launched);
+        Assert.StartsWith("https://www.youtube.com/", window.Launched[0].AbsoluteUri);
+
+        window.Close();
+        viewModel.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void The_visible_open_button_opens_the_channel_with_one_click()
+    {
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var viewModel = TestData.CreateViewModel(
+            TestData.CreateLibrary(TestData.CreateChannel("Alpha")),
+            localization: localization);
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            new RecordingSettingsService());
+
+        var window = new RecordingMainWindow(viewModel, settings);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var button = window.GetVisualDescendants()
+            .OfType<Button>()
+            .First(control => control.Classes.Contains("channelOpen"));
+        var point = button.TranslatePoint(
+            new Point(button.Bounds.Width / 2, button.Bounds.Height / 2),
+            window);
+        Assert.NotNull(point);
+
+        window.MouseDown(point!.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(window.Launched);
+
+        window.Close();
+        viewModel.Dispose();
+    }
+
+    private static string[] MenuHeaders(MenuFlyout menu) =>
+        menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString() ?? string.Empty).ToArray();
+
+    private sealed class RecordingMainWindow : MainWindow
+    {
+        public RecordingMainWindow(MainWindowViewModel viewModel, SettingsViewModel settings)
+            : base(viewModel, settings)
+        {
+        }
+
+        public List<Uri> Launched { get; } = new();
+
+        protected override Task LaunchChannelUriAsync(Uri uri)
+        {
+            Launched.Add(uri);
+            return Task.CompletedTask;
+        }
     }
 
     [AvaloniaFact]

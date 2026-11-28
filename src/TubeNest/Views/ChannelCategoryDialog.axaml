@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:views="using:TubeNest.Views"
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.ChannelCategoryDialog"
         x:DataType="vm:ChannelCategoryViewModel"
@@ -19,16 +20,9 @@
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="12" Margin="0,22,0,0">
-            <ComboBox x:Name="ChannelCategoryBox"
-                      ItemsSource="{Binding Categories}"
-                      SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
-                      HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ChannelCategoryOption">
-                        <TextBlock Text="{Binding Name}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <views:CategoryPicker x:Name="ChannelCategoryPicker"
+                                  Options="{Binding Categories}"
+                                  SelectedOption="{Binding SelectedCategory, Mode=TwoWay}" />
             <TextBlock Classes="error"
                        IsVisible="{Binding HasError}"
                        Text="{Binding ErrorMessage}" />

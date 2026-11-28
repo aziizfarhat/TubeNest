@@ -1,6 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:views="using:TubeNest.Views"
         xmlns:infra="using:TubeNest.Infrastructure"
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.MainWindow"
@@ -303,29 +304,11 @@
                                         Width="234"
                                         Height="152"
                                         Margin="0,0,16,16"
+                                        DoubleTapped="OnChannelDoubleTapped"
                                         PointerPressed="OnChannelPointerPressed">
-                                    <Border.ContextMenu>
-                                        <ContextMenu x:DataType="vm:ChannelViewModel">
-                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}"
-                                                      Command="{Binding OpenCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}"
-                                                      Command="{Binding CopyUrlCommand}" />
-                                            <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.Edit}"
-                                                      Command="{Binding EditCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}"
-                                                      Command="{Binding ChangeCategoryCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}"
-                                                      Command="{Binding ToggleFavoriteCommand}" />
-                                            <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}"
-                                                      IsEnabled="False"
-                                                      ToolTip.Tip="{loc:Tr Tooltip.RefreshMetadata}"
-                                                      ToolTip.ShowOnDisabled="True" />
-                                            <MenuItem Header="{loc:Tr Channel.Delete}"
-                                                      Command="{Binding DeleteCommand}" />
-                                        </ContextMenu>
-                                    </Border.ContextMenu>
+                                    <Border.ContextFlyout>
+                                        <views:ChannelActionsMenu />
+                                    </Border.ContextFlyout>
                                     <Grid RowDefinitions="Auto,*">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Border Width="44"
@@ -346,13 +329,35 @@
                                                            IsVisible="{Binding HasAvatar}" />
                                                 </Panel>
                                             </Border>
-                                            <PathIcon Grid.Column="2"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Top"
-                                                      Foreground="{DynamicResource AccentBrush}"
-                                                      IsVisible="{Binding IsFavorite}"
-                                                      Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                            <StackPanel Grid.Column="2"
+                                                        Orientation="Horizontal"
+                                                        Spacing="2"
+                                                        VerticalAlignment="Top">
+                                                <PathIcon Width="15"
+                                                          Height="15"
+                                                          Margin="0,5,2,0"
+                                                          Foreground="{DynamicResource AccentBrush}"
+                                                          IsVisible="{Binding IsFavorite}"
+                                                          x:Name="FavoriteIndicator"
+                                                          Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                                <Button Classes="iconGhost channelOpen"
+                                                        Command="{Binding OpenCommand}"
+                                                        ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
+                                                        ToolTip.ShowOnDisabled="True">
+                                                    <PathIcon Width="13"
+                                                              Height="13"
+                                                              Data="M4,2 L17,10 L4,18 Z" />
+                                                </Button>
+                                                <Button Classes="iconGhost channelMenu"
+                                                        ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                                    <Button.Flyout>
+                                                        <views:ChannelActionsMenu />
+                                                    </Button.Flyout>
+                                                    <PathIcon Width="14"
+                                                              Height="14"
+                                                              Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
+                                                </Button>
+                                            </StackPanel>
                                         </Grid>
                                         <StackPanel Grid.Row="1"
                                                     Spacing="3"
@@ -381,30 +386,12 @@
                                 <Border Classes="channelRow"
                                         Classes.selected="{Binding IsSelected}"
                                         Margin="0,0,0,8"
+                                        DoubleTapped="OnChannelDoubleTapped"
                                         PointerPressed="OnChannelPointerPressed">
-                                    <Border.ContextMenu>
-                                        <ContextMenu x:DataType="vm:ChannelViewModel">
-                                            <MenuItem Header="{loc:Tr Channel.OpenOnYouTube}"
-                                                      Command="{Binding OpenCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.CopyUrl}"
-                                                      Command="{Binding CopyUrlCommand}" />
-                                            <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.Edit}"
-                                                      Command="{Binding EditCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.ChangeCategory}"
-                                                      Command="{Binding ChangeCategoryCommand}" />
-                                            <MenuItem Header="{loc:Tr Channel.ToggleFavorite}"
-                                                      Command="{Binding ToggleFavoriteCommand}" />
-                                            <Separator />
-                                            <MenuItem Header="{loc:Tr Channel.RefreshMetadata}"
-                                                      IsEnabled="False"
-                                                      ToolTip.Tip="{loc:Tr Tooltip.RefreshMetadata}"
-                                                      ToolTip.ShowOnDisabled="True" />
-                                            <MenuItem Header="{loc:Tr Channel.Delete}"
-                                                      Command="{Binding DeleteCommand}" />
-                                        </ContextMenu>
-                                    </Border.ContextMenu>
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                                    <Border.ContextFlyout>
+                                        <views:ChannelActionsMenu />
+                                    </Border.ContextFlyout>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="14">
                                         <Border Width="38"
                                                 Height="38"
                                                 CornerRadius="19"
@@ -433,13 +420,35 @@
                                                   VerticalAlignment="Center"
                                                   Foreground="{DynamicResource AccentBrush}"
                                                   IsVisible="{Binding IsFavorite}"
+                                                  x:Name="FavoriteIndicator"
                                                   Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
                                         <TextBlock Grid.Column="3"
                                                    Classes="caption"
-                                                   MinWidth="150"
+                                                   MinWidth="120"
                                                    TextAlignment="Right"
                                                    VerticalAlignment="Center"
                                                    Text="{Binding Handle}" />
+                                        <Button Grid.Column="4"
+                                                Classes="iconGhost channelOpen"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding OpenCommand}"
+                                                ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
+                                                ToolTip.ShowOnDisabled="True">
+                                            <PathIcon Width="13"
+                                                      Height="13"
+                                                      Data="M4,2 L17,10 L4,18 Z" />
+                                        </Button>
+                                        <Button Grid.Column="5"
+                                                Classes="iconGhost channelMenu"
+                                                VerticalAlignment="Center"
+                                                ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                            <Button.Flyout>
+                                                <views:ChannelActionsMenu />
+                                            </Button.Flyout>
+                                            <PathIcon Width="14"
+                                                      Height="14"
+                                                      Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
+                                        </Button>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

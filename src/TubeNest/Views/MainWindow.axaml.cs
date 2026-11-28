@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -307,6 +308,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        await LaunchChannelUriAsync(uri);
+    }
+
+    /// <summary>Launches a channel URL; overridable so tests never open a real browser.</summary>
+    protected virtual async Task LaunchChannelUriAsync(Uri uri)
+    {
         try
         {
             var launcher = TopLevel.GetTopLevel(this)?.Launcher;
@@ -364,16 +371,53 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Single click selects a channel. Opening the channel belongs to Phase 5, so no
-    /// double-click handler is wired yet.
+    /// Single click selects a channel. Clicks on the open or menu buttons never change the
+    /// selection, and a double click opens the channel in the default browser.
     /// </summary>
     private void OnChannelPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (IsInsideButton(e.Source))
+        {
+            return;
+        }
+
         if (DataContext is MainWindowViewModel viewModel &&
             sender is Control { DataContext: ChannelViewModel channel })
         {
             viewModel.SelectedChannel = channel;
         }
+    }
+
+    private void OnChannelDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (IsInsideButton(e.Source))
+        {
+            return;
+        }
+
+        if (sender is Control { DataContext: ChannelViewModel channel } &&
+            channel.OpenCommand.CanExecute(null))
+        {
+            channel.OpenCommand.Execute(null);
+        }
+
+        e.Handled = true;
+    }
+
+    private static bool IsInsideButton(object? source)
+    {
+        var current = source as Visual;
+        while (current is not null)
+        {
+            if (current is Button)
+            {
+                return true;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        return false;
     }
 
     private void OnCategoryPointerPressed(object? sender, PointerPressedEventArgs e)

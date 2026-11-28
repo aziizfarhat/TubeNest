@@ -39,6 +39,8 @@
     "Channel.Edit": "Edit",
     "Channel.ChangeCategory": "Change category",
     "Channel.ToggleFavorite": "Favorite",
+    "Channel.AddToFavorites": "Add to favorites",
+    "Channel.RemoveFromFavorites": "Remove from favorites",
     "Channel.RefreshMetadata": "Refresh metadata",
     "Channel.Delete": "Delete",
 
@@ -57,6 +59,8 @@
     "Channel.HandleHint": "Optional. Used when the URL does not contain one.",
     "Channel.HandlePlaceholder": "@handle",
     "Channel.FieldCategory": "Category",
+    "Channel.CategorySearchPlaceholder": "Search categories…",
+    "Channel.CategoryNoResults": "No category matches your search.",
     "Channel.FieldDescription": "Description",
     "Channel.FieldNotes": "Personal notes",
     "Channel.Avatar": "Avatar",
@@ -81,6 +85,7 @@
     "Channel.Error.UrlChannelId": "The channel ID in this URL is not valid.",
     "Channel.Error.UrlUser": "The name in this URL is not valid.",
     "Channel.Error.Duplicate": "This channel is already in your library.",
+    "Channel.Error.DuplicateNamed": "This channel already exists: \"{0}\".",
     "Channel.Error.Category": "This category no longer exists.",
     "Channel.Error.Handle": "Use letters, digits, dots, hyphens and underscores for the handle.",
     "Channel.Error.AvatarMissing": "The selected image could not be found.",
@@ -96,6 +101,7 @@
     "Tooltip.Search": "Instant search arrives with the channel library.",
     "Tooltip.Sort": "Sorting options arrive with library organisation.",
     "Tooltip.RefreshMetadata": "Metadata refresh arrives with the YouTube integration.",
+    "Tooltip.ChannelMenu": "Channel actions",
 
     "Category.NewTitle": "New category",
     "Category.EditTitle": "Edit category",

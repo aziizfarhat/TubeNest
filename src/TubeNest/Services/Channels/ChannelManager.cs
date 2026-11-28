@@ -70,9 +70,10 @@ public sealed class ChannelManager
         }
 
         var reference = parsed.Channel!;
-        if (FindDuplicate(reference, excludeId: null) is not null)
+        var duplicate = FindDuplicate(reference, excludeId: null);
+        if (duplicate is not null)
         {
-            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate);
+            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate, duplicate.DisplayName);
         }
 
         if (!IsKnownCategory(normalized.CategoryId))
@@ -147,9 +148,10 @@ public sealed class ChannelManager
         }
 
         var reference = parsed.Channel!;
-        if (FindDuplicate(reference, excludeId: channel.Id) is not null)
+        var duplicate = FindDuplicate(reference, excludeId: channel.Id);
+        if (duplicate is not null)
         {
-            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate);
+            return ChannelSaveResult.Fail(ChannelValidationError.Duplicate, duplicate.DisplayName);
         }
 
         if (!IsKnownCategory(normalized.CategoryId))

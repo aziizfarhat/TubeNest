@@ -373,7 +373,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
                      .OrderBy(channel => channel.SortOrder)
                      .ThenBy(channel => channel.DisplayName, StringComparer.CurrentCultureIgnoreCase))
         {
-            _allChannels.Add(new ChannelViewModel(channel, this, _avatars)
+            _allChannels.Add(new ChannelViewModel(channel, this, _avatars, _localization)
             {
                 CategoryName = ResolveCategoryName(channel.CategoryId),
             });
@@ -475,6 +475,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         foreach (var channel in _allChannels)
         {
             channel.CategoryName = ResolveCategoryName(channel.Channel.CategoryId);
+            channel.RefreshLocalizedText();
         }
 
         UpdateHeader();

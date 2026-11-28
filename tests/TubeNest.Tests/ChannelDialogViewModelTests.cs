@@ -203,6 +203,96 @@ public class ChannelDialogViewModelTests
     }
 
     [Fact]
+    public async Task A_duplicate_save_names_the_existing_channel_next_to_the_url_field()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            _ => Task.FromResult(
+                ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
+
+        ChannelEditorField? reportedField = null;
+        viewModel.ValidationFailed += (_, field) => reportedField = field;
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.HasError);
+        Assert.True(viewModel.HasUrlError);
+        Assert.Equal(ChannelEditorField.Url, viewModel.ErrorField);
+        Assert.Equal("This channel already exists: \"Deep Field\".", viewModel.ErrorMessage);
+        Assert.Equal(viewModel.ErrorMessage, viewModel.UrlError);
+        Assert.Equal(ChannelEditorField.Url, reportedField);
+    }
+
+    [Fact]
+    public async Task Editing_the_url_clears_the_duplicate_banner_and_inline_error()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            _ => Task.FromResult(
+                ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+        Assert.True(viewModel.HasError);
+
+        viewModel.Url = "https://www.youtube.com/@deepfield";
+
+        Assert.False(viewModel.HasError);
+        Assert.False(viewModel.HasUrlError);
+        Assert.Equal(string.Empty, viewModel.ErrorMessage);
+        Assert.Equal(string.Empty, viewModel.UrlError);
+        Assert.Equal(ChannelEditorField.None, viewModel.ErrorField);
+    }
+
+    [Fact]
+    public async Task Editing_another_field_keeps_the_url_error_visible()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            _ => Task.FromResult(
+                ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        viewModel.Name = "A different name";
+
+        Assert.True(viewModel.HasError);
+        Assert.True(viewModel.HasUrlError);
+        Assert.Equal(ChannelEditorField.Url, viewModel.ErrorField);
+    }
+
+    [Theory]
+    [InlineData(ChannelValidationError.NameRequired, ChannelEditorField.Name)]
+    [InlineData(ChannelValidationError.NameTooLong, ChannelEditorField.Name)]
+    [InlineData(ChannelValidationError.UrlRequired, ChannelEditorField.Url)]
+    [InlineData(ChannelValidationError.UrlUnsupported, ChannelEditorField.Url)]
+    [InlineData(ChannelValidationError.Duplicate, ChannelEditorField.Url)]
+    [InlineData(ChannelValidationError.InvalidHandle, ChannelEditorField.Handle)]
+    [InlineData(ChannelValidationError.CategoryNotFound, ChannelEditorField.Category)]
+    [InlineData(ChannelValidationError.AvatarTooLarge, ChannelEditorField.Avatar)]
+    [InlineData(ChannelValidationError.SampleLocked, ChannelEditorField.None)]
+    public async Task A_rejected_save_targets_the_relevant_field(
+        ChannelValidationError error,
+        ChannelEditorField expected)
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            _ => Task.FromResult(ChannelSaveResult.Fail(error)));
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.HasError);
+        Assert.Equal(expected, viewModel.ErrorField);
+    }
+
+    [Fact]
     public void Removing_the_avatar_clears_it_and_marks_the_removal()
     {
         var localization = Localization();

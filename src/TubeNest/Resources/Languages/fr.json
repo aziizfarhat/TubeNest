@@ -39,6 +39,8 @@
     "Channel.Edit": "Modifier",
     "Channel.ChangeCategory": "Changer de catégorie",
     "Channel.ToggleFavorite": "Favori",
+    "Channel.AddToFavorites": "Ajouter aux favoris",
+    "Channel.RemoveFromFavorites": "Retirer des favoris",
     "Channel.RefreshMetadata": "Actualiser les métadonnées",
     "Channel.Delete": "Supprimer",
 
@@ -57,6 +59,8 @@
     "Channel.HandleHint": "Facultatif. Utilisé lorsque l'URL n'en contient pas.",
     "Channel.HandlePlaceholder": "@identifiant",
     "Channel.FieldCategory": "Catégorie",
+    "Channel.CategorySearchPlaceholder": "Rechercher une catégorie…",
+    "Channel.CategoryNoResults": "Aucune catégorie ne correspond à votre recherche.",
     "Channel.FieldDescription": "Description",
     "Channel.FieldNotes": "Notes personnelles",
     "Channel.Avatar": "Avatar",
@@ -81,6 +85,7 @@
     "Channel.Error.UrlChannelId": "L'identifiant de chaîne de cette URL n'est pas valide.",
     "Channel.Error.UrlUser": "Le nom de cette URL n'est pas valide.",
     "Channel.Error.Duplicate": "Cette chaîne est déjà dans votre bibliothèque.",
+    "Channel.Error.DuplicateNamed": "Cette chaîne existe déjà : « {0} ».",
     "Channel.Error.Category": "Cette catégorie n'existe plus.",
     "Channel.Error.Handle": "Utilisez des lettres, des chiffres, des points, des traits d'union et des soulignés pour l'identifiant.",
     "Channel.Error.AvatarMissing": "L'image sélectionnée est introuvable.",
@@ -96,6 +101,7 @@
     "Tooltip.Search": "La recherche instantanée arrivera avec la bibliothèque de chaînes.",
     "Tooltip.Sort": "Les options de tri arriveront avec l'organisation de la bibliothèque.",
     "Tooltip.RefreshMetadata": "L'actualisation des métadonnées arrivera avec l'intégration YouTube.",
+    "Tooltip.ChannelMenu": "Actions de la chaîne",
 
     "Category.NewTitle": "Nouvelle catégorie",
     "Category.EditTitle": "Modifier la catégorie",

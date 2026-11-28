@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Localization;
 
 namespace TubeNest.ViewModels;
 
@@ -13,14 +14,17 @@ namespace TubeNest.ViewModels;
 public sealed partial class ChannelViewModel : ViewModelBase
 {
     private readonly IChannelInteraction? _interaction;
+    private readonly ILocalizationService? _localization;
 
     public ChannelViewModel(
         Channel channel,
         IChannelInteraction? interaction = null,
-        IAvatarImageProvider? avatars = null)
+        IAvatarImageProvider? avatars = null,
+        ILocalizationService? localization = null)
     {
         Channel = channel ?? throw new ArgumentNullException(nameof(channel));
         _interaction = interaction;
+        _localization = localization;
 
         CanModify = !channel.IsSample;
         Avatar = avatars?.Get(channel.ThumbnailPath);
@@ -57,6 +61,14 @@ public sealed partial class ChannelViewModel : ViewModelBase
     public string? Handle => Channel.Handle;
 
     public bool IsFavorite => Channel.IsFavorite;
+
+    /// <summary>Localized label for the favorite menu item, which switches with the state.</summary>
+    public string FavoriteActionLabel => _localization?.Get(
+        IsFavorite ? "Channel.RemoveFromFavorites" : "Channel.AddToFavorites")
+        ?? (IsFavorite ? "Remove from favorites" : "Add to favorites");
+
+    /// <summary>Re-reads localized labels after a language change.</summary>
+    public void RefreshLocalizedText() => OnPropertyChanged(nameof(FavoriteActionLabel));
 
     /// <summary>True for development sample channels, whose actions are disabled.</summary>
     public bool IsSample => Channel.IsSample;

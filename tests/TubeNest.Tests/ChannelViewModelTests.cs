@@ -114,6 +114,32 @@ public class ChannelViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(false, "Add to favorites")]
+    [InlineData(true, "Remove from favorites")]
+    public void The_favorite_action_label_reflects_the_current_state(bool favorite, string expected)
+    {
+        var viewModel = new ChannelViewModel(
+            TestData.CreateChannel("Alpha", favorite: favorite),
+            localization: TestData.CreateLocalization());
+
+        Assert.Equal(expected, viewModel.FavoriteActionLabel);
+    }
+
+    [Fact]
+    public void The_favorite_action_label_follows_language_changes()
+    {
+        var localization = TestData.CreateLocalization();
+        var viewModel = new ChannelViewModel(
+            TestData.CreateChannel("Alpha", favorite: true),
+            localization: localization);
+
+        localization.SetLanguage("fr");
+        viewModel.RefreshLocalizedText();
+
+        Assert.Equal("Retirer des favoris", viewModel.FavoriteActionLabel);
+    }
+
     [Fact]
     public void Every_context_menu_command_calls_the_shell_interaction()
     {

@@ -27,10 +27,38 @@ public partial class ChannelEditorDialog : Window
         DataContext = viewModel;
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.PickAvatarRequested += OnPickAvatarRequested;
+        viewModel.ValidationFailed += OnValidationFailed;
         Closed += OnClosed;
     }
 
     private void OnCloseRequested(object? sender, bool saved) => Close(saved);
+
+    /// <summary>Brings the first invalid field into view and focuses it after a rejected save.</summary>
+    private void OnValidationFailed(object? sender, ChannelEditorField field)
+    {
+        Control? target = field switch
+        {
+            ChannelEditorField.Name => this.FindControl<TextBox>("ChannelNameBox"),
+            ChannelEditorField.Url => this.FindControl<TextBox>("ChannelUrlBox"),
+            ChannelEditorField.Handle => this.FindControl<TextBox>("ChannelHandleBox"),
+            ChannelEditorField.Category => this.FindControl<CategoryPicker>("ChannelCategoryPicker"),
+            ChannelEditorField.Avatar => this.FindControl<Button>("ChannelAvatarButton"),
+            _ => null,
+        };
+
+        if (target is null)
+        {
+            return;
+        }
+
+        target.BringIntoView();
+        target.Focus();
+
+        if (target is CategoryPicker picker)
+        {
+            picker.FocusSearch();
+        }
+    }
 
     private async void OnPickAvatarRequested(object? sender, EventArgs e)
     {
@@ -74,6 +102,7 @@ public partial class ChannelEditorDialog : Window
 
         _viewModel.CloseRequested -= OnCloseRequested;
         _viewModel.PickAvatarRequested -= OnPickAvatarRequested;
+        _viewModel.ValidationFailed -= OnValidationFailed;
         _viewModel = null;
     }
 }

@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-27 · Version: 0.1.0 · **Current phase: 5a complete, awaiting Phase 5b approval**
+Last updated: 2026-11-28 · Version: 0.1.0 · **Current phase: 5a complete with fix pass, awaiting Phase 5b approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  433 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  498 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  426 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  491 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -180,6 +180,33 @@ catalogs.
       path traversal, manager CRUD/duplicates/metadata separation, store round-trips, dialog view
       models, headless dialogs and context-menu wiring
 - [x] No network access and no API key are required in this phase
+
+### Phase 5a fix pass (2026-11-28)
+
+- [x] Opening a channel: single click still selects; double-clicking a card or row opens the
+      channel through the same guarded launcher. A visible "Open on YouTube" button on every card
+      and row opens it with one click.
+- [x] Every card and row has a three-dot button that opens the same menu as right-click. Cards,
+      rows and buttons all instantiate `ChannelActionsMenu`, whose single definition lives in
+      `ChannelActionsMenuDefinition`; the button never selects, drags or opens the channel.
+      (Avalonia 12.1.6 rejects `x:Shared`, so the shared definition is a code factory.)
+- [x] The favorite menu item uses `FavoriteActionLabel`, switching between "Add to favorites" and
+      "Remove from favorites" in English and French. The card/row star updates immediately because
+      a favorite toggle reloads the shared channel items.
+- [x] Duplicate adds now show "This channel already exists: \"<name>\"." next to the URL field,
+      using `ChannelSaveResult.ExistingChannelName`. Regression tests cover scheme, `www.`, `m.`,
+      trailing slash, query string, `/videos`, `/featured`, `/about`, `/streams`, `/playlists`,
+      `/shorts` and `@handle` case differences.
+- [x] The editor keeps its fixed footer and adds a validation banner outside the `ScrollViewer`
+      (below the title, above the form). The same message appears inline under the failing field;
+      a rejected save scrolls to and focuses the first invalid field; editing that field clears
+      both messages; the scroll content reserves space for the scrollbar.
+- [x] The add/edit and change-category dialogs share a searchable `CategoryPicker`: typing filters
+      localized names (case- and accent-insensitive), Uncategorized and custom categories are
+      included, and arrows, Enter and Escape work.
+- [x] 65 new tests (498 total, 491 Release): URL variant duplicates, field-targeted errors and
+      messages, banner placement/visibility/focus, category filtering and the picker, shared menu
+      structure, favorite labels/indicators, double-click and button opening.
 
 ### Deliberately deferred to Phase 5b and later
 

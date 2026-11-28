@@ -14,6 +14,17 @@ public sealed record ChannelCategoryOption(string? Id, string Name)
     public override string ToString() => Name;
 }
 
+/// <summary>Field that produced a validation error, used to place the inline message.</summary>
+public enum ChannelEditorField
+{
+    None,
+    Name,
+    Url,
+    Handle,
+    Category,
+    Avatar,
+}
+
 /// <summary>
 /// Drives the add/edit channel dialog. Validation, duplicate detection, avatar import and
 /// persistence are delegated to <see cref="ChannelManager"/>, so a rejected save never mutates
@@ -59,7 +70,48 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
     private bool _hasError;
 
     [ObservableProperty]
+    private ChannelEditorField _errorField;
+
+    [ObservableProperty]
+    private string _nameError = string.Empty;
+
+    [ObservableProperty]
+    private string _urlError = string.Empty;
+
+    [ObservableProperty]
+    private string _handleError = string.Empty;
+
+    [ObservableProperty]
+    private string _categoryError = string.Empty;
+
+    [ObservableProperty]
+    private string _avatarError = string.Empty;
+
+    [ObservableProperty]
     private bool _isSaving;
+
+    /// <summary>Raised when a rejected save should scroll to and focus a field.</summary>
+    public event EventHandler<ChannelEditorField>? ValidationFailed;
+
+    public bool HasNameError => !string.IsNullOrEmpty(NameError);
+
+    public bool HasUrlError => !string.IsNullOrEmpty(UrlError);
+
+    public bool HasHandleError => !string.IsNullOrEmpty(HandleError);
+
+    public bool HasCategoryError => !string.IsNullOrEmpty(CategoryError);
+
+    public bool HasAvatarError => !string.IsNullOrEmpty(AvatarError);
+
+    partial void OnNameErrorChanged(string value) => OnPropertyChanged(nameof(HasNameError));
+
+    partial void OnUrlErrorChanged(string value) => OnPropertyChanged(nameof(HasUrlError));
+
+    partial void OnHandleErrorChanged(string value) => OnPropertyChanged(nameof(HasHandleError));
+
+    partial void OnCategoryErrorChanged(string value) => OnPropertyChanged(nameof(HasCategoryError));
+
+    partial void OnAvatarErrorChanged(string value) => OnPropertyChanged(nameof(HasAvatarError));
 
     public ChannelEditorViewModel(
         ILocalizationService localization,
@@ -142,7 +194,7 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                                               or ArgumentException or NotSupportedException
                                               or InvalidOperationException)
         {
-            ShowError("Channel.Error.AvatarNotImage");
+            ShowError("Channel.Error.AvatarNotImage", ChannelEditorField.Avatar);
             return false;
         }
 
@@ -152,7 +204,7 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         _removeAvatar = false;
         HasAvatar = true;
         AvatarSourcePath = path;
-        ClearError();
+        ClearErrorFor(ChannelEditorField.Avatar);
         return true;
     }
 
@@ -178,7 +230,7 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         DisposeOwnedPreview();
         AvatarPreview = null;
         HasAvatar = false;
-        ClearError();
+        ClearErrorFor(ChannelEditorField.Avatar);
     }
 
     [RelayCommand]
@@ -212,7 +264,9 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                 return;
             }
 
-            ShowError(DescribeError(result.Error));
+            var failure = DescribeError(result.Error, result.ExistingChannelName);
+            ShowError(failure.Key, failure.Field, result.ExistingChannelName);
+            ValidationFailed?.Invoke(this, failure.Field);
         }
         finally
         {
@@ -227,7 +281,10 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         CloseRequested?.Invoke(this, false);
     }
 
-    private void ShowError(string key)
+    private void ShowError(
+        string key,
+        ChannelEditorField field,
+        string? existingChannelName = null)
     {
         var message = _localization.Get(key);
         if (key == "Channel.Error.NameTooLong")
@@ -237,18 +294,80 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                 message,
                 ChannelManager.MaxNameLength);
         }
+        else if (key == "Channel.Error.DuplicateNamed")
+        {
+            message = string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                message,
+                existingChannelName ?? string.Empty);
+        }
 
+        ClearFieldErrors();
         ErrorMessage = message;
         HasError = true;
+        ErrorField = field;
+
+        switch (field)
+        {
+            case ChannelEditorField.Name:
+                NameError = message;
+                break;
+            case ChannelEditorField.Url:
+                UrlError = message;
+                break;
+            case ChannelEditorField.Handle:
+                HandleError = message;
+                break;
+            case ChannelEditorField.Category:
+                CategoryError = message;
+                break;
+            case ChannelEditorField.Avatar:
+                AvatarError = message;
+                break;
+        }
     }
 
     private void ClearError()
     {
+        ClearFieldErrors();
         ErrorMessage = string.Empty;
         HasError = false;
+        ErrorField = ChannelEditorField.None;
     }
 
-    private string DescribeError(ChannelValidationError error)
+    private void ClearErrorFor(ChannelEditorField field)
+    {
+        if (ErrorField != field)
+        {
+            return;
+        }
+
+        ClearError();
+    }
+
+    private void ClearFieldErrors()
+    {
+        NameError = string.Empty;
+        UrlError = string.Empty;
+        HandleError = string.Empty;
+        CategoryError = string.Empty;
+        AvatarError = string.Empty;
+    }
+
+    partial void OnNameChanged(string value) => ClearErrorFor(ChannelEditorField.Name);
+
+    partial void OnUrlChanged(string value) => ClearErrorFor(ChannelEditorField.Url);
+
+    partial void OnHandleChanged(string value) => ClearErrorFor(ChannelEditorField.Handle);
+
+    partial void OnSelectedCategoryChanged(ChannelCategoryOption? value) =>
+        ClearErrorFor(ChannelEditorField.Category);
+
+    private readonly record struct ValidationFailure(string Key, ChannelEditorField Field);
+
+    private ValidationFailure DescribeError(
+        ChannelValidationError error,
+        string? existingChannelName)
     {
         var key = error switch
         {
@@ -265,7 +384,9 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
             ChannelValidationError.UrlInvalidHandle => "Channel.Error.UrlHandle",
             ChannelValidationError.UrlInvalidChannelId => "Channel.Error.UrlChannelId",
             ChannelValidationError.UrlInvalidUserName => "Channel.Error.UrlUser",
-            ChannelValidationError.Duplicate => "Channel.Error.Duplicate",
+            ChannelValidationError.Duplicate => existingChannelName is null
+                ? "Channel.Error.Duplicate"
+                : "Channel.Error.DuplicateNamed",
             ChannelValidationError.CategoryNotFound => "Channel.Error.Category",
             ChannelValidationError.InvalidHandle => "Channel.Error.Handle",
             ChannelValidationError.AvatarMissing => "Channel.Error.AvatarMissing",
@@ -277,7 +398,32 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
             _ => "Channel.Error.SaveFailed",
         };
 
-        return key;
+        var field = error switch
+        {
+            ChannelValidationError.NameRequired or ChannelValidationError.NameTooLong =>
+                ChannelEditorField.Name,
+            ChannelValidationError.UrlRequired
+                or ChannelValidationError.UrlNotYouTube
+                or ChannelValidationError.UrlUnsupportedScheme
+                or ChannelValidationError.UrlMalformed
+                or ChannelValidationError.UrlShortLink
+                or ChannelValidationError.UrlVideo
+                or ChannelValidationError.UrlPlaylist
+                or ChannelValidationError.UrlUnsupported
+                or ChannelValidationError.UrlInvalidHandle
+                or ChannelValidationError.UrlInvalidChannelId
+                or ChannelValidationError.UrlInvalidUserName
+                or ChannelValidationError.Duplicate => ChannelEditorField.Url,
+            ChannelValidationError.InvalidHandle => ChannelEditorField.Handle,
+            ChannelValidationError.CategoryNotFound => ChannelEditorField.Category,
+            ChannelValidationError.AvatarMissing
+                or ChannelValidationError.AvatarNotAnImage
+                or ChannelValidationError.AvatarTooLarge
+                or ChannelValidationError.AvatarCopyFailed => ChannelEditorField.Avatar,
+            _ => ChannelEditorField.None,
+        };
+
+        return new ValidationFailure(key, field);
     }
 
     private void DisposeOwnedPreview()

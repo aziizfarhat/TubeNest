@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TubeNest.ViewModels"
+             xmlns:loc="using:TubeNest.Helpers"
+             x:Class="TubeNest.Views.CategoryPicker">
+
+    <Grid x:Name="ContentRoot" x:DataType="vm:CategoryPickerModel">
+        <Button x:Name="CategoryPickerButton"
+                Classes="secondary"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Click="OnToggleClick">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectedDisplayName}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <PathIcon Grid.Column="1"
+                          Width="10"
+                          Height="10"
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Center"
+                          Data="M2,4 L6,8 L10,4" />
+            </Grid>
+        </Button>
+
+        <Popup x:Name="CategoryPopup"
+               IsOpen="{Binding IsOpen}"
+               PlacementTarget="{Binding #CategoryPickerButton}"
+               Placement="Bottom"
+               IsLightDismissEnabled="True"
+               Closed="OnPopupClosed">
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusMd}"
+                    Padding="8"
+                    MinWidth="260"
+                    MaxWidth="420">
+                <StackPanel Spacing="6">
+                    <TextBox x:Name="CategorySearchBox"
+                             Text="{Binding FilterText, Mode=TwoWay}"
+                             PlaceholderText="{loc:Tr Channel.CategorySearchPlaceholder}"
+                             KeyDown="OnSearchKeyDown" />
+                    <ListBox x:Name="CategoryOptionsList"
+                             ItemsSource="{Binding FilteredOptions}"
+                             SelectedItem="{Binding HighlightedOption, Mode=TwoWay}"
+                             MaxHeight="200"
+                             KeyDown="OnListKeyDown"
+                             PointerReleased="OnListPointerReleased">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChannelCategoryOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Classes="caption"
+                               Text="{loc:Tr Channel.CategoryNoResults}"
+                               IsVisible="{Binding HasNoResults}" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+
+</UserControl>

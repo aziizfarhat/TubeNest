@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:views="using:TubeNest.Views"
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.ChannelEditorDialog"
         x:DataType="vm:ChannelEditorViewModel"
@@ -13,7 +14,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
 
-    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+    <Grid Margin="30" RowDefinitions="Auto,Auto,*,Auto">
 
         <StackPanel Spacing="4">
             <TextBlock Classes="h1" Text="{Binding Title}" />
@@ -23,17 +24,35 @@
                        Text="{loc:Tr Channel.DialogHint}" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1"
-                      Margin="0,20,0,0"
+        <!-- Fixed validation banner: never inside the scrollable form, always visible on error. -->
+        <Border x:Name="ValidationBanner"
+                Grid.Row="1"
+                Classes="dangerBadge"
+                Margin="0,16,0,0"
+                BorderBrush="{DynamicResource DangerBrush}"
+                BorderThickness="1"
+                IsVisible="{Binding HasError}">
+            <TextBlock x:Name="ValidationBannerText"
+                       Classes="error"
+                       Text="{Binding ErrorMessage}" />
+        </Border>
+
+        <ScrollViewer x:Name="EditorScroll"
+                      Grid.Row="2"
+                      Margin="0,16,0,0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="18">
+            <StackPanel Spacing="18" Margin="0,0,14,0">
 
                 <StackPanel Spacing="6">
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldName}" />
                     <TextBox x:Name="ChannelNameBox"
                              Text="{Binding Name, Mode=TwoWay}"
                              PlaceholderText="{loc:Tr Channel.NamePlaceholder}" />
+                    <TextBlock x:Name="ChannelNameError"
+                               Classes="error"
+                               IsVisible="{Binding HasNameError}"
+                               Text="{Binding NameError}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">
@@ -45,6 +64,10 @@
                     <TextBox x:Name="ChannelUrlBox"
                              Text="{Binding Url, Mode=TwoWay}"
                              PlaceholderText="{loc:Tr Channel.UrlPlaceholder}" />
+                    <TextBlock x:Name="ChannelUrlError"
+                               Classes="error"
+                               IsVisible="{Binding HasUrlError}"
+                               Text="{Binding UrlError}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">
@@ -53,21 +76,24 @@
                                TextTrimming="None"
                                TextWrapping="Wrap"
                                Text="{loc:Tr Channel.HandleHint}" />
-                    <TextBox Text="{Binding Handle, Mode=TwoWay}"
+                    <TextBox x:Name="ChannelHandleBox"
+                             Text="{Binding Handle, Mode=TwoWay}"
                              PlaceholderText="{loc:Tr Channel.HandlePlaceholder}" />
+                    <TextBlock x:Name="ChannelHandleError"
+                               Classes="error"
+                               IsVisible="{Binding HasHandleError}"
+                               Text="{Binding HandleError}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldCategory}" />
-                    <ComboBox ItemsSource="{Binding Categories}"
-                              SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
-                              HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChannelCategoryOption">
-                                <TextBlock Text="{Binding Name}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <views:CategoryPicker x:Name="ChannelCategoryPicker"
+                                          Options="{Binding Categories}"
+                                          SelectedOption="{Binding SelectedCategory, Mode=TwoWay}" />
+                    <TextBlock x:Name="ChannelCategoryError"
+                               Classes="error"
+                               IsVisible="{Binding HasCategoryError}"
+                               Text="{Binding CategoryError}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">
@@ -88,7 +114,7 @@
                              Text="{Binding Notes, Mode=TwoWay}" />
                 </StackPanel>
 
-                <StackPanel Spacing="8">
+                <StackPanel x:Name="ChannelAvatarSection" Spacing="8">
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.Avatar}" />
                     <TextBlock Classes="caption"
                                TextTrimming="None"
@@ -114,7 +140,8 @@
                             </Panel>
                         </Border>
                         <StackPanel Spacing="8" VerticalAlignment="Center">
-                            <Button Classes="secondary"
+                            <Button x:Name="ChannelAvatarButton"
+                                    Classes="secondary"
                                     Content="{loc:Tr Channel.ChooseImage}"
                                     Command="{Binding PickAvatarCommand}" />
                             <Button Classes="secondary"
@@ -123,16 +150,17 @@
                                     IsVisible="{Binding HasAvatar}" />
                         </StackPanel>
                     </StackPanel>
+                    <TextBlock x:Name="ChannelAvatarError"
+                               Classes="error"
+                               IsVisible="{Binding HasAvatarError}"
+                               Text="{Binding AvatarError}" />
                 </StackPanel>
-
-                <TextBlock Classes="error"
-                           IsVisible="{Binding HasError}"
-                           Text="{Binding ErrorMessage}" />
 
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="2"
+        <StackPanel x:Name="EditorFooter"
+                    Grid.Row="3"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="10"
