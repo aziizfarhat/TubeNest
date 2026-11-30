@@ -27,6 +27,7 @@
             <Color x:Key="DangerHoverColor">#AE2432</Color>
             <Color x:Key="DangerSubtleColor">#FDECEE</Color>
             <Color x:Key="OnDangerColor">#FFFFFF</Color>
+            <Color x:Key="WarningColor">#A86400</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -46,6 +47,7 @@
             <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHoverColor}" />
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
+            <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
 
             <BoxShadows x:Key="CardShadow">0 10 30 0 #12000000</BoxShadows>
         </ResourceDictionary>
@@ -69,6 +71,7 @@
             <Color x:Key="DangerHoverColor">#F5808C</Color>
             <Color x:Key="DangerSubtleColor">#3A1D24</Color>
             <Color x:Key="OnDangerColor">#1A0A0D</Color>
+            <Color x:Key="WarningColor">#E0A458</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -88,6 +91,7 @@
             <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHoverColor}" />
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
+            <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
 
             <BoxShadows x:Key="CardShadow">0 12 34 0 #66000000</BoxShadows>
         </ResourceDictionary>

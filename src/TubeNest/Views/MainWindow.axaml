@@ -201,6 +201,20 @@
                                 Spacing="10"
                                 VerticalAlignment="Center">
 
+                        <Button x:Name="RefreshMetadataButton"
+                                Classes="secondary"
+                                IsEnabled="{Binding CanRefreshSelectedChannel}"
+                                Command="{Binding RefreshSelectedChannelCommand}"
+                                ToolTip.Tip="{loc:Tr Tooltip.RefreshMetadata}"
+                                ToolTip.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Width="13"
+                                          Height="13"
+                                          Data="M17.65,6.35 C16.2,4.9 14.21,4 12,4 7.58,4 4,7.58 4,12 s3.58,8 8,8 c3.73,0 6.84,-2.55 7.73,-6 h-2.08 C16.86,16.66 14.65,18 12,18 8.69,18 6,15.31 6,12 S8.69,6 12,6 c1.66,0 3.14,0.69 4.22,1.78 L13,11 h7 V4 l-2.35,2.35 z" />
+                                <TextBlock Text="{loc:Tr Toolbar.RefreshMetadata}" />
+                            </StackPanel>
+                        </Button>
+
                         <Button x:Name="AddChannelButton"
                                 Classes="primary"
                                 IsEnabled="{Binding CanManageChannels}"
@@ -265,6 +279,40 @@
                 <TextBlock x:Name="HeaderSubtitle"
                            Classes="caption"
                            Text="{Binding HeaderSubtitle}" />
+
+                <!-- Refresh result: success or a localized, key-free failure. -->
+                <Border x:Name="NotificationBanner"
+                        Classes="card"
+                        Margin="0,10,0,0"
+                        Padding="12,8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        Background="{DynamicResource SurfaceAltBrush}"
+                        IsVisible="{Binding HasNotification}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock x:Name="NotificationText"
+                                   Text="{Binding NotificationMessage}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   IsVisible="{Binding !IsNotificationError}" />
+                        <TextBlock x:Name="NotificationErrorText"
+                                   Classes="error"
+                                   Text="{Binding NotificationMessage}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding IsNotificationError}" />
+                        <Button Grid.Column="1"
+                                Classes="iconGhost"
+                                Margin="12,0,0,0"
+                                Command="{Binding DismissNotificationCommand}"
+                                ToolTip.Tip="{loc:Tr Common.Dismiss}">
+                            <PathIcon Width="10"
+                                      Height="10"
+                                      Data="M2,2 L10,10 M10,2 L2,10" />
+                        </Button>
+                    </Grid>
+                </Border>
             </StackPanel>
 
             <!-- Library -->

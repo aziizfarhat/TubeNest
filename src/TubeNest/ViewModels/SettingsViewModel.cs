@@ -1,20 +1,45 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TubeNest.Infrastructure;
+using TubeNest.Models;
 using TubeNest.Persistence;
+using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 
 namespace TubeNest.ViewModels;
 
+/// <summary>The four states shown next to the YouTube API key field.</summary>
+public enum YouTubeApiStatus
+{
+    /// <summary>No key is stored.</summary>
+    NotConfigured,
+
+    /// <summary>A key is stored but has not been tested in this session.</summary>
+    Configured,
+
+    /// <summary>A test or save is in progress.</summary>
+    Working,
+
+    /// <summary>The last test or save failed.</summary>
+    Error,
+}
+
 /// <summary>
-/// Language and appearance settings. Used by the settings dialog; changes apply
+/// Language, appearance and YouTube API settings. Used by the settings dialog; changes apply
 /// immediately through the localization and theme services and are persisted.
 /// </summary>
+/// <remarks>
+/// The API key is read from and written to <c>secrets.json</c> only. It is never placed in
+/// <c>settings.json</c>, never logged, and never included in an error message.
+/// </remarks>
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly ILocalizationService _localization;
     private readonly IThemeService _theme;
     private readonly ISettingsService _settings;
+    private readonly ISecretsStore _secrets;
+    private readonly IYouTubeService _youtube;
 
     [ObservableProperty]
     private LanguageOption? _selectedLanguage;
@@ -22,14 +47,37 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private ThemeOption? _selectedTheme;
 
+    /// <summary>
+    /// The key typed by the user. Starts empty even when a key is stored, so the stored secret
+    /// is never round-tripped into the UI.
+    /// </summary>
+    [ObservableProperty]
+    private string _apiKey = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasApiKey;
+
+    [ObservableProperty]
+    private YouTubeApiStatus _apiStatus;
+
+    [ObservableProperty]
+    private string _apiErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isApiBusy;
+
     public SettingsViewModel(
         ILocalizationService localization,
         IThemeService theme,
-        ISettingsService settings)
+        ISettingsService settings,
+        ISecretsStore secrets,
+        IYouTubeService youtube)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _theme = theme ?? throw new ArgumentNullException(nameof(theme));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
+        _youtube = youtube ?? throw new ArgumentNullException(nameof(youtube));
 
         Languages = localization.AvailableLanguages
             .Select(info => new LanguageOption(info.Code, info.DisplayName, info.NativeName))
@@ -48,6 +96,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _selectedTheme = Themes.First(option => option.Theme == theme.Current);
 
         Version = AppInfo.Version;
+
+        _hasApiKey = !string.IsNullOrWhiteSpace(_secrets.Load().YoutubeApiKey);
+        _apiStatus = _hasApiKey ? YouTubeApiStatus.Configured : YouTubeApiStatus.NotConfigured;
+
+        _localization.LanguageChanged += OnLanguageChanged;
     }
 
     public IReadOnlyList<LanguageOption> Languages { get; }
@@ -55,6 +108,32 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public IReadOnlyList<ThemeOption> Themes { get; }
 
     public string Version { get; }
+
+    /// <summary>Localized status line shown under the key field.</summary>
+    public string ApiStatusText => _localization.Get(ApiStatus switch
+    {
+        YouTubeApiStatus.NotConfigured => "Settings.YouTube.Status.NotConfigured",
+        YouTubeApiStatus.Configured => "Settings.YouTube.Status.Configured",
+        YouTubeApiStatus.Working => "Settings.YouTube.Status.Working",
+        _ => "Settings.YouTube.Status.Error",
+    });
+
+    /// <summary>True while a save or connection test is running.</summary>
+    public bool CanEditApiKey => !IsApiBusy;
+
+    public bool CanSaveApiKey => !IsApiBusy && !string.IsNullOrWhiteSpace(ApiKey);
+
+    public bool CanRemoveApiKey => !IsApiBusy && HasApiKey;
+
+    public bool CanTestApiKey => !IsApiBusy && (HasApiKey || !string.IsNullOrWhiteSpace(ApiKey));
+
+    public bool IsApiStatusOk => ApiStatus == YouTubeApiStatus.Configured;
+
+    public bool IsApiStatusError => ApiStatus == YouTubeApiStatus.Error;
+
+    public bool IsApiStatusBusy => ApiStatus == YouTubeApiStatus.Working;
+
+    public bool IsApiStatusNeutral => ApiStatus == YouTubeApiStatus.NotConfigured;
 
     partial void OnSelectedLanguageChanged(LanguageOption? value)
     {
@@ -77,4 +156,135 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _theme.Apply(value.Theme);
         _settings.Update(current => current with { Theme = value.Theme });
     }
+
+    partial void OnApiKeyChanged(string value) => RaiseApiCommandState();
+
+    partial void OnHasApiKeyChanged(bool value) => RaiseApiCommandState();
+
+    partial void OnIsApiBusyChanged(bool value) => RaiseApiCommandState();
+
+    partial void OnApiStatusChanged(YouTubeApiStatus value)
+    {
+        OnPropertyChanged(nameof(ApiStatusText));
+        OnPropertyChanged(nameof(IsApiStatusOk));
+        OnPropertyChanged(nameof(IsApiStatusError));
+        OnPropertyChanged(nameof(IsApiStatusBusy));
+        OnPropertyChanged(nameof(IsApiStatusNeutral));
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(ApiStatusText));
+
+    private void RaiseApiCommandState()
+    {
+        OnPropertyChanged(nameof(CanEditApiKey));
+        OnPropertyChanged(nameof(CanSaveApiKey));
+        OnPropertyChanged(nameof(CanRemoveApiKey));
+        OnPropertyChanged(nameof(CanTestApiKey));
+    }
+
+    /// <summary>Stores the typed key in <c>secrets.json</c> and clears the input field.</summary>
+    [RelayCommand]
+    private async Task SaveApiKeyAsync()
+    {
+        var key = ApiKey.Trim();
+        if (key.Length == 0 || IsApiBusy)
+        {
+            return;
+        }
+
+        IsApiBusy = true;
+        ApiStatus = YouTubeApiStatus.Working;
+        ApiErrorMessage = string.Empty;
+        try
+        {
+            await _secrets.SaveAsync(new AppSecrets { YoutubeApiKey = key }).ConfigureAwait(true);
+            ApiKey = string.Empty;
+            HasApiKey = true;
+            ApiStatus = YouTubeApiStatus.Configured;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ApiStatus = YouTubeApiStatus.Error;
+            ApiErrorMessage = _localization.Get("Settings.YouTube.Error.SaveFailed");
+        }
+        finally
+        {
+            IsApiBusy = false;
+        }
+    }
+
+    /// <summary>Removes the stored key. The input field is cleared too.</summary>
+    [RelayCommand]
+    private async Task RemoveApiKeyAsync()
+    {
+        if (IsApiBusy)
+        {
+            return;
+        }
+
+        IsApiBusy = true;
+        try
+        {
+            await _secrets.SaveAsync(new AppSecrets { YoutubeApiKey = null }).ConfigureAwait(true);
+            ApiKey = string.Empty;
+            HasApiKey = false;
+            ApiStatus = YouTubeApiStatus.NotConfigured;
+            ApiErrorMessage = string.Empty;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ApiStatus = YouTubeApiStatus.Error;
+            ApiErrorMessage = _localization.Get("Settings.YouTube.Error.SaveFailed");
+        }
+        finally
+        {
+            IsApiBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Tests the typed key when one is present, otherwise the stored key. Reports the specific
+    /// failure without ever echoing the key or the request URL.
+    /// </summary>
+    [RelayCommand]
+    private async Task TestApiKeyAsync()
+    {
+        if (IsApiBusy)
+        {
+            return;
+        }
+
+        IsApiBusy = true;
+        ApiStatus = YouTubeApiStatus.Working;
+        ApiErrorMessage = string.Empty;
+        try
+        {
+            var candidate = string.IsNullOrWhiteSpace(ApiKey) ? null : ApiKey.Trim();
+            await _youtube.TestConnectionAsync(candidate).ConfigureAwait(true);
+            ApiStatus = YouTubeApiStatus.Configured;
+            ApiErrorMessage = _localization.Get("Settings.YouTube.Status.Valid");
+        }
+        catch (YouTubeApiException exception)
+        {
+            ApiStatus = YouTubeApiStatus.Error;
+            ApiErrorMessage = DescribeApiFailure(exception.Failure);
+        }
+        finally
+        {
+            IsApiBusy = false;
+        }
+    }
+
+    private string DescribeApiFailure(YouTubeApiFailure failure) => _localization.Get(failure switch
+    {
+        YouTubeApiFailure.NotConfigured => "Settings.YouTube.Error.NotConfigured",
+        YouTubeApiFailure.InvalidKey => "Settings.YouTube.Error.InvalidKey",
+        YouTubeApiFailure.ApiNotEnabled => "Settings.YouTube.Error.NotEnabled",
+        YouTubeApiFailure.QuotaExceeded => "Settings.YouTube.Error.Quota",
+        YouTubeApiFailure.ChannelNotFound => "Settings.YouTube.Error.NotFound",
+        YouTubeApiFailure.UnsupportedUrl => "Settings.YouTube.Error.UnsupportedUrl",
+        YouTubeApiFailure.Timeout => "Settings.YouTube.Error.Timeout",
+        YouTubeApiFailure.NetworkFailure => "Settings.YouTube.Error.Network",
+        _ => "Settings.YouTube.Error.Unexpected",
+    });
 }

@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-28 · Version: 0.1.0 · **Current phase: 5a complete with fix pass, awaiting Phase 5b approval**
+Last updated: 2026-11-30 · Version: 0.1.0 · **Current phase: 5b complete, awaiting Phase 6 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  498 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  594 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  491 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  587 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -76,7 +76,7 @@ tooltip explaining when it will work — there are no buttons that silently do n
 | Sort | `Tooltip.Sort` | later (organisation) |
 
 The "Add channel" button and the channel context menu became active in Phase 5a; "Add category"
-became active in Phase 4. Only metadata refresh stays disabled inside the channel menu.
+became active in Phase 4. Metadata refresh became active inside the channel menu in Phase 5b.
 
 ## Phase 3 — Persistence (DONE)
 
@@ -208,22 +208,71 @@ catalogs.
       messages, banner placement/visibility/focus, category filtering and the picker, shared menu
       structure, favorite labels/indicators, double-click and button opening.
 
-### Deliberately deferred to Phase 5b and later
+### Deliberately deferred to Phase 6 and later
 
 | Capability | State | Phase |
 |---|---|---|
-| Refresh metadata from the YouTube Data API | Visible but disabled with a tooltip | 5b |
 | Search, sorting and drag-and-drop channel order | Visible but disabled with a tooltip | 6 |
 | Import/export, publishing profiles | Not present | later |
+
+## Phase 5b — YouTube Data API integration (DONE)
+
+- [x] Optional API key in Settings, masked in the field, stored **only** in `secrets.json`; never
+      written to `settings.json`, logs, exports or error messages
+- [x] "Test connection" performs one cheap `channels.list` call on a well-known channel and reports
+      working / invalid key / API not enabled / quota / network / timeout without leaking the key
+- [x] `YouTubeService` behind `IYouTubeService`, with `HttpClient` injected through a factory so no
+      test needs the network or a real key; 15 s per-call timeout and cancellation throughout
+- [x] Resolution strategy: `/channel/UC…` → `channels.list?id`, `@handle` →
+      `channels.list?forHandle`, `/user/…` → `channels.list?forUsername`; `/c/…` uses `search.list`
+      only because no cheaper path exists, and the dialog warns that it spends search quota
+- [x] `ChannelMetadata` holds the channel ID, name, handle, description, avatar URL, canonical URL
+      and retrieval time; API values never overwrite user-edited fields
+- [x] Add dialog: with a key configured, "Look up" fetches metadata, shows a preview (avatar name,
+      handle, URL, description) and passes it to the manager on save. Manual add still works with
+      no key, offline, on quota exhaustion, or when the URL cannot be resolved
+- [x] Avatar download: HTTPS only, magic-byte validated, `AvatarCache.MaxBytes` limit, 15 s timeout,
+      stored as `avatars/remote-<hash>.<ext>` (SHA-256 of the URL, first 16 hex chars); the cached
+      file is reused offline and a placeholder is shown when no image is available
+- [x] Refresh metadata from the channel context menu and the toolbar: API-sourced values only,
+      user overrides preserved, loading state, localized success/error banner, sample channels
+      refused
+- [x] Duplicate detection also uses the real `ChannelId` returned by the API, so an `@handle` add
+      can match an existing `/channel/UC…` entry
+- [x] Localized errors for invalid key, API not enabled, quota exceeded, network failure, channel
+      not found, unsupported URL and timeout; a test asserts the key never appears in any message
+- [x] 96 new tests (594 total, 587 Release): parser-to-API strategy, response parsing
+      (valid/empty/malformed), every error type, key redaction, refresh override preservation,
+      avatar cache and duplicate detection by API ID. All HTTP is mocked.
+
+### YouTube API facts (verified 2026-11-30)
+
+| Fact | Verified behaviour |
+|---|---|
+| `channels.list` cost | 1 quota unit; exactly one filter parameter (`id`, `forHandle` or `forUsername`) is accepted per call |
+| `forHandle` format | Accepts the handle with or without a leading `@` |
+| `search.list` cost | 100 calls/day in a **separate** search bucket; other endpoints share 10,000 units/day |
+| Avatar thumbnails | Served over HTTPS from `yt3.ggpht.com` / `yt3.googleusercontent.com` |
+| Invalid key | HTTP 400 `INVALID_ARGUMENT`, `details[0].reason = API_KEY_INVALID` |
+| Missing key | HTTP 403 `PERMISSION_DENIED`, `details[0].reason = ACCESS_DENIED` |
+| Quota exhaustion | HTTP 403 `quotaExceeded` (legacy `errors[].reason`) |
+| API not enabled | HTTP 403 `SERVICE_DISABLED` / `accessNotConfigured` |
+
+Error classification reads both the legacy `errors[].reason` array and the newer
+`details[].reason` array, so Google-side response changes degrade to
+`UnexpectedResponse` instead of crashing.
 
 ## Known issues and limitations
 
 | Item | Notes |
 |---|---|
-| Metadata refresh not available | Manual add/edit works fully offline. Refreshing names, avatars and descriptions from the YouTube Data API is Phase 5b and stays disabled in the channel menu. |
-| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or used for duplicate detection. Release builds start empty. |
-| Manual avatars are local only | A chosen image is copied into `avatars/` (PNG, JPEG, GIF, BMP or WebP, 5 MB maximum). Remote avatars arrive with the API integration; there is no cropping or resizing yet. |
-| No channel search, sorting or drag-and-drop yet | The controls stay visible but disabled with a localized tooltip. Channels are listed by their stored `SortOrder`, then name. |
+| A desktop API key cannot be fully secret | The key is used directly by the app, so anyone with access to the machine and profile can read `secrets.json`. Restrict the key to the YouTube Data API v3 in Google Cloud and monitor its quota; do not reuse a key from a server project. |
+| API quota is per key, per day | 10,000 units/day for `channels.list` (1 unit each); `search.list` is limited to 100 calls/day in its own bucket. `/c/…` lookups consume that search quota, which is why the add dialog warns before using them. |
+| `/c/…` lookups are best-effort | There is no lookup path that avoids `search.list` for legacy custom URLs, and search can return an unrelated channel for ambiguous names. Prefer `@handle`, `/channel/UC…` or `/user/…` URLs. |
+| Metadata is a snapshot | Refreshing fills empty name/handle/description fields and stores new API values in `ChannelMetadata`. It never replaces a value the user typed; delete-and-recreate is the only way to adopt an API value over a manual one. |
+| Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
+| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
+| No channel search, sorting or drag-and-drop yet | The controls stay visible but disabled with a localized tooltip. Channels are listed by their stored `SortOrder`, then name. Phase 6 adds reordering. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
@@ -331,7 +380,8 @@ catalogs.
    canonicalizes accepted URLs and computes a normalized identity used only for duplicate detection.
 2. **Identity first, URL second.** Duplicates are detected by `ChannelId` when the URL contains one,
    otherwise by normalized URL. Handle URLs remain distinct from `/channel/UC…` URLs because YouTube
-   does not expose the mapping without the API; Phase 5b will reconcile them.
+   does not expose the mapping without the API; Phase 5b reconciles them by storing the API
+   `ChannelId` on the channel, so a later `@handle` add detects the match.
 3. **Manual values and API metadata are different fields.** `Channel` stores the user's name,
    description and notes; `ChannelMetadata` stores API values. Editing never writes metadata, and
    changing the URL clears metadata that described the previous channel, so a refresh can never
@@ -352,8 +402,45 @@ catalogs.
 8. **Schema version 1 is unchanged.** Every persisted field (including `thumbnailPath`) already
    existed in the model, so Phase 5a adds no migration; round-trip tests pin the format.
 
+## Architecture decisions (Phase 5b)
+
+1. **One seam for the API.** `IYouTubeService` exposes resolve-by-URL, resolve-by-ID and a
+   connectivity test; the implementation builds requests, parses JSON and classifies failures.
+   `ChannelManager` never sees HTTP, and the UI never sees parser code.
+2. **The key is read at call time, not captured.** `YouTubeService` asks `ISecretsStore` for the
+   key on every request, so saving or clearing the key in Settings takes effect immediately with no
+   service restart and no key copy living in a long-lived object.
+3. **`x-goog-api-key` header instead of a query parameter.** Keeping the key out of the URL means
+   request URLs can be logged or shown in an exception without exposing it, and it matches the
+   header-based auth Google documents. Error and log text is still built from a generic message,
+   never from the request URI; a test asserts the key is absent from every failure message.
+4. **Failures are typed, not message-matched.** `YouTubeApiException` carries a
+   `YouTubeApiFailure`; a single `YouTubeFailureText` map turns it into a localization key shared by
+   the editor and the refresh command. Error strings never leak the endpoint or the key.
+5. **The editor's lookup is explicit.** Metadata is fetched only when the user presses "Look up",
+   never while typing, because every keystroke-triggered lookup could burn quota. Editing the URL
+   after a lookup discards the preview, so a stale preview can never be saved for another channel.
+6. **Metadata is additive.** `ChannelMetadata` records what the API said; refreshing fills empty
+   user fields and updates the metadata copy but never rewrites a non-empty user value. A
+   `Channel.IsAvatarAutomatic` flag is the only field a refresh may replace, so an automatically
+   downloaded avatar stays current while a user-chosen one is locked.
+7. **Remote avatars are content-addressed and re-validated.** The cache name is
+   `remote-` + the first 16 hex chars of SHA-256 of the URL, so the same URL maps to the same file
+   and an unchanged avatar is downloaded once. The downloader enforces HTTPS, a byte ceiling,
+   magic-byte validation and a timeout before handing the stream to `AvatarCache`, which repeats
+   the validation and path checks it already applies to local images.
+8. **The refresh action lives where the channel lives.** `ChannelViewModel.RefreshMetadataCommand`
+   calls `IChannelInteraction.RefreshMetadata`; `MainWindowViewModel` runs the manager call, sets
+   `IsRefreshing`, and shows a localized banner. The context menu, toolbar button and view model
+   all share that one path, so they cannot drift.
+9. **Quota is part of the UX.** Only `channels.list` is used for `@handle`, `/user/` and
+   `/channel/` URLs; `search.list` is reserved for `/c/` URLs and flagged with a visible warning in
+   the dialog. `DEVELOPMENT.md` records the verified quota facts so future work does not
+   accidentally make `search.list` the default.
+
 ## Next steps
 
-1. Wait for approval to start Phase 5b.
-2. Phase 5b: YouTube Data API metadata refresh, with user values always winning.
-3. Later: sidebar search and sorting controls, then the remaining phases.
+1. Wait for approval to start Phase 6.
+2. Phase 6: channel search, sorting and drag-and-drop ordering (including the disabled controls in
+   the toolbar and sidebar).
+3. Later: import/export and publishing profiles in the remaining phases.

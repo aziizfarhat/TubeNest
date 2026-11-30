@@ -6,7 +6,8 @@ namespace TubeNest.Services.Channels;
 
 /// <summary>
 /// Owns manual channel management: validation, duplicate detection, avatar import, category and
-/// favorite changes, deletion, and persistence. API metadata is never written here, so a manual
+/// favorite changes, deletion, and persistence. API metadata is kept in <see cref="Channel.Metadata"/>
+/// and user-editable values on <see cref="Channel"/> are only ever filled when empty, so a manual
 /// edit and a later metadata refresh can never overwrite each other.
 /// </summary>
 /// <remarks>
@@ -22,17 +23,23 @@ public sealed class ChannelManager
     private readonly CategoryCatalog _catalog;
     private readonly ChannelLibraryPersistence _persistence;
     private readonly AvatarCache _avatars;
+    private readonly IYouTubeService? _youtube;
+    private readonly IAvatarDownloader? _avatarDownloader;
 
     public ChannelManager(
         ChannelLibrary library,
         CategoryCatalog catalog,
         ChannelLibraryPersistence persistence,
-        AvatarCache avatars)
+        AvatarCache avatars,
+        IYouTubeService? youtube = null,
+        IAvatarDownloader? avatarDownloader = null)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _avatars = avatars ?? throw new ArgumentNullException(nameof(avatars));
+        _youtube = youtube;
+        _avatarDownloader = avatarDownloader;
     }
 
     /// <summary>
@@ -50,8 +57,18 @@ public sealed class ChannelManager
     public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
 
     /// <summary>Validates, imports the optional avatar, and adds a new real channel.</summary>
+    public Task<ChannelSaveResult> CreateAsync(
+        ChannelDraft draft,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(draft, metadata: null, cancellationToken);
+
+    /// <summary>
+    /// Adds a new channel, optionally with metadata already resolved by the editor's preview
+    /// flow. The API channel ID is used for duplicate detection when present.
+    /// </summary>
     public async Task<ChannelSaveResult> CreateAsync(
         ChannelDraft draft,
+        ChannelMetadata? metadata,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -70,7 +87,11 @@ public sealed class ChannelManager
         }
 
         var reference = parsed.Channel!;
-        var duplicate = FindDuplicate(reference, excludeId: null);
+        var resolvedChannelId = string.IsNullOrWhiteSpace(metadata?.ChannelId)
+            ? reference.ChannelId
+            : metadata!.ChannelId;
+
+        var duplicate = FindDuplicate(reference, resolvedChannelId, excludeId: null);
         if (duplicate is not null)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.Duplicate, duplicate.DisplayName);
@@ -97,17 +118,24 @@ public sealed class ChannelManager
         var channel = new Channel
         {
             Id = Guid.NewGuid(),
-            ChannelId = reference.ChannelId,
+            ChannelId = resolvedChannelId,
             Name = normalized.Name,
             Handle = normalized.Handle ?? reference.Handle,
             Url = reference.CanonicalUrl,
             Description = normalized.Description,
             CustomNotes = normalized.Notes,
             ThumbnailPath = thumbnailPath,
+            // A user-selected local image is never replaced by a later metadata refresh.
+            IsAvatarAutomatic = false,
             CategoryId = normalized.CategoryId,
             DateAdded = DateTimeOffset.UtcNow,
             SortOrder = NextSortOrder(),
         };
+
+        if (metadata is not null)
+        {
+            await ApplyMetadataAsync(channel, metadata, cancellationToken).ConfigureAwait(true);
+        }
 
         _library.Add(channel);
         await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
@@ -148,7 +176,7 @@ public sealed class ChannelManager
         }
 
         var reference = parsed.Channel!;
-        var duplicate = FindDuplicate(reference, excludeId: channel.Id);
+        var duplicate = FindDuplicate(reference, reference.ChannelId, excludeId: channel.Id);
         if (duplicate is not null)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.Duplicate, duplicate.DisplayName);
@@ -215,6 +243,48 @@ public sealed class ChannelManager
         {
             _avatars.Delete(oldThumbnail);
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channel);
+    }
+
+    /// <summary>
+    /// Fetches the live metadata for a channel and stores it in <see cref="Channel.Metadata"/>.
+    /// User-editable values are preserved; only empty fields are filled. An avatar downloaded by
+    /// a previous refresh may be replaced, a user-chosen one never is.
+    /// </summary>
+    public async Task<ChannelSaveResult> RefreshMetadataAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (_youtube is null || !_youtube.IsConfigured)
+        {
+            return ChannelSaveResult.FailMetadata(YouTubeApiFailure.NotConfigured);
+        }
+
+        ChannelMetadata metadata;
+        try
+        {
+            metadata = await _youtube.ResolveChannelAsync(channel.Url, cancellationToken).ConfigureAwait(true);
+        }
+        catch (YouTubeApiException exception)
+        {
+            return ChannelSaveResult.FailMetadata(exception.Failure);
+        }
+
+        await ApplyMetadataAsync(channel, metadata, cancellationToken).ConfigureAwait(true);
+        await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
 
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channel);
@@ -336,7 +406,10 @@ public sealed class ChannelManager
     private bool IsKnownCategory(string? categoryId) =>
         categoryId is null || _catalog.Contains(categoryId);
 
-    private Channel? FindDuplicate(YouTubeChannelReference reference, Guid? excludeId)
+    private Channel? FindDuplicate(
+        YouTubeChannelReference reference,
+        string? resolvedChannelId,
+        Guid? excludeId)
     {
         foreach (var existing in _library)
         {
@@ -345,12 +418,16 @@ public sealed class ChannelManager
                 continue;
             }
 
-            if (reference.ChannelId is not null)
+            if (resolvedChannelId is not null &&
+                string.Equals(existing.ChannelId, resolvedChannelId, StringComparison.Ordinal))
             {
-                if (string.Equals(existing.ChannelId, reference.ChannelId, StringComparison.Ordinal))
-                {
-                    return existing;
-                }
+                return existing;
+            }
+
+            if (reference.ChannelId is not null &&
+                string.Equals(existing.ChannelId, reference.ChannelId, StringComparison.Ordinal))
+            {
+                return existing;
             }
 
             if (string.Equals(CurrentIdentity(existing), reference.NormalizedUrl, StringComparison.Ordinal))
@@ -373,6 +450,61 @@ public sealed class ChannelManager
         return parsed.IsSuccess
             ? parsed.Channel!.NormalizedUrl
             : channel.Url.Trim().TrimEnd('/').ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Copies API values onto a channel without touching user-authored fields. The channel ID and
+    /// metadata always come from the API; a handle is only filled when the user left it empty; an
+    /// avatar is only replaced when it was downloaded automatically (or absent).
+    /// </summary>
+    private async Task ApplyMetadataAsync(
+        Channel channel,
+        ChannelMetadata metadata,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(metadata.ChannelId))
+        {
+            channel.ChannelId = metadata.ChannelId;
+        }
+
+        if (string.IsNullOrWhiteSpace(channel.Handle) && !string.IsNullOrWhiteSpace(metadata.Handle))
+        {
+            channel.Handle = metadata.Handle;
+        }
+
+        channel.Metadata = metadata;
+
+        if (_avatarDownloader is null || string.IsNullOrWhiteSpace(metadata.AvatarUrl))
+        {
+            return;
+        }
+
+        // A user-chosen image must survive a refresh; only an automatic or missing avatar is
+        // eligible for replacement.
+        if (!string.IsNullOrWhiteSpace(channel.ThumbnailPath) && !channel.IsAvatarAutomatic)
+        {
+            return;
+        }
+
+        var download = await _avatarDownloader
+            .DownloadAsync(metadata.AvatarUrl, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (!download.IsSuccess || string.IsNullOrWhiteSpace(download.RelativePath))
+        {
+            // Keep the current avatar or the placeholder; a failed download never fails the refresh.
+            return;
+        }
+
+        var previous = channel.ThumbnailPath;
+        channel.ThumbnailPath = download.RelativePath;
+        channel.IsAvatarAutomatic = true;
+
+        if (!string.IsNullOrWhiteSpace(previous) &&
+            !string.Equals(previous, download.RelativePath, StringComparison.Ordinal))
+        {
+            _avatars.Delete(previous);
+        }
     }
 
     private int NextSortOrder() =>

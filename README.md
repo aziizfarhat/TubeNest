@@ -8,24 +8,26 @@ and keep everything on your own machine.
 
 - Works **offline** — your library is local JSON data.
 - **No account required** — no Google login, no OAuth.
-- **API key optional** — paste a channel URL and add it manually at any time.
+- **API key optional** — paste a channel URL and add it manually at any time; add a YouTube Data
+  API key to look up metadata and avatars.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme.**
 
-> **Status: Phase 5a of 10 complete.** This build contains the application shell,
+> **Status: Phase 5b of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
-> persistence with autosave and corruption recovery, full category management, and manual
-> channel management: add, edit, delete, change category, favorite, open on YouTube, copy the
-> URL and a local avatar cache. Metadata refresh from the YouTube API, search, sorting,
-> import/export and publishing profiles arrive in later phases. See
+> persistence with autosave and corruption recovery, full category management, manual channel
+> management (add, edit, delete, change category, favorite, open on YouTube, copy the URL and a
+> local avatar cache), and optional YouTube Data API integration: metadata lookup and preview
+> while adding, metadata refresh, and remote avatar caching with your own API key. Search,
+> sorting, import/export and publishing profiles arrive in later phases. See
 > [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 5a)
+## What works today (0.1.0, Phase 5b)
 
 | Capability | State |
 |---|---|
@@ -51,24 +53,31 @@ and keep everything on your own machine.
 | Change category and toggle favorite from the context menu | Working |
 | Open on YouTube and copy the channel URL | Working |
 | Optional local avatar (validated, 5 MB limit, cached offline) | Working |
+| YouTube API key in Settings (masked, stored only in `secrets.json`) | Working |
+| "Test connection" for the API key | Working |
+| Metadata lookup and preview while adding a channel | Working with an API key |
+| Refresh metadata from the channel menu or toolbar | Working with an API key |
+| Remote avatar download and offline cache | Working with an API key |
+| Localized YouTube errors (key, quota, network, not found, timeout) | Working |
 | Localized empty states | Working |
 | Settings dialog (language, appearance) | Working |
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 433 tests |
+| Automated test suite (unit + headless UI) | Working, 594 tests |
 
-Everything listed as "working" is implemented and covered by tests. Actions that belong to
-later phases (search, sorting, metadata refresh) are visible but disabled, each with a tooltip
-explaining when it will work. In Debug builds the library is seeded with 16 fictional
-channels, identified by a "Sample data" badge; the seed is read-only and never written to disk,
-so it can never replace real user data. Release builds start with an empty library.
+Everything listed as "working" is implemented and covered by tests. Search and sorting belong to
+later phases and stay visible but disabled, each with a tooltip. Adding and editing channels works
+fully offline without an API key; the YouTube features are optional and degrade to the manual
+path when the key is missing, invalid or out of quota. In Debug builds the library is seeded with
+16 fictional channels, identified by a "Sample data" badge; the seed is read-only and never
+written to disk, so it can never replace real user data. Release builds start with an empty
+library.
 
 ## Planned features
 
-API-assisted metadata refresh · search, filters and sorting · grid and list views with
-drag-and-drop ordering · ZIP import/export · API key settings · publish profiles for Windows,
-Linux and macOS.
+Search, filters and sorting · drag-and-drop channel ordering · ZIP import/export · publish
+profiles for Windows, Linux and macOS.
 
 ## Platforms
 
@@ -86,7 +95,8 @@ documented as unverified.
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (LTS) — the project pins SDK `10.0.401`
   via `global.json` with `rollForward: latestFeature`.
-- No database, no external service, no API key needed to build or run.
+- No database and no external service are needed to build, run or use TubeNest. A YouTube Data
+  API key is optional and only enables metadata lookup, refresh and remote avatars.
 
 ## Build and run
 
@@ -105,6 +115,30 @@ dotnet test TubeNest.sln
 
 The suite includes headless Avalonia UI tests, so it needs no display server and no network.
 
+## Optional: YouTube Data API key
+
+TubeNest works without a key. A key adds channel lookup while adding, metadata refresh, and remote
+avatars. The key is sent as an `x-goog-api-key` header and stored only in `secrets.json`; it is
+never written to `settings.json`, logs, exports or error messages.
+
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create or select a
+   project.
+2. Enable **YouTube Data API v3** for that project (APIs & Services → Library).
+3. Create an API key (APIs & Services → Credentials → Create credentials → API key).
+4. Restrict the key: under **API restrictions**, allow only **YouTube Data API v3**. Application
+   restrictions do not protect a desktop app, so do not rely on them.
+5. In TubeNest, open **Settings → YouTube**, paste the key, save, and press **Test connection**.
+   A green/neutral status means the key works; the field stays masked.
+
+Quota is per project and per day. `channels.list` costs 1 unit of the 10,000-unit default.
+`search.list` has its own limit of 100 calls per day, and TubeNest only uses it for legacy `/c/`
+URLs, with a warning in the add dialog. Monitor usage under **APIs & Services → Quotas** and set a
+budget alert if the project is shared.
+
+A key embedded in a desktop application cannot be fully secret: anyone with access to your user
+profile can read `secrets.json`. Restricting the key to this one API and rotating it if it leaks is
+the practical protection.
+
 ## Project layout
 
 ```
@@ -118,7 +152,7 @@ src/TubeNest/
   ViewModels/             main shell, navigation, channels, channel dialogs, settings
   Views/                  MainWindow, SettingsDialog, category and channel dialogs
   Services/Categories/    built-in categories, validation, catalog, manager
-  Services/Channels/      library, URL parser, manager, avatar cache, load-or-seed factory
+  Services/Channels/      library, URL parser, manager, avatar cache, YouTube API, load-or-seed factory
   Services/Localization/  catalogs, observable strings, {loc:Tr}
   Services/Themes/        theme mapping and the Avalonia applier
   Resources/Languages/    en.json, fr.json — embedded catalogs

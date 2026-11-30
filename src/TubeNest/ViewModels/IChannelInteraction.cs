@@ -17,4 +17,6 @@ public interface IChannelInteraction
     void ToggleFavorite(ChannelViewModel channel);
 
     void Delete(ChannelViewModel channel);
+
+    void RefreshMetadata(ChannelViewModel channel);
 }

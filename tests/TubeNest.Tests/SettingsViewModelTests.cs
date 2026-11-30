@@ -11,7 +11,7 @@ public class SettingsViewModelTests
     {
         var localization = TestData.CreateLocalization();
         var theme = new ThemeService(new RecordingThemeApplier());
-        return (new SettingsViewModel(localization, theme, new RecordingSettingsService()), localization, theme);
+        return (new SettingsViewModel(localization, theme, new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService()), localization, theme);
     }
 
     [Fact]
@@ -52,7 +52,9 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(
             TestData.CreateLocalization(),
             new ThemeService(new RecordingThemeApplier()),
-            settings);
+            settings,
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
 
         viewModel.SelectedLanguage = viewModel.Languages.Single(option => option.Code == "fr");
 
@@ -66,7 +68,9 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(
             TestData.CreateLocalization(),
             new ThemeService(new RecordingThemeApplier()),
-            settings);
+            settings,
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
 
         viewModel.SelectedTheme = viewModel.Themes.Single(option => option.Theme == AppTheme.Dark);
 
@@ -86,7 +90,7 @@ public class SettingsViewModelTests
         var theme = new ThemeService(new RecordingThemeApplier());
         theme.Apply(AppTheme.Dark);
 
-        var viewModel = new SettingsViewModel(localization, theme, settings);
+        var viewModel = new SettingsViewModel(localization, theme, settings, new InMemorySecretsStore(), new FakeYouTubeService());
 
         Assert.Equal("fr", viewModel.SelectedLanguage?.Code);
         Assert.Equal(AppTheme.Dark, viewModel.SelectedTheme?.Theme);
@@ -101,7 +105,7 @@ public class SettingsViewModelTests
         var theme = new ThemeService(new RecordingThemeApplier());
         theme.Apply(AppTheme.Dark);
 
-        var viewModel = new SettingsViewModel(localization, theme, new RecordingSettingsService());
+        var viewModel = new SettingsViewModel(localization, theme, new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService());
 
         Assert.Equal(AppTheme.Dark, viewModel.SelectedTheme?.Theme);
     }
@@ -140,3 +144,4 @@ public class SettingsViewModelTests
         Assert.Equal("0.1.0", viewModel.Version);
     }
 }
+

@@ -26,6 +26,9 @@ public enum ChannelValidationError
     AvatarCopyFailed,
     SampleLocked,
     NotFound,
+
+    /// <summary>The YouTube lookup failed; see <see cref="ChannelSaveResult.YouTubeFailure"/>.</summary>
+    MetadataFailed,
 }
 
 /// <summary>Outcome of a channel create/update/delete/toggle operation.</summary>
@@ -33,7 +36,8 @@ public readonly record struct ChannelSaveResult(
     bool IsSuccess,
     Models.Channel? Channel,
     ChannelValidationError Error,
-    string? ExistingChannelName = null)
+    string? ExistingChannelName = null,
+    YouTubeApiFailure? YouTubeFailure = null)
 {
     public static ChannelSaveResult Success(Models.Channel channel) =>
         new(true, channel, ChannelValidationError.None);
@@ -42,4 +46,7 @@ public readonly record struct ChannelSaveResult(
         ChannelValidationError error,
         string? existingChannelName = null) =>
         new(false, null, error, existingChannelName);
+
+    public static ChannelSaveResult FailMetadata(YouTubeApiFailure failure) =>
+        new(false, null, ChannelValidationError.MetadataFailed, YouTubeFailure: failure);
 }

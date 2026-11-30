@@ -54,6 +54,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [ObservableProperty]
     private string _emptyBody = string.Empty;
 
+    [ObservableProperty]
+    private string _notificationMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasNotification;
+
+    [ObservableProperty]
+    private bool _isNotificationError;
+
     public MainWindowViewModel(
         ChannelLibrary library,
         CategoryCatalog catalog,
@@ -146,6 +155,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>True when manual channel management is available (always in the real app).</summary>
     public bool CanManageChannels => _channelManager is not null;
 
+    /// <summary>True when the selected channel can be refreshed from the YouTube API.</summary>
+    public bool CanRefreshSelectedChannel => SelectedChannel is { CanModify: true };
+
     public NavigationItemViewModel SelectedNavigation => _selectedNavigation;
 
     public bool IsGridView => ViewMode == LibraryViewMode.Grid;
@@ -190,6 +202,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [RelayCommand]
     private void AddCategory() => AddCategoryRequested?.Invoke(this, EventArgs.Empty);
 
+    [RelayCommand]
+    private void DismissNotification()
+    {
+        HasNotification = false;
+        NotificationMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task RefreshSelectedChannelAsync()
+    {
+        if (SelectedChannel is not null)
+        {
+            await RefreshMetadataAsync(SelectedChannel).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Finds a channel by id, using the live library so dialogs always see current values.</summary>
     public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
 
@@ -219,6 +247,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             newValue.IsSelected = true;
         }
+
+        OnPropertyChanged(nameof(CanRefreshSelectedChannel));
     }
 
     partial void OnViewModeChanged(LibraryViewMode value)
@@ -277,6 +307,57 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     void IChannelInteraction.Delete(ChannelViewModel channel) =>
         DeleteChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
+
+    void IChannelInteraction.RefreshMetadata(ChannelViewModel channel) =>
+        _ = RefreshMetadataAsync(channel);
+
+    /// <summary>
+    /// Refreshes API metadata for one channel. The manager keeps every user-authored value and
+    /// only fills what is empty, so this never undoes a manual edit.
+    /// </summary>
+    private async Task RefreshMetadataAsync(ChannelViewModel item)
+    {
+        if (_channelManager is null || item.IsRefreshing)
+        {
+            return;
+        }
+
+        item.IsRefreshing = true;
+        try
+        {
+            var result = await _channelManager
+                .RefreshMetadataAsync(item.Channel.Id)
+                .ConfigureAwait(true);
+
+            if (result.IsSuccess)
+            {
+                ShowNotification(_localization.Get("Channel.Refresh.Success"), isError: false);
+                return;
+            }
+
+            var key = result.Error switch
+            {
+                ChannelValidationError.MetadataFailed => YouTubeFailureText.Key(
+                    result.YouTubeFailure ?? YouTubeApiFailure.UnexpectedResponse),
+                ChannelValidationError.SampleLocked => "Channel.Error.SampleLocked",
+                ChannelValidationError.NotFound => "Channel.Error.NotFound",
+                _ => "Channel.Error.SaveFailed",
+            };
+
+            ShowNotification(_localization.Get(key), isError: true);
+        }
+        finally
+        {
+            item.IsRefreshing = false;
+        }
+    }
+
+    private void ShowNotification(string message, bool isError)
+    {
+        NotificationMessage = message;
+        IsNotificationError = isError;
+        HasNotification = true;
+    }
 
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e) => ReloadChannels();
 

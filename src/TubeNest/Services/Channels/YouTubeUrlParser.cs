@@ -47,6 +47,30 @@ public sealed record YouTubeChannelReference(
 {
     /// <summary>Primary duplicate key: the channel ID when known, otherwise the normalized URL.</summary>
     public string Identity => ChannelId ?? NormalizedUrl;
+
+    /// <summary>
+    /// The handle or legacy user/custom name from the URL, without a leading <c>@</c>.
+    /// Used by the API resolution strategy; <c>null</c> for a channel-ID URL.
+    /// </summary>
+    public string? RequestName
+    {
+        get
+        {
+            switch (Kind)
+            {
+                case YouTubeReferenceKind.Handle:
+                    return Handle?.TrimStart('@');
+                case YouTubeReferenceKind.User:
+                case YouTubeReferenceKind.CustomName:
+                    var slash = CanonicalUrl.LastIndexOf('/');
+                    return slash >= 0 && slash < CanonicalUrl.Length - 1
+                        ? CanonicalUrl[(slash + 1)..]
+                        : null;
+                default:
+                    return null;
+            }
+        }
+    }
 }
 
 /// <summary>Outcome of <see cref="YouTubeUrlParser.Parse"/>.</summary>

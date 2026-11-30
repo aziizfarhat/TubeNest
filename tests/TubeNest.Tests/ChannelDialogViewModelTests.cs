@@ -51,7 +51,7 @@ public class ChannelDialogViewModelTests
             localization,
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
 
         Assert.False(viewModel.IsEditing);
         Assert.Equal("Add channel", viewModel.Title);
@@ -85,7 +85,7 @@ public class ChannelDialogViewModelTests
             localization,
             BuiltInCategories.Create(),
             channel,
-            _ => Task.FromResult(ChannelSaveResult.Success(channel)),
+            (_, _) => Task.FromResult(ChannelSaveResult.Success(channel)),
             avatars);
 
         Assert.True(viewModel.IsEditing);
@@ -111,7 +111,7 @@ public class ChannelDialogViewModelTests
             localization,
             BuiltInCategories.Create(),
             existing: null,
-            draft =>
+            (draft, _) =>
             {
                 received = draft;
                 return Task.FromResult(ChannelSaveResult.Success(channel));
@@ -172,7 +172,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(error)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(error)));
 
         var closed = new List<bool>();
         viewModel.CloseRequested += (_, saved) => closed.Add(saved);
@@ -192,7 +192,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.NameTooLong)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.NameTooLong)));
 
         await viewModel.SaveCommand.ExecuteAsync(null);
 
@@ -209,7 +209,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(
+            (_, _) => Task.FromResult(
                 ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
 
         ChannelEditorField? reportedField = null;
@@ -232,7 +232,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(
+            (_, _) => Task.FromResult(
                 ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
 
         await viewModel.SaveCommand.ExecuteAsync(null);
@@ -254,7 +254,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(
+            (_, _) => Task.FromResult(
                 ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
 
         await viewModel.SaveCommand.ExecuteAsync(null);
@@ -284,7 +284,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(error)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(error)));
 
         await viewModel.SaveCommand.ExecuteAsync(null);
 
@@ -304,7 +304,7 @@ public class ChannelDialogViewModelTests
             localization,
             BuiltInCategories.Create(),
             channel,
-            _ => Task.FromResult(ChannelSaveResult.Success(channel)),
+            (_, _) => Task.FromResult(ChannelSaveResult.Success(channel)),
             avatars);
 
         viewModel.RemoveAvatarCommand.Execute(null);
@@ -324,7 +324,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             channel,
-            draft =>
+            (draft, _) =>
             {
                 received = draft;
                 return Task.FromResult(ChannelSaveResult.Success(channel));
@@ -349,7 +349,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
 
         var accepted = viewModel.SetAvatarSource(path);
 
@@ -367,7 +367,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
 
         Assert.False(viewModel.SetAvatarSource(null));
         Assert.False(viewModel.SetAvatarSource("   "));
@@ -381,7 +381,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
 
         var raised = 0;
         viewModel.PickAvatarRequested += (_, _) => raised++;
@@ -398,7 +398,7 @@ public class ChannelDialogViewModelTests
             Localization(),
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
 
         var closed = new List<bool>();
         viewModel.CloseRequested += (_, saved) => closed.Add(saved);

@@ -22,6 +22,30 @@ public readonly record struct AvatarImportResult(
     public static AvatarImportResult Fail(AvatarImportError error) => new(false, null, error);
 }
 
+/// <summary>Reason a remote avatar could not be downloaded. Mapped to a localized message by the UI.</summary>
+public enum AvatarDownloadError
+{
+    None,
+    InvalidUrl,
+    NotHttps,
+    DownloadFailed,
+    NotAnImage,
+    TooLarge,
+    Timeout,
+}
+
+/// <summary>Outcome of <see cref="AvatarCache.DownloadAsync"/>.</summary>
+public readonly record struct AvatarDownloadResult(
+    bool IsSuccess,
+    string? RelativePath,
+    AvatarDownloadError Error)
+{
+    public static AvatarDownloadResult Success(string relativePath) =>
+        new(true, relativePath, AvatarDownloadError.None);
+
+    public static AvatarDownloadResult Fail(AvatarDownloadError error) => new(false, null, error);
+}
+
 /// <summary>
 /// Owns the local avatar files. Selected images are validated by their magic bytes, copied into a
 /// dedicated <c>avatars</c> folder under a generated name, and referenced by a path relative to the
@@ -34,6 +58,9 @@ public sealed class AvatarCache
 
     /// <summary>Largest accepted source image (5 MB).</summary>
     public const long MaxBytes = 5 * 1024 * 1024;
+
+    /// <summary>Per-download timeout for remote avatars.</summary>
+    public static TimeSpan DownloadTimeout => TimeSpan.FromSeconds(15);
 
     private const int HeaderLength = 16;
 
@@ -193,6 +220,66 @@ public sealed class AvatarCache
         }
     }
 
+    /// <summary>
+    /// Finds an existing cached file whose name starts with <paramref name="stem"/> and has a
+    /// supported image extension. Used to reuse a previously downloaded remote avatar.
+    /// </summary>
+    internal string? FindByStem(string stem)
+    {
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return null;
+        }
+
+        foreach (var extension in new[] { ".jpg", ".png", ".gif", ".bmp", ".webp" })
+        {
+            var relative = FolderName + "/" + stem + extension;
+            var absolute = Resolve(relative);
+            if (absolute is not null && File.Exists(absolute) && new FileInfo(absolute).Length > 0)
+            {
+                return relative;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Writes validated image bytes under a generated, safe file name and returns the path
+    /// relative to the data folder. The name is fully controlled by the caller, never by a URL.
+    /// </summary>
+    internal string? WriteRemote(string fileName, ReadOnlySpan<byte> content)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            fileName.Contains('/') ||
+            fileName.Contains('\\') ||
+            fileName.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var destination = Path.Combine(AvatarDirectory, fileName);
+
+        try
+        {
+            Directory.CreateDirectory(AvatarDirectory);
+            using var stream = new FileStream(
+                destination,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None);
+            stream.Write(content);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            TryDelete(destination);
+            return null;
+        }
+
+        return FolderName + "/" + fileName;
+    }
+
     private static async Task<string?> DetectExtensionAsync(string path, CancellationToken cancellationToken)
     {
         var header = new byte[HeaderLength];
@@ -211,7 +298,8 @@ public sealed class AvatarCache
         return DetectExtension(header.AsSpan(0, read));
     }
 
-    private static string? DetectExtension(ReadOnlySpan<byte> header)
+    /// <summary>Detects a supported image extension from the leading bytes, or <c>null</c>.</summary>
+    internal static string? DetectExtension(ReadOnlySpan<byte> header)
     {
         if (header.Length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
         {

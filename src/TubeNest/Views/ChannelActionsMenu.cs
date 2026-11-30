@@ -42,10 +42,10 @@ public static class ChannelActionsMenuDefinition
 
         menu.Items.Add(new Separator());
 
-        var refresh = new MenuItem { IsEnabled = false };
-        refresh.Bind(MenuItem.HeaderProperty, LocalizedBinding("Channel.RefreshMetadata"));
+        var refresh = CreateItem(
+            "Channel.RefreshMetadata",
+            nameof(ChannelViewModel.RefreshMetadataCommand));
         refresh.Bind(ToolTip.TipProperty, LocalizedBinding("Tooltip.RefreshMetadata"));
-        ToolTip.SetShowOnDisabled(refresh, true);
         menu.Items.Add(refresh);
 
         menu.Items.Add(CreateItem("Channel.Delete", nameof(ChannelViewModel.DeleteCommand)));

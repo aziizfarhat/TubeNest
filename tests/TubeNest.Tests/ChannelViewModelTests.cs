@@ -101,6 +101,8 @@ public class ChannelViewModelTests
         public void ToggleFavorite(ChannelViewModel channel) => Calls.Add("favorite");
 
         public void Delete(ChannelViewModel channel) => Calls.Add("delete");
+
+        public void RefreshMetadata(ChannelViewModel channel) => Calls.Add("refresh");
     }
 
     private sealed class StubAvatarProvider : IAvatarImageProvider

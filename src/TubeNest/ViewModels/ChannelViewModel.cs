@@ -52,6 +52,10 @@ public sealed partial class ChannelViewModel : ViewModelBase
         DeleteCommand = new RelayCommand(
             () => _interaction?.Delete(this),
             () => CanModify && _interaction is not null);
+
+        RefreshMetadataCommand = new RelayCommand(
+            () => _interaction?.RefreshMetadata(this),
+            () => CanModify && _interaction is not null && !IsRefreshing);
     }
 
     public Channel Channel { get; }
@@ -95,6 +99,12 @@ public sealed partial class ChannelViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isSelected;
 
+    /// <summary>True while a metadata refresh is running for this channel.</summary>
+    [ObservableProperty]
+    private bool _isRefreshing;
+
+    partial void OnIsRefreshingChanged(bool value) => RefreshMetadataCommand.NotifyCanExecuteChanged();
+
     public IRelayCommand OpenCommand { get; }
 
     public IRelayCommand CopyUrlCommand { get; }
@@ -106,6 +116,8 @@ public sealed partial class ChannelViewModel : ViewModelBase
     public IRelayCommand ToggleFavoriteCommand { get; }
 
     public IRelayCommand DeleteCommand { get; }
+
+    public IRelayCommand RefreshMetadataCommand { get; }
 
     private static string ComputeInitial(string value)
     {

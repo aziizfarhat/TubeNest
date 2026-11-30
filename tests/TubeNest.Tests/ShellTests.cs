@@ -40,7 +40,9 @@ public class ShellTests
             var settings = new SettingsViewModel(
                 Localization,
                 new ThemeService(new RecordingThemeApplier()),
-                new RecordingSettingsService());
+                new RecordingSettingsService(),
+                new InMemorySecretsStore(),
+                new FakeYouTubeService());
             Window = new MainWindow(ViewModel, settings);
             Window.Show();
             Dispatcher.UIThread.RunJobs();
@@ -252,14 +254,14 @@ public class ShellTests
         Dispatcher.UIThread.RunJobs();
 
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(6, items.Count(item => item.Command is not null));
+        Assert.Equal(7, items.Count(item => item.Command is not null));
 
         var open = items.Single(item => Equals(item.Header, "Open on YouTube"));
         Assert.True(open.Command!.CanExecute(null));
 
         var refresh = items.Single(item => Equals(item.Header, "Refresh metadata"));
-        Assert.False(refresh.IsEnabled);
-        Assert.Null(refresh.Command);
+        Assert.NotNull(refresh.Command);
+        Assert.True(refresh.IsEnabled);
 
         menu.Hide();
         window.Close();
@@ -401,7 +403,9 @@ public class ShellTests
         var settings = new SettingsViewModel(
             localization,
             new ThemeService(new RecordingThemeApplier()),
-            new RecordingSettingsService());
+            new RecordingSettingsService(),
+                new InMemorySecretsStore(),
+                new FakeYouTubeService());
 
         var window = new RecordingMainWindow(viewModel, settings);
         window.Show();
@@ -439,7 +443,9 @@ public class ShellTests
         var settings = new SettingsViewModel(
             localization,
             new ThemeService(new RecordingThemeApplier()),
-            new RecordingSettingsService());
+            new RecordingSettingsService(),
+                new InMemorySecretsStore(),
+                new FakeYouTubeService());
 
         var window = new RecordingMainWindow(viewModel, settings);
         window.Show();
@@ -619,3 +625,4 @@ public class ShellTests
         window.Close();
     }
 }
+

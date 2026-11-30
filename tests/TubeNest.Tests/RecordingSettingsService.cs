@@ -16,6 +16,8 @@ internal sealed class RecordingSettingsService : ISettingsService
 
     public AppSettings Current { get; private set; }
 
+    public int UpdateCount { get; private set; }
+
     public event EventHandler? Changed;
 
     public Exception? LastError => null;
@@ -24,6 +26,7 @@ internal sealed class RecordingSettingsService : ISettingsService
     {
         ArgumentNullException.ThrowIfNull(update);
         Current = update(Current);
+        UpdateCount++;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -30,6 +30,12 @@ public sealed class Channel
     /// <summary>Local cached avatar path, relative to the data folder. Filled in Phase 5.</summary>
     public string? ThumbnailPath { get; set; }
 
+    /// <summary>
+    /// True when <see cref="ThumbnailPath"/> was downloaded from the channel's YouTube avatar.
+    /// A refresh may replace an automatic avatar but never a user-chosen one.
+    /// </summary>
+    public bool IsAvatarAutomatic { get; set; }
+
     /// <summary>Category reference, or <c>null</c> for the virtual "Uncategorized" filter.</summary>
     public string? CategoryId { get; set; }
 

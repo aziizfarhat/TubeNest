@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly ILocalizationService? _localization;
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
+    private readonly IYouTubeService? _youtube;
 
     private bool _isSettingsOpen;
     private bool _isCategoryDialogOpen;
@@ -68,7 +69,8 @@ public partial class MainWindow : Window
         CategoryManager? categoryManager,
         ILocalizationService? localization,
         ChannelManager? channelManager,
-        IAvatarImageProvider? avatars)
+        IAvatarImageProvider? avatars,
+        IYouTubeService? youtube = null)
         : this()
     {
         _settings = settings;
@@ -76,6 +78,7 @@ public partial class MainWindow : Window
         _localization = localization;
         _channelManager = channelManager;
         _avatars = avatars;
+        _youtube = youtube;
         DataContext = viewModel;
 
         viewModel.SettingsRequested += OnSettingsRequested;
@@ -213,8 +216,9 @@ public partial class MainWindow : Window
             _localization,
             _channelManager.Categories,
             existing: null,
-            draft => _channelManager.CreateAsync(draft),
-            _avatars);
+            (draft, metadata) => _channelManager.CreateAsync(draft, metadata),
+            _avatars,
+            _youtube);
 
         await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
     }
@@ -239,8 +243,9 @@ public partial class MainWindow : Window
             _localization,
             _channelManager.Categories,
             channel,
-            draft => _channelManager.UpdateAsync(channel.Id, draft),
-            _avatars);
+            (draft, _) => _channelManager.UpdateAsync(channel.Id, draft),
+            _avatars,
+            _youtube);
 
         await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
     }

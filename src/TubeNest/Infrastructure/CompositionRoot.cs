@@ -119,7 +119,9 @@ public static class CompositionRoot
             provider.GetRequiredService<ChannelLibrary>(),
             provider.GetRequiredService<CategoryCatalog>(),
             provider.GetRequiredService<ChannelLibraryPersistence>(),
-            provider.GetRequiredService<AvatarCache>()));
+            provider.GetRequiredService<AvatarCache>(),
+            provider.GetRequiredService<IYouTubeService>(),
+            provider.GetRequiredService<IAvatarDownloader>()));
 
         services.AddSingleton(provider => new CategoryManager(
             provider.GetRequiredService<CategoryCatalog>(),
@@ -131,6 +133,24 @@ public static class CompositionRoot
         // Reserved for the YouTube integration. Intentionally separate from settings so an
         // API key is never mixed with exported preferences.
         services.AddSingleton<ISecretsStore>(_ => new SecretsStore(paths.SecretsFile));
+
+        // One shared HttpClient for the YouTube API and remote avatars. Per-request linked
+        // cancellation tokens enforce the timeouts, so the client itself has no timeout.
+        services.AddSingleton(_ => new HttpClient
+        {
+            BaseAddress = new Uri("https://www.googleapis.com/youtube/v3/"),
+            Timeout = Timeout.InfiniteTimeSpan,
+        });
+        services.AddSingleton<Func<HttpClient>>(provider =>
+            () => provider.GetRequiredService<HttpClient>());
+
+        services.AddSingleton<IYouTubeService>(provider => new YouTubeService(
+            provider.GetRequiredService<Func<HttpClient>>(),
+            provider.GetRequiredService<ISecretsStore>()));
+
+        services.AddSingleton<IAvatarDownloader>(provider => new RemoteAvatarDownloader(
+            provider.GetRequiredService<AvatarCache>(),
+            provider.GetRequiredService<Func<HttpClient>>()));
 
         services.AddSingleton<SettingsViewModel>();
 

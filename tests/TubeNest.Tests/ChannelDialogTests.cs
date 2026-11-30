@@ -33,12 +33,12 @@ public class ChannelDialogTests
 
     private static ChannelEditorViewModel NewEditor(
         LocalizationService localization,
-        Func<ChannelDraft, Task<ChannelSaveResult>>? save = null) =>
+        Func<ChannelDraft, ChannelMetadata?, Task<ChannelSaveResult>>? save = null) =>
         new(
             localization,
             BuiltInCategories.Create(),
             existing: null,
-            save ?? (_ => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.Duplicate))));
+            save ?? ((_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.Duplicate))));
 
     [AvaloniaFact]
     public void The_editor_dialog_binds_the_name_and_url_boxes_both_ways()
@@ -102,7 +102,7 @@ public class ChannelDialogTests
             localization,
             BuiltInCategories.Create(),
             existing: null,
-            _ => Task.FromResult(
+            (_, _) => Task.FromResult(
                 ChannelSaveResult.Fail(ChannelValidationError.Duplicate, "Deep Field")));
 
         var dialog = new ChannelEditorDialog(viewModel);

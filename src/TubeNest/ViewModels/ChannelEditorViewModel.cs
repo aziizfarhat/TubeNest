@@ -33,11 +33,13 @@ public enum ChannelEditorField
 public sealed partial class ChannelEditorViewModel : ViewModelBase
 {
     private readonly ILocalizationService _localization;
-    private readonly Func<ChannelDraft, Task<ChannelSaveResult>> _save;
+    private readonly Func<ChannelDraft, ChannelMetadata?, Task<ChannelSaveResult>> _save;
     private readonly Channel? _existing;
+    private readonly IYouTubeService? _youtube;
 
     private bool _removeAvatar;
     private bool _ownsPreview;
+    private ChannelMetadata? _metadata;
 
     [ObservableProperty]
     private string _name = string.Empty;
@@ -90,6 +92,33 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isSaving;
 
+    [ObservableProperty]
+    private bool _isLookingUp;
+
+    [ObservableProperty]
+    private bool _hasPreview;
+
+    [ObservableProperty]
+    private string _previewName = string.Empty;
+
+    [ObservableProperty]
+    private string _previewHandle = string.Empty;
+
+    [ObservableProperty]
+    private string _previewDescription = string.Empty;
+
+    [ObservableProperty]
+    private string _previewUrl = string.Empty;
+
+    [ObservableProperty]
+    private string _lookupError = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasLookupError;
+
+    [ObservableProperty]
+    private bool _hasQuotaWarning;
+
     /// <summary>Raised when a rejected save should scroll to and focus a field.</summary>
     public event EventHandler<ChannelEditorField>? ValidationFailed;
 
@@ -117,13 +146,15 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         ILocalizationService localization,
         IReadOnlyList<Category> categories,
         Channel? existing,
-        Func<ChannelDraft, Task<ChannelSaveResult>> save,
-        IAvatarImageProvider? avatars = null)
+        Func<ChannelDraft, ChannelMetadata?, Task<ChannelSaveResult>> save,
+        IAvatarImageProvider? avatars = null,
+        IYouTubeService? youtube = null)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         ArgumentNullException.ThrowIfNull(categories);
         _save = save ?? throw new ArgumentNullException(nameof(save));
         _existing = existing;
+        _youtube = youtube;
 
         var options = new List<ChannelCategoryOption>
         {
@@ -172,6 +203,23 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
 
     /// <summary>Localized title of the image picker opened by the view.</summary>
     public string ChooseImageLabel => _localization.Get("Channel.ChooseImage");
+
+    /// <summary>
+    /// True when the add dialog can resolve the URL through the YouTube API. Editing never
+    /// performs a lookup: metadata is refreshed from the channel menu instead.
+    /// </summary>
+    public bool IsLookupAvailable => !IsEditing && _youtube is { IsConfigured: true };
+
+    /// <summary>True when the "Look up" button can start a request.</summary>
+    public bool CanLookup => IsLookupAvailable && !IsLookingUp && !string.IsNullOrWhiteSpace(Url);
+
+    public string LookupLabel => _localization.Get("Channel.Lookup");
+
+    public string LookupHint => _localization.Get("Channel.Lookup.Hint");
+
+    public string LookupQuotaWarningText => _localization.Get("Channel.Lookup.QuotaWarning");
+
+    public string PreviewTitle => _localization.Get("Channel.Lookup.PreviewTitle");
 
     /// <summary>
     /// Accepts a local image chosen by the view. Loading the preview here only keeps the dialog
@@ -233,6 +281,72 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         ClearErrorFor(ChannelEditorField.Avatar);
     }
 
+    /// <summary>
+    /// Resolves the pasted URL through the YouTube API and shows a preview. Any failure is
+    /// reported inline and never blocks the manual add path.
+    /// </summary>
+    [RelayCommand]
+    private async Task LookupAsync()
+    {
+        if (!CanLookup || _youtube is null)
+        {
+            return;
+        }
+
+        var parsed = YouTubeUrlParser.Parse(Url);
+        if (!parsed.IsSuccess)
+        {
+            _metadata = null;
+            HasPreview = false;
+            LookupError = _localization.Get("Channel.Lookup.UnsupportedUrl");
+            HasLookupError = true;
+            return;
+        }
+
+        IsLookingUp = true;
+        HasLookupError = false;
+        LookupError = string.Empty;
+
+        try
+        {
+            var metadata = await _youtube.ResolveChannelAsync(Url).ConfigureAwait(true);
+            _metadata = metadata;
+
+            PreviewName = metadata.Name ?? string.Empty;
+            PreviewHandle = metadata.Handle ?? string.Empty;
+            PreviewDescription = metadata.Description ?? string.Empty;
+            PreviewUrl = metadata.CanonicalUrl ?? string.Empty;
+            HasPreview = true;
+
+            // Fill only the fields the user left empty, so a lookup never overwrites typing.
+            if (string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(metadata.Name))
+            {
+                Name = metadata.Name!;
+            }
+
+            if (string.IsNullOrWhiteSpace(Handle) && !string.IsNullOrWhiteSpace(metadata.Handle))
+            {
+                Handle = metadata.Handle!;
+            }
+
+            if (string.IsNullOrWhiteSpace(Description) && !string.IsNullOrWhiteSpace(metadata.Description))
+            {
+                Description = metadata.Description!;
+            }
+        }
+        catch (YouTubeApiException exception)
+        {
+            _metadata = null;
+            HasPreview = false;
+            LookupError = _localization.Get(DescribeApiFailure(exception.Failure));
+            HasLookupError = true;
+        }
+        finally
+        {
+            IsLookingUp = false;
+        }
+    }
+
     [RelayCommand]
     private async Task SaveAsync()
     {
@@ -256,7 +370,7 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                 RemoveAvatar = _removeAvatar,
             };
 
-            var result = await _save(draft).ConfigureAwait(true);
+            var result = await _save(draft, _metadata).ConfigureAwait(true);
             if (result.IsSuccess)
             {
                 DisposeOwnedPreview();
@@ -264,9 +378,17 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                 return;
             }
 
-            var failure = DescribeError(result.Error, result.ExistingChannelName);
-            ShowError(failure.Key, failure.Field, result.ExistingChannelName);
-            ValidationFailed?.Invoke(this, failure.Field);
+            if (result.Error == ChannelValidationError.MetadataFailed)
+            {
+                var failure = DescribeApiFailure(result.YouTubeFailure ?? YouTubeApiFailure.UnexpectedResponse);
+                ShowError(failure, ChannelEditorField.Url);
+                ValidationFailed?.Invoke(this, ChannelEditorField.Url);
+                return;
+            }
+
+            var described = DescribeError(result.Error, result.ExistingChannelName);
+            ShowError(described.Key, described.Field, result.ExistingChannelName);
+            ValidationFailed?.Invoke(this, described.Field);
         }
         finally
         {
@@ -356,7 +478,25 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
 
     partial void OnNameChanged(string value) => ClearErrorFor(ChannelEditorField.Name);
 
-    partial void OnUrlChanged(string value) => ClearErrorFor(ChannelEditorField.Url);
+    partial void OnUrlChanged(string value)
+    {
+        ClearErrorFor(ChannelEditorField.Url);
+
+        // A preview belongs to the URL it was fetched for. Any edit invalidates it so a stale
+        // channel ID can never be saved with a different address.
+        _metadata = null;
+        HasPreview = false;
+        HasLookupError = false;
+        LookupError = string.Empty;
+
+        var parsed = YouTubeUrlParser.Parse(value);
+        HasQuotaWarning = parsed.IsSuccess &&
+                          parsed.Channel!.Kind == YouTubeReferenceKind.CustomName;
+
+        OnPropertyChanged(nameof(CanLookup));
+    }
+
+    partial void OnIsLookingUpChanged(bool value) => OnPropertyChanged(nameof(CanLookup));
 
     partial void OnHandleChanged(string value) => ClearErrorFor(ChannelEditorField.Handle);
 
@@ -425,6 +565,9 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
 
         return new ValidationFailure(key, field);
     }
+
+    /// <summary>Localized message key for an API failure. Never includes the URL or the key.</summary>
+    private static string DescribeApiFailure(YouTubeApiFailure failure) => YouTubeFailureText.Key(failure);
 
     private void DisposeOwnedPreview()
     {
