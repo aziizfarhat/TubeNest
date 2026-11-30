@@ -25,6 +25,9 @@ public sealed record AppSettings
     /// <summary>Presentation restored when the main window opens.</summary>
     public LibraryViewMode DefaultView { get; init; } = LibraryViewMode.Grid;
 
+    /// <summary>Channel order restored when the main window opens.</summary>
+    public ChannelSortOption SortOption { get; init; } = ChannelSortOption.Personalized;
+
     /// <summary>Preferred card size. Stored now; adjustable in Phase 7.</summary>
     public CardSize CardSize { get; init; } = CardSize.Medium;
 }

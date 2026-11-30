@@ -99,17 +99,20 @@ public class ShellTests
     {
         using var shell = new ShellHost(
             isDevelopmentSeed: false,
-            TestData.CreateChannel("Alpha"),
-            TestData.CreateChannel("Beta"));
+            TestData.CreateChannel("Alpha", sortOrder: 0),
+            TestData.CreateChannel("Beta", sortOrder: 1));
 
         var grid = shell.Window.FindControl<ItemsControl>("GridItems");
         var list = shell.Window.FindControl<ItemsControl>("ListItems");
 
         Assert.NotNull(grid);
         Assert.NotNull(list);
-        Assert.Same(shell.ViewModel.VisibleChannels, grid!.ItemsSource);
-        Assert.Same(shell.ViewModel.VisibleChannels, list!.ItemsSource);
+        Assert.Same(shell.ViewModel.VisibleGroups, grid!.ItemsSource);
+        Assert.Same(shell.ViewModel.VisibleGroups, list!.ItemsSource);
         Assert.Equal(2, shell.ViewModel.VisibleChannels.Count);
+        Assert.Equal(
+            new[] { "Alpha", "Beta" },
+            shell.ViewModel.VisibleGroups.SelectMany(group => group.Channels).Select(item => item.DisplayName));
     }
 
     [AvaloniaFact]
@@ -199,7 +202,7 @@ public class ShellTests
     }
 
     [AvaloniaFact]
-    public void Search_stays_disabled_while_manual_channel_management_is_available()
+    public void Search_is_enabled_and_explains_what_it_searches()
     {
         using var temp = new TempDirectory();
         using var services = BuildServices(temp);
@@ -210,8 +213,8 @@ public class ShellTests
         Assert.NotNull(search);
         Assert.NotNull(addChannel);
 
-        Assert.False(search!.IsEnabled);
-        Assert.Equal("Instant search arrives with the channel library.", ToolTip.GetTip(search));
+        Assert.True(search!.IsEnabled);
+        Assert.Equal("Search by name, handle, description or notes.", ToolTip.GetTip(search));
 
         Assert.True(addChannel!.IsEnabled);
         Assert.Equal("Add a channel manually.", ToolTip.GetTip(addChannel));
@@ -468,6 +471,180 @@ public class ShellTests
         window.Close();
         viewModel.Dispose();
     }
+
+    [AvaloniaFact]
+    public void Search_box_filters_the_shared_collection_and_the_clear_button_restores_it()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", description: "Space telescope"),
+            TestData.CreateChannel("Beta"));
+
+        var window = shell.Window;
+        var search = window.FindControl<TextBox>("SearchBox");
+        var clear = window.FindControl<Button>("ClearSearchButton");
+        var emptyState = window.FindControl<StackPanel>("EmptyState");
+        var clearFromEmpty = window.FindControl<Button>("ClearSearchEmptyButton");
+        Assert.NotNull(search);
+        Assert.NotNull(clear);
+        Assert.NotNull(emptyState);
+        Assert.NotNull(clearFromEmpty);
+
+        Assert.False(clear!.IsVisible);
+        Assert.False(emptyState!.IsVisible);
+
+        search!.Text = "telescope";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new[] { "Alpha" },
+            shell.ViewModel.VisibleChannels.Select(channel => channel.DisplayName));
+        Assert.True(clear.IsVisible);
+
+        search.Text = "quantum";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(shell.ViewModel.IsEmpty);
+        Assert.True(emptyState.IsVisible);
+        Assert.True(clearFromEmpty!.IsVisible);
+        Assert.Equal("No channels match", shell.ViewModel.EmptyTitle);
+
+        clearFromEmpty.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, shell.ViewModel.VisibleChannels.Count);
+        Assert.False(shell.ViewModel.IsEmpty);
+        Assert.False(clearFromEmpty.IsVisible);
+        Assert.False(clear.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void The_sort_menu_is_localized_and_each_item_runs_its_order()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+
+        var window = shell.Window;
+        var button = window.FindControl<Button>("SortButton");
+        Assert.NotNull(button);
+
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(button!.Flyout);
+        menu.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(
+            new[]
+            {
+                "Personalized",
+                "Name A–Z",
+                "Name Z–A",
+                "Handle A–Z",
+                "Handle Z–A",
+                "Newest first",
+                "Oldest first",
+                "Category",
+            },
+            items.Select(item => item.Header?.ToString()));
+
+        var descending = items.Single(item => Equals(item.Header, "Name Z–A"));
+        descending.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(ChannelSortOption.NameDescending, shell.ViewModel.SortOption);
+        Assert.Equal("Name Z–A", shell.ViewModel.SortLabel);
+        Assert.Equal(
+            new[] { "Beta", "Alpha" },
+            shell.ViewModel.VisibleChannels.Select(channel => channel.DisplayName));
+
+        shell.Localization.SetLanguage("fr");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Nom Z–A", shell.ViewModel.SortLabel);
+
+        menu.Hide();
+    }
+
+    [AvaloniaFact]
+    public void The_category_sort_item_is_hidden_inside_a_single_category()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId),
+            TestData.CreateChannel("Beta", BuiltInCategories.GamingId));
+
+        var window = shell.Window;
+        var button = window.FindControl<Button>("SortButton");
+        Assert.NotNull(button);
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(button!.Flyout);
+
+        menu.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Category")).IsVisible);
+        menu.Hide();
+
+        shell.ViewModel.Categories
+            .Single(item => item.CategoryId == BuiltInCategories.ScienceId)
+            .SelectCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        menu.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Category")).IsVisible);
+        menu.Hide();
+
+        shell.ViewModel.PrimaryNavigation[0].SelectCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        menu.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Category")).IsVisible);
+        menu.Hide();
+    }
+
+    [AvaloniaFact]
+    public void Category_sort_renders_section_headers_in_the_grid_and_the_list()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Gamma", BuiltInCategories.GamingId, sortOrder: 0),
+            TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId, sortOrder: 1),
+            TestData.CreateChannel("Delta", categoryId: null, sortOrder: 2));
+
+        var window = shell.Window;
+        shell.ViewModel.SortByCategoryCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var grid = window.FindControl<ItemsControl>("GridItems");
+        Assert.NotNull(grid);
+        Assert.Equal(
+            new[] { "Gaming", "Science", "Uncategorized" },
+            SectionHeaders(grid!));
+        Assert.Equal(3, shell.ViewModel.VisibleGroups.Count);
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var list = window.FindControl<ItemsControl>("ListItems");
+        Assert.NotNull(list);
+        Assert.Equal(
+            new[] { "Gaming", "Science", "Uncategorized" },
+            SectionHeaders(list!));
+
+        shell.ViewModel.SortPersonalizedCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(SectionHeaders(grid));
+    }
+
+    private static string[] SectionHeaders(ItemsControl items) =>
+        items.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(text => text.Classes.Contains("eyebrow") && text.IsVisible)
+            .Select(text => text.Text ?? string.Empty)
+            .ToArray();
 
     private static string[] MenuHeaders(MenuFlyout menu) =>
         menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString() ?? string.Empty).ToArray();

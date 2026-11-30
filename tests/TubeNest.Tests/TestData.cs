@@ -29,7 +29,10 @@ internal static class TestData
         string? categoryId = null,
         bool favorite = false,
         int sortOrder = 0,
-        string? handle = null) => new()
+        string? handle = null,
+        string? description = null,
+        string? notes = null,
+        DateTimeOffset? dateAdded = null) => new()
     {
         Id = Guid.NewGuid(),
         Name = name,
@@ -38,7 +41,9 @@ internal static class TestData
         CategoryId = categoryId,
         IsFavorite = favorite,
         SortOrder = sortOrder,
-        DateAdded = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        Description = description,
+        CustomNotes = notes,
+        DateAdded = dateAdded ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
     };
 
     public static MainWindowViewModel CreateViewModel(

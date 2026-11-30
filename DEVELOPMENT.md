@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-30 · Version: 0.1.0 · **Current phase: 5b complete, awaiting Phase 6 approval**
+Last updated: 2026-11-30 · Version: 0.1.0 · **Current phase: 6a complete, awaiting Phase 6b approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  594 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  655 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  587 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  648 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -212,7 +212,7 @@ catalogs.
 
 | Capability | State | Phase |
 |---|---|---|
-| Search, sorting and drag-and-drop channel order | Visible but disabled with a tooltip | 6 |
+| Search, filters and sorting; drag-and-drop channel order | Search, filters and sorting are done in 6a; drag-and-drop reordering is Phase 6b | 6a / 6b |
 | Import/export, publishing profiles | Not present | later |
 
 ## Phase 5b — YouTube Data API integration (DONE)
@@ -262,6 +262,42 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 `details[].reason` array, so Google-side response changes degrade to
 `UnexpectedResponse` instead of crashing.
 
+## Phase 6a — Search, filters and sorting (DONE)
+
+- [x] Instant search over the display name, user or API handle, description and personal notes;
+      case- and accent-insensitive (diacritics and `œ`/`æ`/`ø`/`ß` folded), several words combined
+      with AND, whitespace collapsed
+- [x] Search always combines with the active navigation filter (All Channels, Favorites, a category
+      or Uncategorized); an inline clear button appears while a query is active
+- [x] A distinct "No channels match" empty state with its own clear action, separate from the empty
+      library, favorites and category messages
+- [x] Sort menu: Personalized, Name A–Z, Name Z–A, Handle A–Z, Handle Z–A, Newest first,
+      Oldest first and Category; every label localized in English and French
+- [x] Missing handles are always last in both handle directions; ties fall back to the custom rank
+      and then the stable channel id, so repeated sorts never flicker
+- [x] The category sort groups channels into sections in sidebar order, Uncategorized last, and
+      sorts the channels inside each section by name A–Z; a channel that references a removed
+      category keeps its own section instead of disappearing
+- [x] Grid and list views render the same groups; section headers are hidden for every non-category
+      sort, so both presentations stay identical
+- [x] One global personalized rank (`Channel.SortOrder`) shared by every view; a view shows the
+      subset that matches its filter. Name, handle, date and category sorts are read-only
+      projections and never rewrite the rank, so returning to Personalized restores the manual order
+- [x] The selected sort and the grid/list choice are persisted in `settings.json` and restored at
+      startup without writing during construction
+- [x] The category sort is only offered in All Channels and Favorites; navigating to a single
+      category or Uncategorized falls back to Personalized and persists that fallback
+- [x] Channel schema version 2: duplicate or negative personalized ranks in a version 1 file are
+      normalized on load into the order the user sees, distinct ranks and gaps are preserved, and
+      the next save writes version 2. Startup never writes a repair by itself
+- [x] Drag-and-drop reordering remains deliberately disabled until Phase 6b; the Personalized menu
+      item carries a tooltip explaining that it arrives in a later update
+- [x] 61 new tests (655 total, 648 Release): every sort option including missing handles, accents,
+      case and deterministic ties; rank immutability; search across all fields and filter
+      combinations; no-results and clear behavior; category sections and inner ordering; version 1
+      rank migration and schema 2 save; sort persistence and restore; headless search, sort menu and
+      section-header tests in both presentations
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -272,8 +308,9 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 | Metadata is a snapshot | Refreshing fills empty name/handle/description fields and stores new API values in `ChannelMetadata`. It never replaces a value the user typed; delete-and-recreate is the only way to adopt an API value over a manual one. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
-| No channel search, sorting or drag-and-drop yet | The controls stay visible but disabled with a localized tooltip. Channels are listed by their stored `SortOrder`, then name. Phase 6 adds reordering. |
+| Drag-and-drop channel ordering | Search, filters and every sort are functional. Reordering the personalized order by drag-and-drop arrives in Phase 6b; the Personalized menu item's tooltip says so. Until then the personalized order is the stored rank, and other sorts never change it. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
+| `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
 | Native window title bar follows the OS | When the app theme is forced independently of the system, the title bar may not match. Theme polish is Phase 7, without Windows-only APIs in shared code. |
@@ -438,9 +475,36 @@ Error classification reads both the legacy `errors[].reason` array and the newer
    the dialog. `DEVELOPMENT.md` records the verified quota facts so future work does not
    accidentally make `search.list` the default.
 
+## Architecture decisions (Phase 6a)
+
+1. **Sorting is a pure projection.** `ChannelOrdering` returns new sequences and never writes
+   `Channel.SortOrder`. Only a new channel or a future drag-and-drop action changes the rank, so
+   switching between sorts cannot destroy the user's manual order.
+2. **One global rank, not one per view.** `Channel.SortOrder` is the single personalized order.
+   All Channels, Favorites and a category view each show the subset that matches their filter;
+   none of them owns a separate list. `ChannelRanking` repairs duplicate or negative values into
+   `0..n-1` while preserving the visible order (rank, then name, then id).
+3. **Search and sort keys share one normalizer.** `ChannelSearch.Normalize` strips diacritics,
+   folds common ligatures, lowercases and collapses whitespace. Search uses it for AND tokens;
+   the name and handle sorts use it as their key, so "éclair" and "Eclair" order together and a
+   query for "eclair" finds both.
+4. **Groups are the presentation model.** `VisibleGroups` always holds at least one group. A
+   normal sort produces one unlabelled group; the category sort produces one section per category
+   in sidebar order with Uncategorized last and name A–Z inside. Grid and list bind to the same
+   groups, so their content cannot diverge.
+5. **Repair on load, write on the next save.** Schema 2 normalizes bad ranks while reading a
+   version 1 file but never writes at startup. Distinct ranks and gaps survive, so deleting a
+   channel does not renumber everything; the next ordinary save persists the version 2 shape.
+6. **The category sort is contextual.** It is offered only where several categories are visible.
+   Leaving All Channels or Favorites while it is active falls back to Personalized and persists
+   the fallback, because a single-category view has nothing to group.
+7. **Settings store the enum by name.** `SortOption` joins `DefaultView` in `settings.json` as a
+   string, parsed with a fallback, so a hand-edited or future value cannot break startup and an
+   older settings file remains valid.
+
 ## Next steps
 
-1. Wait for approval to start Phase 6.
-2. Phase 6: channel search, sorting and drag-and-drop ordering (including the disabled controls in
-   the toolbar and sidebar).
+1. Wait for approval to start Phase 6b.
+2. Phase 6b: drag-and-drop reordering of the personalized channel order (grid and list), including
+   the now-functional search and sort as the surrounding context.
 3. Later: import/export and publishing profiles in the remaining phases.

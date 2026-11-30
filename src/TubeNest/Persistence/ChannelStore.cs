@@ -5,7 +5,7 @@ namespace TubeNest.Persistence;
 /// <summary>Reads and writes <c>channels.json</c> with schema handling and recovery.</summary>
 public sealed class ChannelStore : IChannelStore
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private readonly JsonFileStore<ChannelDocument> _file;
 
@@ -33,7 +33,9 @@ public sealed class ChannelStore : IChannelStore
             return Array.Empty<Channel>();
         }
 
-        // Version 0 (or a missing value) is treated as version 1: there are no migrations yet.
+        // Version 1 stored the same fields but did not guarantee a unique global rank. Loading
+        // normalizes duplicate or negative ranks without writing at startup; the next save stores
+        // version 2. Version 0 (a missing value) is treated the same way.
         return document.ToChannels();
     }
 

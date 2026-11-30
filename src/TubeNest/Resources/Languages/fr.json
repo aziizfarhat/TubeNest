@@ -25,6 +25,18 @@
     "Toolbar.GridView": "Vue en grille",
     "Toolbar.ListView": "Vue en liste",
 
+    "Sort.Personalized": "Personnalisé",
+    "Sort.NameAscending": "Nom A–Z",
+    "Sort.NameDescending": "Nom Z–A",
+    "Sort.HandleAscending": "Identifiant A–Z",
+    "Sort.HandleDescending": "Identifiant Z–A",
+    "Sort.DateAddedNewest": "Ajout récent d'abord",
+    "Sort.DateAddedOldest": "Ajout ancien d'abord",
+    "Sort.Category": "Catégorie",
+
+    "Search.Clear": "Effacer la recherche",
+    "Search.ClearAction": "Effacer la recherche",
+
     "Count.Channels.One": "{0} chaîne",
     "Count.Channels.Other": "{0} chaînes",
 
@@ -34,6 +46,8 @@
     "Empty.Favorites.Body": "Marquez une chaîne comme favorite pour la retrouver ici.",
     "Empty.Category.Title": "Rien dans cette catégorie",
     "Empty.Category.Body": "Les chaînes associées à cette catégorie apparaîtront ici.",
+    "Empty.Search.Title": "Aucune chaîne ne correspond",
+    "Empty.Search.Body": "Essayez une autre recherche ou effacez-la pour voir toutes les chaînes.",
 
     "Channel.ActionsUnavailable": "Les actions sur les chaînes ne sont pas encore disponibles",
     "Channel.OpenOnYouTube": "Ouvrir sur YouTube",
@@ -114,8 +128,9 @@
 
     "Tooltip.AddChannel": "Ajouter une chaîne manuellement.",
     "Tooltip.AddCategory": "Créer une nouvelle catégorie.",
-    "Tooltip.Search": "La recherche instantanée arrivera avec la bibliothèque de chaînes.",
-    "Tooltip.Sort": "Les options de tri arriveront avec l'organisation de la bibliothèque.",
+    "Tooltip.Search": "Rechercher par nom, identifiant, description ou notes.",
+    "Tooltip.Sort": "Changer l'ordre des chaînes.",
+    "Tooltip.SortPersonalized": "Votre ordre personnalisé. Le réordonnancement par glisser-déposer arrivera dans une prochaine mise à jour.",
     "Tooltip.RefreshMetadata": "Récupérer le nom, la description et l'avatar les plus récents depuis YouTube.",
     "Tooltip.ChannelMenu": "Actions de la chaîne",
 

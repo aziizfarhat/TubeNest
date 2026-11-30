@@ -187,14 +187,29 @@
                     BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="*,Auto">
 
-                    <TextBox x:Name="SearchBox"
-                             Width="320"
-                             HorizontalAlignment="Left"
-                             VerticalAlignment="Center"
-                             IsEnabled="False"
-                             PlaceholderText="{loc:Tr Toolbar.SearchWatermark}"
-                             ToolTip.Tip="{loc:Tr Tooltip.Search}"
-                             ToolTip.ShowOnDisabled="True" />
+                    <Grid Width="320"
+                          HorizontalAlignment="Left"
+                          VerticalAlignment="Center">
+                        <TextBox x:Name="SearchBox"
+                                 Padding="10,8,36,8"
+                                 Text="{Binding SearchText, Mode=TwoWay}"
+                                 PlaceholderText="{loc:Tr Toolbar.SearchWatermark}"
+                                 ToolTip.Tip="{loc:Tr Tooltip.Search}" />
+                        <Button x:Name="ClearSearchButton"
+                                Classes="iconGhost"
+                                Width="26"
+                                Height="26"
+                                Margin="0,0,6,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding HasSearchText}"
+                                Command="{Binding ClearSearchCommand}"
+                                ToolTip.Tip="{loc:Tr Search.Clear}">
+                            <PathIcon Width="9"
+                                      Height="9"
+                                      Data="M2,2 L10,10 M10,2 L2,10" />
+                        </Button>
+                    </Grid>
 
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -250,11 +265,62 @@
                             </StackPanel>
                         </Border>
 
-                        <Button Classes="secondary"
-                                IsEnabled="False"
-                                ToolTip.Tip="{loc:Tr Tooltip.Sort}"
-                                ToolTip.ShowOnDisabled="True">
-                            <TextBlock Text="{loc:Tr Toolbar.Sort}" />
+                        <Button x:Name="SortButton"
+                                Classes="secondary"
+                                ToolTip.Tip="{loc:Tr Tooltip.Sort}">
+                            <Button.Flyout>
+                                <MenuFlyout x:DataType="vm:MainWindowViewModel">
+                                    <MenuItem x:Name="SortPersonalizedItem"
+                                              Header="{loc:Tr Sort.Personalized}"
+                                              Command="{Binding SortPersonalizedCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortPersonalized, Mode=OneWay}"
+                                              ToolTip.Tip="{loc:Tr Tooltip.SortPersonalized}" />
+                                    <MenuItem x:Name="SortNameAscendingItem"
+                                              Header="{loc:Tr Sort.NameAscending}"
+                                              Command="{Binding SortByNameAscendingCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortNameAscending, Mode=OneWay}" />
+                                    <MenuItem x:Name="SortNameDescendingItem"
+                                              Header="{loc:Tr Sort.NameDescending}"
+                                              Command="{Binding SortByNameDescendingCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortNameDescending, Mode=OneWay}" />
+                                    <MenuItem x:Name="SortHandleAscendingItem"
+                                              Header="{loc:Tr Sort.HandleAscending}"
+                                              Command="{Binding SortByHandleAscendingCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortHandleAscending, Mode=OneWay}" />
+                                    <MenuItem x:Name="SortHandleDescendingItem"
+                                              Header="{loc:Tr Sort.HandleDescending}"
+                                              Command="{Binding SortByHandleDescendingCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortHandleDescending, Mode=OneWay}" />
+                                    <MenuItem x:Name="SortDateNewestItem"
+                                              Header="{loc:Tr Sort.DateAddedNewest}"
+                                              Command="{Binding SortByDateAddedNewestCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortDateAddedNewest, Mode=OneWay}" />
+                                    <MenuItem x:Name="SortDateOldestItem"
+                                              Header="{loc:Tr Sort.DateAddedOldest}"
+                                              Command="{Binding SortByDateAddedOldestCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortDateAddedOldest, Mode=OneWay}" />
+                                    <Separator />
+                                    <MenuItem x:Name="SortCategoryItem"
+                                              Header="{loc:Tr Sort.Category}"
+                                              Command="{Binding SortByCategoryCommand}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsSortCategory, Mode=OneWay}"
+                                              IsVisible="{Binding IsCategorySortAvailable}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Width="12"
+                                          Height="12"
+                                          Data="M2,3 H12 V5 H2 Z M2,8 H10 V10 H2 Z M2,13 H7 V15 H2 Z M14,3 V14 M11,11 L14,14 L17,11" />
+                                <TextBlock Text="{Binding SortLabel}" />
+                            </StackPanel>
                         </Button>
 
                     </StackPanel>
@@ -333,92 +399,110 @@
                                TextWrapping="Wrap"
                                TextAlignment="Center"
                                Text="{Binding EmptyBody}" />
+                    <Button x:Name="ClearSearchEmptyButton"
+                            Classes="secondary"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding IsSearching}"
+                            Command="{Binding ClearSearchCommand}"
+                            Content="{loc:Tr Search.ClearAction}" />
                 </StackPanel>
 
                 <ScrollViewer x:Name="GridScroll"
                               IsVisible="{Binding ShowGrid}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="GridItems" ItemsSource="{Binding VisibleChannels}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="GridItems" ItemsSource="{Binding VisibleGroups}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChannelViewModel">
-                                <Border Classes="channelCard"
-                                        Classes.selected="{Binding IsSelected}"
-                                        Width="234"
-                                        Height="152"
-                                        Margin="0,0,16,16"
-                                        DoubleTapped="OnChannelDoubleTapped"
-                                        PointerPressed="OnChannelPointerPressed">
-                                    <Border.ContextFlyout>
-                                        <views:ChannelActionsMenu />
-                                    </Border.ContextFlyout>
-                                    <Grid RowDefinitions="Auto,*">
-                                        <Grid ColumnDefinitions="Auto,*,Auto">
-                                            <Border Width="44"
-                                                    Height="44"
-                                                    CornerRadius="22"
-                                                    ClipToBounds="True"
-                                                    Background="{DynamicResource AccentSubtleBrush}">
-                                                <Panel>
-                                                    <TextBlock Text="{Binding Initial}"
-                                                               FontSize="18"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource AccentBrush}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding !HasAvatar}" />
-                                                    <Image Source="{Binding Avatar}"
-                                                           Stretch="UniformToFill"
-                                                           IsVisible="{Binding HasAvatar}" />
-                                                </Panel>
-                                            </Border>
-                                            <StackPanel Grid.Column="2"
-                                                        Orientation="Horizontal"
-                                                        Spacing="2"
-                                                        VerticalAlignment="Top">
-                                                <PathIcon Width="15"
-                                                          Height="15"
-                                                          Margin="0,5,2,0"
-                                                          Foreground="{DynamicResource AccentBrush}"
-                                                          IsVisible="{Binding IsFavorite}"
-                                                          x:Name="FavoriteIndicator"
-                                                          Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
-                                                <Button Classes="iconGhost channelOpen"
-                                                        Command="{Binding OpenCommand}"
-                                                        ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
-                                                        ToolTip.ShowOnDisabled="True">
-                                                    <PathIcon Width="13"
-                                                              Height="13"
-                                                              Data="M4,2 L17,10 L4,18 Z" />
-                                                </Button>
-                                                <Button Classes="iconGhost channelMenu"
-                                                        ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
-                                                    <Button.Flyout>
+                            <DataTemplate x:DataType="vm:ChannelGroupViewModel">
+                                <StackPanel>
+                                    <TextBlock Classes="eyebrow"
+                                               Margin="0,0,0,10"
+                                               Text="{Binding Title}"
+                                               IsVisible="{Binding ShowHeader}" />
+                                    <ItemsControl ItemsSource="{Binding Channels}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ChannelViewModel">
+                                                <Border Classes="channelCard"
+                                                        Classes.selected="{Binding IsSelected}"
+                                                        Width="234"
+                                                        Height="152"
+                                                        Margin="0,0,16,16"
+                                                        DoubleTapped="OnChannelDoubleTapped"
+                                                        PointerPressed="OnChannelPointerPressed">
+                                                    <Border.ContextFlyout>
                                                         <views:ChannelActionsMenu />
-                                                    </Button.Flyout>
-                                                    <PathIcon Width="14"
-                                                              Height="14"
-                                                              Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
-                                                </Button>
-                                            </StackPanel>
-                                        </Grid>
-                                        <StackPanel Grid.Row="1"
-                                                    Spacing="3"
-                                                    VerticalAlignment="Bottom"
-                                                    Margin="0,12,0,0">
-                                            <TextBlock Classes="h2"
-                                                       MaxLines="2"
-                                                       Text="{Binding DisplayName}" />
-                                            <TextBlock Classes="caption"
-                                                       Text="{Binding CategoryName}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
+                                                    </Border.ContextFlyout>
+                                                    <Grid RowDefinitions="Auto,*">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                                            <Border Width="44"
+                                                                    Height="44"
+                                                                    CornerRadius="22"
+                                                                    ClipToBounds="True"
+                                                                    Background="{DynamicResource AccentSubtleBrush}">
+                                                                <Panel>
+                                                                    <TextBlock Text="{Binding Initial}"
+                                                                               FontSize="18"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource AccentBrush}"
+                                                                               HorizontalAlignment="Center"
+                                                                               VerticalAlignment="Center"
+                                                                               IsVisible="{Binding !HasAvatar}" />
+                                                                    <Image Source="{Binding Avatar}"
+                                                                           Stretch="UniformToFill"
+                                                                           IsVisible="{Binding HasAvatar}" />
+                                                                </Panel>
+                                                            </Border>
+                                                            <StackPanel Grid.Column="2"
+                                                                        Orientation="Horizontal"
+                                                                        Spacing="2"
+                                                                        VerticalAlignment="Top">
+                                                                <PathIcon Width="15"
+                                                                          Height="15"
+                                                                          Margin="0,5,2,0"
+                                                                          Foreground="{DynamicResource AccentBrush}"
+                                                                          IsVisible="{Binding IsFavorite}"
+                                                                          x:Name="FavoriteIndicator"
+                                                                          Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                                                <Button Classes="iconGhost channelOpen"
+                                                                        Command="{Binding OpenCommand}"
+                                                                        ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
+                                                                        ToolTip.ShowOnDisabled="True">
+                                                                    <PathIcon Width="13"
+                                                                              Height="13"
+                                                                              Data="M4,2 L17,10 L4,18 Z" />
+                                                                </Button>
+                                                                <Button Classes="iconGhost channelMenu"
+                                                                        ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                                                    <Button.Flyout>
+                                                                        <views:ChannelActionsMenu />
+                                                                    </Button.Flyout>
+                                                                    <PathIcon Width="14"
+                                                                              Height="14"
+                                                                              Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                        <StackPanel Grid.Row="1"
+                                                                    Spacing="3"
+                                                                    VerticalAlignment="Bottom"
+                                                                    Margin="0,12,0,0">
+                                                            <TextBlock Classes="h2"
+                                                                       MaxLines="2"
+                                                                       Text="{Binding DisplayName}" />
+                                                            <TextBlock Classes="caption"
+                                                                       Text="{Binding CategoryName}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -428,77 +512,89 @@
                               IsVisible="{Binding ShowList}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding VisibleChannels}">
+                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding VisibleGroups}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChannelViewModel">
-                                <Border Classes="channelRow"
-                                        Classes.selected="{Binding IsSelected}"
-                                        Margin="0,0,0,8"
-                                        DoubleTapped="OnChannelDoubleTapped"
-                                        PointerPressed="OnChannelPointerPressed">
-                                    <Border.ContextFlyout>
-                                        <views:ChannelActionsMenu />
-                                    </Border.ContextFlyout>
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="14">
-                                        <Border Width="38"
-                                                Height="38"
-                                                CornerRadius="19"
-                                                ClipToBounds="True"
-                                                Background="{DynamicResource AccentSubtleBrush}">
-                                            <Panel>
-                                                <TextBlock Text="{Binding Initial}"
-                                                           FontSize="15"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentBrush}"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"
-                                                           IsVisible="{Binding !HasAvatar}" />
-                                                <Image Source="{Binding Avatar}"
-                                                       Stretch="UniformToFill"
-                                                       IsVisible="{Binding HasAvatar}" />
-                                            </Panel>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Classes="h2" Text="{Binding DisplayName}" />
-                                            <TextBlock Classes="caption" Text="{Binding CategoryName}" />
-                                        </StackPanel>
-                                        <PathIcon Grid.Column="2"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource AccentBrush}"
-                                                  IsVisible="{Binding IsFavorite}"
-                                                  x:Name="FavoriteIndicator"
-                                                  Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
-                                        <TextBlock Grid.Column="3"
-                                                   Classes="caption"
-                                                   MinWidth="120"
-                                                   TextAlignment="Right"
-                                                   VerticalAlignment="Center"
-                                                   Text="{Binding Handle}" />
-                                        <Button Grid.Column="4"
-                                                Classes="iconGhost channelOpen"
-                                                VerticalAlignment="Center"
-                                                Command="{Binding OpenCommand}"
-                                                ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
-                                                ToolTip.ShowOnDisabled="True">
-                                            <PathIcon Width="13"
-                                                      Height="13"
-                                                      Data="M4,2 L17,10 L4,18 Z" />
-                                        </Button>
-                                        <Button Grid.Column="5"
-                                                Classes="iconGhost channelMenu"
-                                                VerticalAlignment="Center"
-                                                ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
-                                            <Button.Flyout>
-                                                <views:ChannelActionsMenu />
-                                            </Button.Flyout>
-                                            <PathIcon Width="14"
-                                                      Height="14"
-                                                      Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
-                                        </Button>
-                                    </Grid>
-                                </Border>
+                            <DataTemplate x:DataType="vm:ChannelGroupViewModel">
+                                <StackPanel>
+                                    <TextBlock Classes="eyebrow"
+                                               Margin="0,0,0,10"
+                                               Text="{Binding Title}"
+                                               IsVisible="{Binding ShowHeader}" />
+                                    <ItemsControl ItemsSource="{Binding Channels}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ChannelViewModel">
+                                                <Border Classes="channelRow"
+                                                        Classes.selected="{Binding IsSelected}"
+                                                        Margin="0,0,0,8"
+                                                        DoubleTapped="OnChannelDoubleTapped"
+                                                        PointerPressed="OnChannelPointerPressed">
+                                                    <Border.ContextFlyout>
+                                                        <views:ChannelActionsMenu />
+                                                    </Border.ContextFlyout>
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="14">
+                                                        <Border Width="38"
+                                                                Height="38"
+                                                                CornerRadius="19"
+                                                                ClipToBounds="True"
+                                                                Background="{DynamicResource AccentSubtleBrush}">
+                                                            <Panel>
+                                                                <TextBlock Text="{Binding Initial}"
+                                                                           FontSize="15"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource AccentBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"
+                                                                           IsVisible="{Binding !HasAvatar}" />
+                                                                <Image Source="{Binding Avatar}"
+                                                                       Stretch="UniformToFill"
+                                                                       IsVisible="{Binding HasAvatar}" />
+                                                            </Panel>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                            <TextBlock Classes="h2" Text="{Binding DisplayName}" />
+                                                            <TextBlock Classes="caption" Text="{Binding CategoryName}" />
+                                                        </StackPanel>
+                                                        <PathIcon Grid.Column="2"
+                                                                  Width="15"
+                                                                  Height="15"
+                                                                  VerticalAlignment="Center"
+                                                                  Foreground="{DynamicResource AccentBrush}"
+                                                                  IsVisible="{Binding IsFavorite}"
+                                                                  x:Name="FavoriteIndicator"
+                                                                  Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                                        <TextBlock Grid.Column="3"
+                                                                   Classes="caption"
+                                                                   MinWidth="120"
+                                                                   TextAlignment="Right"
+                                                                   VerticalAlignment="Center"
+                                                                   Text="{Binding Handle}" />
+                                                        <Button Grid.Column="4"
+                                                                Classes="iconGhost channelOpen"
+                                                                VerticalAlignment="Center"
+                                                                Command="{Binding OpenCommand}"
+                                                                ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
+                                                                ToolTip.ShowOnDisabled="True">
+                                                            <PathIcon Width="13"
+                                                                      Height="13"
+                                                                      Data="M4,2 L17,10 L4,18 Z" />
+                                                        </Button>
+                                                        <Button Grid.Column="5"
+                                                                Classes="iconGhost channelMenu"
+                                                                VerticalAlignment="Center"
+                                                                ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                                            <Button.Flyout>
+                                                                <views:ChannelActionsMenu />
+                                                            </Button.Flyout>
+                                                            <PathIcon Width="14"
+                                                                      Height="14"
+                                                                      Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

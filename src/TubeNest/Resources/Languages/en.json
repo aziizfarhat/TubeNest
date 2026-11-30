@@ -25,6 +25,18 @@
     "Toolbar.GridView": "Grid view",
     "Toolbar.ListView": "List view",
 
+    "Sort.Personalized": "Personalized",
+    "Sort.NameAscending": "Name A–Z",
+    "Sort.NameDescending": "Name Z–A",
+    "Sort.HandleAscending": "Handle A–Z",
+    "Sort.HandleDescending": "Handle Z–A",
+    "Sort.DateAddedNewest": "Newest first",
+    "Sort.DateAddedOldest": "Oldest first",
+    "Sort.Category": "Category",
+
+    "Search.Clear": "Clear search",
+    "Search.ClearAction": "Clear search",
+
     "Count.Channels.One": "{0} channel",
     "Count.Channels.Other": "{0} channels",
 
@@ -34,6 +46,8 @@
     "Empty.Favorites.Body": "Mark a channel as a favorite to find it here quickly.",
     "Empty.Category.Title": "Nothing in this category",
     "Empty.Category.Body": "Channels assigned to this category will appear here.",
+    "Empty.Search.Title": "No channels match",
+    "Empty.Search.Body": "Try a different search or clear it to see every channel.",
 
     "Channel.ActionsUnavailable": "Channel actions are not available yet",
     "Channel.OpenOnYouTube": "Open on YouTube",
@@ -114,8 +128,9 @@
 
     "Tooltip.AddChannel": "Add a channel manually.",
     "Tooltip.AddCategory": "Create a new category.",
-    "Tooltip.Search": "Instant search arrives with the channel library.",
-    "Tooltip.Sort": "Sorting options arrive with library organisation.",
+    "Tooltip.Search": "Search by name, handle, description or notes.",
+    "Tooltip.Sort": "Change the channel order.",
+    "Tooltip.SortPersonalized": "Your custom order. Drag-and-drop reordering arrives in a later update.",
     "Tooltip.RefreshMetadata": "Fetch the latest name, description and avatar from YouTube.",
     "Tooltip.ChannelMenu": "Channel actions",
 

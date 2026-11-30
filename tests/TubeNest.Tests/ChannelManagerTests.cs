@@ -97,6 +97,21 @@ public class ChannelManagerTests
     }
 
     [Fact]
+    public async Task Create_appends_the_channel_to_the_personalized_order()
+    {
+        using var context = new ManagerContext(
+            TestData.CreateChannel("First", sortOrder: 4),
+            TestData.CreateChannel("Second", sortOrder: 9));
+
+        var result = await context.Manager.CreateAsync(
+            Draft(name: "Third", url: "https://www.youtube.com/@third"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(10, result.Channel!.SortOrder);
+    }
+
+    [Fact]
     public async Task Create_rejects_a_duplicate_channel_id()
     {
         using var context = new ManagerContext();

@@ -22,6 +22,8 @@ public sealed class SettingsDocument
 
     public string? CardSize { get; set; }
 
+    public string? SortOption { get; set; }
+
     public static SettingsDocument From(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -34,6 +36,7 @@ public sealed class SettingsDocument
             AccentColor = settings.AccentColor,
             DefaultView = settings.DefaultView.ToString(),
             CardSize = settings.CardSize.ToString(),
+            SortOption = settings.SortOption.ToString(),
         };
     }
 
@@ -47,6 +50,7 @@ public sealed class SettingsDocument
             AccentColor = IsValidAccentColor(AccentColor) ? AccentColor!.ToUpperInvariant() : null,
             DefaultView = ParseEnum(DefaultView, LibraryViewMode.Grid),
             CardSize = ParseEnum(CardSize, Models.CardSize.Medium),
+            SortOption = ParseEnum(SortOption, ChannelSortOption.Personalized),
         };
     }
 

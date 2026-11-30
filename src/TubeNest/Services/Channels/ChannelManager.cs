@@ -507,8 +507,7 @@ public sealed class ChannelManager
         }
     }
 
-    private int NextSortOrder() =>
-        _library.Count == 0 ? 0 : _library.Max(channel => channel.SortOrder) + 1;
+    private int NextSortOrder() => ChannelRanking.NextRank(_library);
 
     private async Task FlushQuietlyAsync(CancellationToken cancellationToken)
     {

@@ -13,21 +13,22 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme.**
 
-> **Status: Phase 5b of 10 complete.** This build contains the application shell,
+> **Status: Phase 6a of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
 > persistence with autosave and corruption recovery, full category management, manual channel
 > management (add, edit, delete, change category, favorite, open on YouTube, copy the URL and a
-> local avatar cache), and optional YouTube Data API integration: metadata lookup and preview
-> while adding, metadata refresh, and remote avatar caching with your own API key. Search,
-> sorting, import/export and publishing profiles arrive in later phases. See
-> [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+> local avatar cache), optional YouTube Data API integration (metadata lookup and preview while
+> adding, metadata refresh, and remote avatar caching with your own API key), and instant search,
+> filters and sorting with a persisted personalized order. Drag-and-drop reordering, import/export
+> and publishing profiles arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the
+> current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 5b)
+## What works today (0.1.0, Phase 6a)
 
 | Capability | State |
 |---|---|
@@ -46,6 +47,11 @@ and keep everything on your own machine.
 | Deleting a category reassigns its channels instead of deleting them | Working |
 | Grid and list views sharing one data source | Working |
 | Single-click channel selection shared by both views | Working |
+| Instant search by name, handle, description and notes | Working |
+| Case- and accent-insensitive search combined with every navigation filter | Working |
+| Sort by personalized order, name, handle, date added or category | Working |
+| Category sections with localized headers and name A–Z inside | Working |
+| Selected sort and grid/list choice restored at startup | Working |
 | Add a channel manually from a YouTube channel URL | Working |
 | Edit name, URL, handle, category, description and notes | Working |
 | Duplicate detection by channel ID or normalized URL | Working |
@@ -64,20 +70,19 @@ and keep everything on your own machine.
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 594 tests |
+| Automated test suite (unit + headless UI) | Working, 655 tests |
 
-Everything listed as "working" is implemented and covered by tests. Search and sorting belong to
-later phases and stay visible but disabled, each with a tooltip. Adding and editing channels works
-fully offline without an API key; the YouTube features are optional and degrade to the manual
-path when the key is missing, invalid or out of quota. In Debug builds the library is seeded with
-16 fictional channels, identified by a "Sample data" badge; the seed is read-only and never
-written to disk, so it can never replace real user data. Release builds start with an empty
-library.
+Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
+are fully functional; drag-and-drop reordering of the personalized order arrives in Phase 6b and
+the Personalized sort item explains that in its tooltip. Adding and editing channels works fully
+offline without an API key; the YouTube features are optional and degrade to the manual path when
+the key is missing, invalid or out of quota. In Debug builds the library is seeded with 16
+fictional channels, identified by a "Sample data" badge; the seed is read-only and never written
+to disk, so it can never replace real user data. Release builds start with an empty library.
 
 ## Planned features
 
-Search, filters and sorting · drag-and-drop channel ordering · ZIP import/export · publish
-profiles for Windows, Linux and macOS.
+Drag-and-drop channel ordering · ZIP import/export · publish profiles for Windows, Linux and macOS.
 
 ## Platforms
 
@@ -182,7 +187,9 @@ TubeNest stores its data in the OS application-data directory:
 Each file carries a `schemaVersion`. Writes go to a temporary file first and replace the target,
 so an interrupted write cannot leave a half-file. A file that cannot be read is copied to a
 timestamped `.bak` file before TubeNest falls back to defaults or recovers what it can. Debug
-builds never write their sample library at startup.
+builds never write their sample library at startup. `channels.json` is schema 2: older files with
+duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are
+preserved.
 
 No telemetry is sent anywhere. When the YouTube Data API is used, it is with **your own** API
 key, stored in a separate `secrets.json` that is never committed, exported or included in

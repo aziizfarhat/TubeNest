@@ -147,7 +147,7 @@ public class ChannelStoreTests
         await store.SaveAsync(new[] { channel }, TestContext.Current.CancellationToken);
 
         var json = File.ReadAllText(store.Path);
-        Assert.Contains("\"schemaVersion\": 1", json, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\": 2", json, StringComparison.Ordinal);
         Assert.Contains("\"categoryId\": \"science\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("baseName", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("displayName", json, StringComparison.OrdinalIgnoreCase);

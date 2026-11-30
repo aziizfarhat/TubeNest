@@ -40,6 +40,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private LibraryViewMode _viewMode = LibraryViewMode.Grid;
 
     [ObservableProperty]
+    private ChannelSortOption _sortOption = ChannelSortOption.Personalized;
+
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    [ObservableProperty]
     private bool _isEmpty;
 
     [ObservableProperty]
@@ -83,6 +89,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         // Restore the stored presentation without triggering a redundant save.
         _viewMode = settings.Current.DefaultView;
+        _sortOption = settings.Current.SortOption;
 
         PrimaryNavigation = new[]
         {
@@ -97,6 +104,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _selectedNavigation.IsSelected = true;
 
         VisibleChannels = new ObservableCollection<ChannelViewModel>();
+        VisibleGroups = new ObservableCollection<ChannelGroupViewModel>();
 
         _library.CollectionChanged += OnLibraryChanged;
         _localization.LanguageChanged += OnLanguageChanged;
@@ -149,6 +157,41 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Channels matching the current navigation filter. Shared by the grid and the list.</summary>
     public ObservableCollection<ChannelViewModel> VisibleChannels { get; }
 
+    /// <summary>
+    /// The visible channels grouped for presentation. It always holds at least one group; only the
+    /// category sort produces several groups, each with a localized header.
+    /// </summary>
+    public ObservableCollection<ChannelGroupViewModel> VisibleGroups { get; }
+
+    /// <summary>True when the search box contains text (the clear button and no-results state).</summary>
+    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+
+    /// <summary>True while a search is narrowing the library.</summary>
+    public bool IsSearching => HasSearchText;
+
+    /// <summary>True in All Channels and Favorites, the only views that offer the category sort.</summary>
+    public bool IsCategorySortAvailable =>
+        _selectedNavigation.Kind is NavigationKind.AllChannels or NavigationKind.Favorites;
+
+    public bool IsSortPersonalized => SortOption == ChannelSortOption.Personalized;
+
+    public bool IsSortNameAscending => SortOption == ChannelSortOption.NameAscending;
+
+    public bool IsSortNameDescending => SortOption == ChannelSortOption.NameDescending;
+
+    public bool IsSortHandleAscending => SortOption == ChannelSortOption.HandleAscending;
+
+    public bool IsSortHandleDescending => SortOption == ChannelSortOption.HandleDescending;
+
+    public bool IsSortDateAddedNewest => SortOption == ChannelSortOption.DateAddedNewest;
+
+    public bool IsSortDateAddedOldest => SortOption == ChannelSortOption.DateAddedOldest;
+
+    public bool IsSortCategory => SortOption == ChannelSortOption.Category;
+
+    /// <summary>Localized label of the active order, shown on the Sort button.</summary>
+    public string SortLabel => _localization.Get(SortKey(SortOption));
+
     /// <summary>True when the app is running with development sample data (Debug builds only).</summary>
     public bool IsDevelopmentSeed { get; }
 
@@ -192,6 +235,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     [RelayCommand]
     private void SetListView() => ViewMode = LibraryViewMode.List;
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
+    [RelayCommand]
+    private void SortPersonalized() => SelectSort(ChannelSortOption.Personalized);
+
+    [RelayCommand]
+    private void SortByNameAscending() => SelectSort(ChannelSortOption.NameAscending);
+
+    [RelayCommand]
+    private void SortByNameDescending() => SelectSort(ChannelSortOption.NameDescending);
+
+    [RelayCommand]
+    private void SortByHandleAscending() => SelectSort(ChannelSortOption.HandleAscending);
+
+    [RelayCommand]
+    private void SortByHandleDescending() => SelectSort(ChannelSortOption.HandleDescending);
+
+    [RelayCommand]
+    private void SortByDateAddedNewest() => SelectSort(ChannelSortOption.DateAddedNewest);
+
+    [RelayCommand]
+    private void SortByDateAddedOldest() => SelectSort(ChannelSortOption.DateAddedOldest);
+
+    [RelayCommand]
+    private void SortByCategory() => SelectSort(ChannelSortOption.Category);
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -259,6 +329,46 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     partial void OnIsEmptyChanged(bool value) => RaiseViewVisibility();
 
+    partial void OnSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSearchText));
+        OnPropertyChanged(nameof(IsSearching));
+        RefreshVisibleChannels();
+    }
+
+    partial void OnSortOptionChanged(ChannelSortOption value)
+    {
+        RaiseSortSelection();
+        OnPropertyChanged(nameof(SortLabel));
+        _settings.Update(current => current with { SortOption = value });
+        RefreshVisibleChannels();
+    }
+
+    private void SelectSort(ChannelSortOption option)
+    {
+        // The category order only makes sense where several categories are visible at once.
+        if (option == ChannelSortOption.Category && !IsCategorySortAvailable)
+        {
+            return;
+        }
+
+        SortOption = option;
+    }
+
+    private void RaiseSortSelection()
+    {
+        OnPropertyChanged(nameof(IsSortPersonalized));
+        OnPropertyChanged(nameof(IsSortNameAscending));
+        OnPropertyChanged(nameof(IsSortNameDescending));
+        OnPropertyChanged(nameof(IsSortHandleAscending));
+        OnPropertyChanged(nameof(IsSortHandleDescending));
+        OnPropertyChanged(nameof(IsSortDateAddedNewest));
+        OnPropertyChanged(nameof(IsSortDateAddedOldest));
+        OnPropertyChanged(nameof(IsSortCategory));
+    }
+
+    private static string SortKey(ChannelSortOption option) => "Sort." + option;
+
     private void SelectNavigation(NavigationItemViewModel item)
     {
         if (ReferenceEquals(item, _selectedNavigation))
@@ -271,6 +381,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         item.IsSelected = true;
 
         OnPropertyChanged(nameof(SelectedNavigation));
+        OnNavigationContextChanged();
+    }
+
+    /// <summary>
+    /// Re-evaluates the navigation-dependent sort availability. Leaving All/Favorites while the
+    /// category sort is active falls back to the personalized order, because a single-category
+    /// view has nothing to group.
+    /// </summary>
+    private void OnNavigationContextChanged()
+    {
+        OnPropertyChanged(nameof(IsCategorySortAvailable));
+
+        if (SortOption == ChannelSortOption.Category && !IsCategorySortAvailable)
+        {
+            SortOption = ChannelSortOption.Personalized;
+            return;
+        }
+
         RefreshVisibleChannels();
     }
 
@@ -443,6 +571,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _selectedNavigation = target;
         target.IsSelected = true;
         OnPropertyChanged(nameof(SelectedNavigation));
+        OnNavigationContextChanged();
     }
 
     private void ReloadChannels()
@@ -450,9 +579,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         var selectedChannelId = SelectedChannel?.Channel.Id;
 
         _allChannels.Clear();
-        foreach (var channel in _library
-                     .OrderBy(channel => channel.SortOrder)
-                     .ThenBy(channel => channel.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var channel in ChannelOrdering.SortPersonalized(_library))
         {
             _allChannels.Add(new ChannelViewModel(channel, this, _avatars, _localization)
             {
@@ -470,19 +597,32 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void RefreshVisibleChannels()
     {
-        var filtered = _selectedNavigation.Kind switch
+        IEnumerable<ChannelViewModel> filtered = _selectedNavigation.Kind switch
         {
-            NavigationKind.AllChannels => _allChannels.AsEnumerable(),
+            NavigationKind.AllChannels => _allChannels,
             NavigationKind.Favorites => _allChannels.Where(item => item.IsFavorite),
             _ => _allChannels.Where(item =>
                 string.Equals(item.Channel.CategoryId, _selectedNavigation.CategoryId, StringComparison.Ordinal)),
         };
 
+        if (IsSearching)
+        {
+            filtered = filtered.Where(item => ChannelSearch.Matches(item.Channel, SearchText));
+        }
+
+        var byId = _allChannels.ToDictionary(item => item.Channel.Id);
+        var ordered = ChannelOrdering
+            .Sort(filtered.Select(item => item.Channel), SortOption)
+            .Select(channel => byId[channel.Id])
+            .ToList();
+
         VisibleChannels.Clear();
-        foreach (var item in filtered)
+        foreach (var item in ordered)
         {
             VisibleChannels.Add(item);
         }
+
+        BuildGroups(ordered);
 
         if (SelectedChannel is not null && !VisibleChannels.Contains(SelectedChannel))
         {
@@ -491,6 +631,79 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         UpdateEmptyState();
         UpdateHeader();
+    }
+
+    /// <summary>
+    /// Builds the presentation groups. A normal sort has one unlabelled group; the category sort
+    /// produces sections in sidebar order with Uncategorized last and name A–Z inside each.
+    /// </summary>
+    private void BuildGroups(IReadOnlyList<ChannelViewModel> ordered)
+    {
+        VisibleGroups.Clear();
+
+        if (SortOption != ChannelSortOption.Category || !IsCategorySortAvailable)
+        {
+            VisibleGroups.Add(new ChannelGroupViewModel(string.Empty, ordered));
+            return;
+        }
+
+        var categorized = new Dictionary<string, List<ChannelViewModel>>(StringComparer.Ordinal);
+        var uncategorized = new List<ChannelViewModel>();
+
+        foreach (var item in ordered)
+        {
+            var categoryId = item.Channel.CategoryId;
+            if (string.IsNullOrEmpty(categoryId))
+            {
+                uncategorized.Add(item);
+                continue;
+            }
+
+            if (!categorized.TryGetValue(categoryId, out var bucket))
+            {
+                bucket = new List<ChannelViewModel>();
+                categorized[categoryId] = bucket;
+            }
+
+            bucket.Add(item);
+        }
+
+        foreach (var category in _catalog.Categories)
+        {
+            if (!categorized.Remove(category.Id, out var bucket))
+            {
+                continue;
+            }
+
+            VisibleGroups.Add(new ChannelGroupViewModel(
+                category.GetDisplayName(_localization.CurrentLanguage),
+                SortSection(bucket)));
+        }
+
+        // A channel can reference a category that was removed from the catalog (for example a
+        // hand-edited file). Keep it visible in its own section instead of dropping it.
+        foreach (var (categoryId, bucket) in categorized
+                     .OrderBy(pair => ResolveCategoryName(pair.Key), StringComparer.CurrentCultureIgnoreCase))
+        {
+            VisibleGroups.Add(new ChannelGroupViewModel(ResolveCategoryName(categoryId), SortSection(bucket)));
+        }
+
+        if (uncategorized.Count > 0)
+        {
+            VisibleGroups.Add(new ChannelGroupViewModel(
+                _localization.Get("Nav.Uncategorized"),
+                SortSection(uncategorized)));
+        }
+    }
+
+    private static IReadOnlyList<ChannelViewModel> SortSection(
+        IReadOnlyList<ChannelViewModel> section)
+    {
+        var byId = section.ToDictionary(item => item.Channel.Id);
+        return ChannelOrdering
+            .SortByName(section.Select(item => item.Channel), descending: false)
+            .Select(channel => byId[channel.Id])
+            .ToList();
     }
 
     private void UpdateCounts()
@@ -513,6 +726,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             EmptyTitle = string.Empty;
             EmptyBody = string.Empty;
+            return;
+        }
+
+        if (IsSearching)
+        {
+            EmptyTitle = _localization.Get("Empty.Search.Title");
+            EmptyBody = _localization.Get("Empty.Search.Body");
             return;
         }
 
@@ -559,8 +779,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             channel.RefreshLocalizedText();
         }
 
-        UpdateHeader();
-        UpdateEmptyState();
+        OnPropertyChanged(nameof(SortLabel));
+        RefreshVisibleChannels();
     }
 
     private string ResolveCategoryName(string? categoryId)

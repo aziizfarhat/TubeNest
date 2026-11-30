@@ -52,8 +52,17 @@ public sealed class ChannelDocument
             }
         }
 
+        NormalizeRanks(result);
         return result;
     }
+
+    /// <summary>
+    /// Repairs the custom order after the individual entries have been recovered. The rank is the
+    /// single global order shared by every view; duplicate or negative values are rewritten into
+    /// 0..n-1 while keeping the order the user currently sees.
+    /// </summary>
+    private static void NormalizeRanks(IReadOnlyList<Channel> channels) =>
+        ChannelRanking.Normalize(channels);
 
     private static void Repair(Channel channel, HashSet<Guid> seenIds)
     {
