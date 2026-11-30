@@ -8,6 +8,7 @@ using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
+using TubeNest.Services.Notifications;
 
 namespace TubeNest.ViewModels;
 
@@ -22,15 +23,19 @@ namespace TubeNest.ViewModels;
 /// </remarks>
 public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IChannelInteraction
 {
+    private static readonly TimeSpan NotificationDisplayDuration = TimeSpan.FromSeconds(4);
+
     private readonly ChannelLibrary _library;
     private readonly CategoryCatalog _catalog;
     private readonly ILocalizationService _localization;
     private readonly ISettingsService _settings;
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
+    private readonly INotificationScheduler _notificationScheduler;
     private readonly List<ChannelViewModel> _allChannels = new();
 
     private NavigationItemViewModel _selectedNavigation;
+    private CancellationTokenSource? _notificationExpiry;
     private bool _disposed;
 
     [ObservableProperty]
@@ -67,7 +72,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private bool _hasNotification;
 
     [ObservableProperty]
-    private bool _isNotificationError;
+    [NotifyPropertyChangedFor(nameof(IsNotificationSuccess))]
+    [NotifyPropertyChangedFor(nameof(IsNotificationWarning))]
+    [NotifyPropertyChangedFor(nameof(IsNotificationError))]
+    private NotificationSeverity _notificationLevel = NotificationSeverity.Success;
 
     public MainWindowViewModel(
         ChannelLibrary library,
@@ -76,7 +84,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         ISettingsService settings,
         bool isDevelopmentSeed = false,
         ChannelManager? channelManager = null,
-        IAvatarImageProvider? avatars = null)
+        IAvatarImageProvider? avatars = null,
+        INotificationScheduler? notificationScheduler = null)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -84,6 +93,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _channelManager = channelManager;
         _avatars = avatars;
+        _notificationScheduler = notificationScheduler ?? SystemNotificationScheduler.Instance;
 
         IsDevelopmentSeed = isDevelopmentSeed;
 
@@ -198,6 +208,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>True when manual channel management is available (always in the real app).</summary>
     public bool CanManageChannels => _channelManager is not null;
 
+    public bool IsNotificationSuccess => NotificationLevel == NotificationSeverity.Success;
+
+    public bool IsNotificationWarning => NotificationLevel == NotificationSeverity.Warning;
+
+    public bool IsNotificationError => NotificationLevel == NotificationSeverity.Error;
+
+    /// <summary>
+    /// The pending auto-dismiss task, exposed to tests through <c>InternalsVisibleTo</c> so the
+    /// notification can be awaited without relying on wall-clock timing.
+    /// </summary>
+    internal Task? PendingNotificationExpiry { get; private set; }
+
     /// <summary>True when the selected channel can be refreshed from the YouTube API.</summary>
     public bool CanRefreshSelectedChannel => SelectedChannel is { CanModify: true };
 
@@ -221,6 +243,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         }
 
         _disposed = true;
+        CancelNotificationExpiry();
         _library.CollectionChanged -= OnLibraryChanged;
         _localization.LanguageChanged -= OnLanguageChanged;
         _catalog.Changed -= OnCategoriesChanged;
@@ -275,6 +298,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [RelayCommand]
     private void DismissNotification()
     {
+        CancelNotificationExpiry();
         HasNotification = false;
         NotificationMessage = string.Empty;
     }
@@ -440,8 +464,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _ = RefreshMetadataAsync(channel);
 
     /// <summary>
-    /// Refreshes API metadata for one channel. The manager keeps every user-authored value and
-    /// only fills what is empty, so this never undoes a manual edit.
+    /// Refreshes API metadata for one channel. A full success is announced only after the manager
+    /// completes; missing fields or an avatar failure produce a warning instead.
     /// </summary>
     private async Task RefreshMetadataAsync(ChannelViewModel item)
     {
@@ -459,7 +483,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
             if (result.IsSuccess)
             {
-                ShowNotification(_localization.Get("Channel.Refresh.Success"), isError: false);
+                ShowNotification(
+                    _localization.Get(result.IsPartial
+                        ? "Channel.Refresh.Partial"
+                        : "Channel.Refresh.Success"),
+                    result.IsPartial ? NotificationSeverity.Warning : NotificationSeverity.Success);
                 return;
             }
 
@@ -472,7 +500,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
                 _ => "Channel.Error.SaveFailed",
             };
 
-            ShowNotification(_localization.Get(key), isError: true);
+            ShowNotification(_localization.Get(key), NotificationSeverity.Error);
         }
         finally
         {
@@ -480,11 +508,61 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         }
     }
 
-    private void ShowNotification(string message, bool isError)
+    private void ShowNotification(string message, NotificationSeverity severity)
     {
+        CancelNotificationExpiry();
+
         NotificationMessage = message;
-        IsNotificationError = isError;
+        NotificationLevel = severity;
         HasNotification = true;
+
+        // Success is transient feedback; warnings and errors stay until the user dismisses them.
+        if (severity != NotificationSeverity.Success)
+        {
+            return;
+        }
+
+        var expiry = new CancellationTokenSource();
+        _notificationExpiry = expiry;
+        PendingNotificationExpiry = ExpireNotificationAsync(expiry.Token);
+    }
+
+    private async Task ExpireNotificationAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationScheduler
+                .DelayAsync(NotificationDisplayDuration, cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        HasNotification = false;
+        NotificationMessage = string.Empty;
+        CancelNotificationExpiry();
+    }
+
+    private void CancelNotificationExpiry()
+    {
+        var expiry = _notificationExpiry;
+        _notificationExpiry = null;
+        PendingNotificationExpiry = null;
+
+        if (expiry is null)
+        {
+            return;
+        }
+
+        expiry.Cancel();
+        expiry.Dispose();
     }
 
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e) => ReloadChannels();

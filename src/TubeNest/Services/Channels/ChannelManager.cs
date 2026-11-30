@@ -6,9 +6,10 @@ namespace TubeNest.Services.Channels;
 
 /// <summary>
 /// Owns manual channel management: validation, duplicate detection, avatar import, category and
-/// favorite changes, deletion, and persistence. API metadata is kept in <see cref="Channel.Metadata"/>
-/// and user-editable values on <see cref="Channel"/> are only ever filled when empty, so a manual
-/// edit and a later metadata refresh can never overwrite each other.
+/// favorite changes, deletion, and persistence. API metadata is kept in <see cref="Channel.Metadata"/>.
+/// Adding a channel only fills user values that are empty; an explicit metadata refresh imports the
+/// live name, description, handle and channel ID while leaving notes, category, favorite, sort order,
+/// URL and user-chosen avatars untouched.
 /// </summary>
 /// <remarks>
 /// Sample channels (Debug builds) are read-only to this manager: they are not real user data and
@@ -134,7 +135,12 @@ public sealed class ChannelManager
 
         if (metadata is not null)
         {
-            await ApplyMetadataAsync(channel, metadata, cancellationToken).ConfigureAwait(true);
+            await ApplyMetadataAsync(
+                    channel,
+                    metadata,
+                    overwriteUserValues: false,
+                    cancellationToken)
+                .ConfigureAwait(true);
         }
 
         _library.Add(channel);
@@ -249,9 +255,10 @@ public sealed class ChannelManager
     }
 
     /// <summary>
-    /// Fetches the live metadata for a channel and stores it in <see cref="Channel.Metadata"/>.
-    /// User-editable values are preserved; only empty fields are filled. An avatar downloaded by
-    /// a previous refresh may be replaced, a user-chosen one never is.
+    /// Fetches the live metadata for a channel and imports its name, description, handle and channel
+    /// ID. Notes, category, favorite flag, sort order, URL and user-chosen avatars are preserved. An
+    /// avatar downloaded by a previous refresh may be replaced. Returns a partial result when the API
+    /// omits a field or the avatar cannot be downloaded.
     /// </summary>
     public async Task<ChannelSaveResult> RefreshMetadataAsync(
         Guid id,
@@ -283,11 +290,19 @@ public sealed class ChannelManager
             return ChannelSaveResult.FailMetadata(exception.Failure);
         }
 
-        await ApplyMetadataAsync(channel, metadata, cancellationToken).ConfigureAwait(true);
+        var complete = await ApplyMetadataAsync(
+                channel,
+                metadata,
+                overwriteUserValues: true,
+                cancellationToken)
+            .ConfigureAwait(true);
+
         await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
 
         Changed?.Invoke(this, EventArgs.Empty);
-        return ChannelSaveResult.Success(channel);
+        return complete
+            ? ChannelSaveResult.Success(channel)
+            : ChannelSaveResult.Partial(channel);
     }
 
     /// <summary>Removes a real channel and its cached avatar. Sample channels are protected.</summary>
@@ -453,58 +468,100 @@ public sealed class ChannelManager
     }
 
     /// <summary>
-    /// Copies API values onto a channel without touching user-authored fields. The channel ID and
-    /// metadata always come from the API; a handle is only filled when the user left it empty; an
-    /// avatar is only replaced when it was downloaded automatically (or absent).
+    /// Copies API values onto a channel. The channel ID and metadata always come from the API. On
+    /// create only empty user fields are filled; on an explicit refresh the live name, description
+    /// and handle replace the previous values. An avatar is only replaced when it was downloaded
+    /// automatically (or absent).
     /// </summary>
-    private async Task ApplyMetadataAsync(
+    /// <returns>
+    /// <c>true</c> when every piece of metadata was available (and, when applicable, the avatar was
+    /// downloaded); <c>false</c> when the result is partial.
+    /// </returns>
+    private async Task<bool> ApplyMetadataAsync(
         Channel channel,
         ChannelMetadata metadata,
+        bool overwriteUserValues,
         CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(metadata.ChannelId))
+        var hasName = !string.IsNullOrWhiteSpace(metadata.Name);
+        var hasChannelId = !string.IsNullOrWhiteSpace(metadata.ChannelId);
+        var hasDescription = !string.IsNullOrWhiteSpace(metadata.Description);
+        var hasHandle = !string.IsNullOrWhiteSpace(metadata.Handle);
+
+        if (hasChannelId)
         {
             channel.ChannelId = metadata.ChannelId;
         }
 
-        if (string.IsNullOrWhiteSpace(channel.Handle) && !string.IsNullOrWhiteSpace(metadata.Handle))
+        if (overwriteUserValues)
         {
-            channel.Handle = metadata.Handle;
+            if (hasName)
+            {
+                channel.Name = metadata.Name!;
+            }
+
+            if (hasHandle)
+            {
+                channel.Handle = metadata.Handle;
+            }
+
+            if (hasDescription)
+            {
+                channel.Description = metadata.Description;
+            }
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(channel.Name) && hasName)
+            {
+                channel.Name = metadata.Name!;
+            }
+
+            if (string.IsNullOrWhiteSpace(channel.Handle) && hasHandle)
+            {
+                channel.Handle = metadata.Handle;
+            }
+
+            if (string.IsNullOrWhiteSpace(channel.Description) && hasDescription)
+            {
+                channel.Description = metadata.Description;
+            }
         }
 
         channel.Metadata = metadata;
 
-        if (_avatarDownloader is null || string.IsNullOrWhiteSpace(metadata.AvatarUrl))
+        var avatarAvailable = !string.IsNullOrWhiteSpace(channel.ThumbnailPath);
+
+        if (_avatarDownloader is not null &&
+            !string.IsNullOrWhiteSpace(metadata.AvatarUrl) &&
+            (string.IsNullOrWhiteSpace(channel.ThumbnailPath) || channel.IsAvatarAutomatic))
         {
-            return;
+            var download = await _avatarDownloader
+                .DownloadAsync(metadata.AvatarUrl, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (download.IsSuccess && !string.IsNullOrWhiteSpace(download.RelativePath))
+            {
+                var previous = channel.ThumbnailPath;
+                channel.ThumbnailPath = download.RelativePath;
+                channel.IsAvatarAutomatic = true;
+                avatarAvailable = true;
+
+                if (!string.IsNullOrWhiteSpace(previous) &&
+                    !string.Equals(previous, download.RelativePath, StringComparison.Ordinal))
+                {
+                    _avatars.Delete(previous);
+                }
+            }
+            else
+            {
+                // The refresh was attempted but the new image could not be stored. Even when an old
+                // automatic avatar is kept, the result is partial because the avatar is stale.
+                avatarAvailable = false;
+            }
         }
 
-        // A user-chosen image must survive a refresh; only an automatic or missing avatar is
-        // eligible for replacement.
-        if (!string.IsNullOrWhiteSpace(channel.ThumbnailPath) && !channel.IsAvatarAutomatic)
-        {
-            return;
-        }
-
-        var download = await _avatarDownloader
-            .DownloadAsync(metadata.AvatarUrl, cancellationToken)
-            .ConfigureAwait(true);
-
-        if (!download.IsSuccess || string.IsNullOrWhiteSpace(download.RelativePath))
-        {
-            // Keep the current avatar or the placeholder; a failed download never fails the refresh.
-            return;
-        }
-
-        var previous = channel.ThumbnailPath;
-        channel.ThumbnailPath = download.RelativePath;
-        channel.IsAvatarAutomatic = true;
-
-        if (!string.IsNullOrWhiteSpace(previous) &&
-            !string.Equals(previous, download.RelativePath, StringComparison.Ordinal))
-        {
-            _avatars.Delete(previous);
-        }
+        return hasName && hasChannelId && hasDescription && avatarAvailable;
     }
 
     private int NextSortOrder() => ChannelRanking.NextRank(_library);

@@ -361,7 +361,13 @@
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
-                                   IsVisible="{Binding !IsNotificationError}" />
+                                   IsVisible="{Binding IsNotificationSuccess}" />
+                        <TextBlock x:Name="NotificationWarningText"
+                                   Text="{Binding NotificationMessage}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   IsVisible="{Binding IsNotificationWarning}" />
                         <TextBlock x:Name="NotificationErrorText"
                                    Classes="error"
                                    Text="{Binding NotificationMessage}"

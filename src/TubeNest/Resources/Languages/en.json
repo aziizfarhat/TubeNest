@@ -89,6 +89,7 @@
     "Channel.Lookup.PreviewTitle": "Preview from YouTube",
     "Channel.Lookup.UnsupportedUrl": "This address cannot be looked up. Paste a channel page URL.",
     "Channel.Refresh.Success": "Channel metadata refreshed.",
+    "Channel.Refresh.Partial": "Channel metadata was partially refreshed. Some details could not be retrieved.",
     "Channel.DeleteTitle": "Delete \"{0}\"?",
     "Channel.DeleteWarning": "This removes the channel from your library. Its cached avatar is deleted too. Nothing is removed from YouTube.",
     "Channel.DeleteConfirm": "Delete channel",

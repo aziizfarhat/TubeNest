@@ -4,6 +4,7 @@ using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
+using TubeNest.Services.Notifications;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
@@ -53,7 +54,8 @@ internal static class TestData
         bool isDevelopmentSeed = false,
         ISettingsService? settings = null,
         ChannelManager? channelManager = null,
-        IAvatarImageProvider? avatars = null) =>
+        IAvatarImageProvider? avatars = null,
+        INotificationScheduler? notificationScheduler = null) =>
         new(
             library ?? CreateLibrary(),
             catalog ?? CreateCatalog(),
@@ -61,5 +63,6 @@ internal static class TestData
             settings ?? new RecordingSettingsService(),
             isDevelopmentSeed,
             channelManager,
-            avatars);
+            avatars,
+            notificationScheduler);
 }

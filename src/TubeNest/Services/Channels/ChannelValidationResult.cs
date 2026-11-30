@@ -32,15 +32,24 @@ public enum ChannelValidationError
 }
 
 /// <summary>Outcome of a channel create/update/delete/toggle operation.</summary>
+/// <param name="IsPartial">
+/// The operation succeeded, but some API metadata could not be retrieved or stored. A metadata
+/// refresh uses this to report a warning instead of a full success.
+/// </param>
 public readonly record struct ChannelSaveResult(
     bool IsSuccess,
     Models.Channel? Channel,
     ChannelValidationError Error,
     string? ExistingChannelName = null,
-    YouTubeApiFailure? YouTubeFailure = null)
+    YouTubeApiFailure? YouTubeFailure = null,
+    bool IsPartial = false)
 {
     public static ChannelSaveResult Success(Models.Channel channel) =>
         new(true, channel, ChannelValidationError.None);
+
+    /// <summary>The operation changed the channel, but only part of the metadata was available.</summary>
+    public static ChannelSaveResult Partial(Models.Channel channel) =>
+        new(true, channel, ChannelValidationError.None, IsPartial: true);
 
     public static ChannelSaveResult Fail(
         ChannelValidationError error,

@@ -89,6 +89,7 @@
     "Channel.Lookup.PreviewTitle": "Aperçu depuis YouTube",
     "Channel.Lookup.UnsupportedUrl": "Cette adresse ne peut pas être recherchée. Collez l'URL d'une page de chaîne.",
     "Channel.Refresh.Success": "Métadonnées de la chaîne actualisées.",
+    "Channel.Refresh.Partial": "Les métadonnées de la chaîne n'ont été que partiellement actualisées. Certaines informations sont indisponibles.",
     "Channel.DeleteTitle": "Supprimer « {0} » ?",
     "Channel.DeleteWarning": "La chaîne sera retirée de votre bibliothèque et son avatar mis en cache sera supprimé. Rien n'est supprimé de YouTube.",
     "Channel.DeleteConfirm": "Supprimer la chaîne",

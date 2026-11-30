@@ -4,6 +4,7 @@ using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
+using TubeNest.Services.Notifications;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
 using TubeNest.Views;
@@ -154,6 +155,8 @@ public static class CompositionRoot
 
         services.AddSingleton<SettingsViewModel>();
 
+        services.AddSingleton<INotificationScheduler>(SystemNotificationScheduler.Instance);
+
         services.AddSingleton(provider => new MainWindowViewModel(
             provider.GetRequiredService<ChannelLibrary>(),
             provider.GetRequiredService<CategoryCatalog>(),
@@ -161,7 +164,8 @@ public static class CompositionRoot
             provider.GetRequiredService<ISettingsService>(),
             isDevelopmentSeed: useSeedData,
             channelManager: provider.GetRequiredService<ChannelManager>(),
-            avatars: provider.GetRequiredService<IAvatarImageProvider>()));
+            avatars: provider.GetRequiredService<IAvatarImageProvider>(),
+            notificationScheduler: provider.GetRequiredService<INotificationScheduler>()));
 
         services.AddSingleton<MainWindow>();
     }

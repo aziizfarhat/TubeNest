@@ -7,8 +7,9 @@ namespace TubeNest.Models;
 /// </summary>
 /// <remarks>
 /// User-editable values live on this type. API-provided values live in <see cref="Metadata"/>.
-/// When a user value is empty, the metadata value is used as a fallback, so a metadata
-/// refresh can update the library without destroying manual edits.
+/// When a user value is empty, the metadata value is used as a fallback for display. An explicit
+/// metadata refresh imports the live name, description, handle and channel ID, while notes,
+/// category, favorite, sort order, URL and a user-chosen avatar are never touched.
 /// </remarks>
 public sealed class Channel
 {

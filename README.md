@@ -62,7 +62,7 @@ and keep everything on your own machine.
 | YouTube API key in Settings (masked, stored only in `secrets.json`) | Working |
 | "Test connection" for the API key | Working |
 | Metadata lookup and preview while adding a channel | Working with an API key |
-| Refresh metadata from the channel menu or toolbar | Working with an API key |
+| Refresh name, description, handle, channel ID and avatar from the menu or toolbar | Working with an API key |
 | Remote avatar download and offline cache | Working with an API key |
 | Localized YouTube errors (key, quota, network, not found, timeout) | Working |
 | Localized empty states | Working |
@@ -70,7 +70,7 @@ and keep everything on your own machine.
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 655 tests |
+| Automated test suite (unit + headless UI) | Working, 662 tests |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional; drag-and-drop reordering of the personalized order arrives in Phase 6b and

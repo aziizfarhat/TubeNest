@@ -2,7 +2,8 @@ namespace TubeNest.Models;
 
 /// <summary>
 /// Values retrieved from the YouTube Data API. Kept separate from the user-editable
-/// fields on <see cref="Channel"/> so refreshing metadata never overwrites manual edits.
+/// fields on <see cref="Channel"/> so an explicit refresh can import them deliberately and
+/// user-owned fields (notes, category, favorite, order) stay under the user's control.
 /// Populated in Phase 5.
 /// </summary>
 public sealed class ChannelMetadata

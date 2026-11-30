@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  655 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  662 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  648 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  655 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -227,23 +227,25 @@ catalogs.
       `channels.list?forHandle`, `/user/…` → `channels.list?forUsername`; `/c/…` uses `search.list`
       only because no cheaper path exists, and the dialog warns that it spends search quota
 - [x] `ChannelMetadata` holds the channel ID, name, handle, description, avatar URL, canonical URL
-      and retrieval time; API values never overwrite user-edited fields
+      and retrieval time; adding only fills empty fields, while an explicit refresh imports the live
+      name, description, handle and ID without touching notes, category, favorite, order or URL
 - [x] Add dialog: with a key configured, "Look up" fetches metadata, shows a preview (avatar name,
       handle, URL, description) and passes it to the manager on save. Manual add still works with
       no key, offline, on quota exhaustion, or when the URL cannot be resolved
 - [x] Avatar download: HTTPS only, magic-byte validated, `AvatarCache.MaxBytes` limit, 15 s timeout,
       stored as `avatars/remote-<hash>.<ext>` (SHA-256 of the URL, first 16 hex chars); the cached
       file is reused offline and a placeholder is shown when no image is available
-- [x] Refresh metadata from the channel context menu and the toolbar: API-sourced values only,
-      user overrides preserved, loading state, localized success/error banner, sample channels
-      refused
+- [x] Refresh metadata from the channel context menu and the toolbar: imports the live name,
+      description, handle, channel ID and avatar, keeps user-owned fields and user-chosen avatars,
+      shows a loading state, a self-dismissing success banner, and a warning when only part of the
+      metadata is available; sample channels are refused
 - [x] Duplicate detection also uses the real `ChannelId` returned by the API, so an `@handle` add
       can match an existing `/channel/UC…` entry
 - [x] Localized errors for invalid key, API not enabled, quota exceeded, network failure, channel
       not found, unsupported URL and timeout; a test asserts the key never appears in any message
 - [x] 96 new tests (594 total, 587 Release): parser-to-API strategy, response parsing
-      (valid/empty/malformed), every error type, key redaction, refresh override preservation,
-      avatar cache and duplicate detection by API ID. All HTTP is mocked.
+      (valid/empty/malformed), every error type, key redaction, refresh import and preservation of
+      user-owned fields, avatar cache and duplicate detection by API ID. All HTTP is mocked.
 
 ### YouTube API facts (verified 2026-11-30)
 
@@ -298,6 +300,19 @@ Error classification reads both the legacy `errors[].reason` array and the newer
       rank migration and schema 2 save; sort persistence and restore; headless search, sort menu and
       section-header tests in both presentations
 
+## Metadata refresh fix (DONE)
+
+- [x] An explicit refresh now imports the live channel name, description, handle, channel ID and
+      avatar instead of updating only the avatar; notes, category, favorite, sort order, URL and a
+      user-chosen avatar stay untouched
+- [x] The updated values are persisted in the same refresh snapshot and the shell rebuilds its
+      channel view models, so the main page shows the new name, handle and avatar immediately
+- [x] Success is announced only after the manager completes and dismisses itself after four seconds
+      through an injectable scheduler; a partial API result or a failed avatar download shows a
+      persistent localized warning, and API failures keep their existing localized errors
+- [x] 7 new tests (662 total, 655 Release): imported values and preserved user fields, persistence,
+      missing metadata, avatar failure, UI refresh, success auto-dismiss and warning/error behaviour
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -305,7 +320,7 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 | A desktop API key cannot be fully secret | The key is used directly by the app, so anyone with access to the machine and profile can read `secrets.json`. Restrict the key to the YouTube Data API v3 in Google Cloud and monitor its quota; do not reuse a key from a server project. |
 | API quota is per key, per day | 10,000 units/day for `channels.list` (1 unit each); `search.list` is limited to 100 calls/day in its own bucket. `/c/…` lookups consume that search quota, which is why the add dialog warns before using them. |
 | `/c/…` lookups are best-effort | There is no lookup path that avoids `search.list` for legacy custom URLs, and search can return an unrelated channel for ambiguous names. Prefer `@handle`, `/channel/UC…` or `/user/…` URLs. |
-| Metadata is a snapshot | Refreshing fills empty name/handle/description fields and stores new API values in `ChannelMetadata`. It never replaces a value the user typed; delete-and-recreate is the only way to adopt an API value over a manual one. |
+| Metadata is a snapshot | An explicit refresh imports the live name, description, handle, channel ID and avatar. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
 | Drag-and-drop channel ordering | Search, filters and every sort are functional. Reordering the personalized order by drag-and-drop arrives in Phase 6b; the Personalized menu item's tooltip says so. Until then the personalized order is the stored rank, and other sorts never change it. |
