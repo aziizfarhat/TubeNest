@@ -248,6 +248,7 @@ public class ChannelDragDropTests
             var settings = new SettingsViewModel(
                 Localization,
                 new ThemeService(new RecordingThemeApplier()),
+                TestData.CreateAccent(),
                 new RecordingSettingsService(),
                 new InMemorySecretsStore(),
                 new FakeYouTubeService());

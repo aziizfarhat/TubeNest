@@ -133,6 +133,19 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void French_uses_the_singular_for_zero_channels()
+    {
+        var localization = TestData.CreateLocalization();
+        using var viewModel = TestData.CreateViewModel(localization: localization);
+
+        Assert.Equal("0 channels", viewModel.HeaderSubtitle);
+
+        localization.SetLanguage("fr");
+
+        Assert.Equal("0 chaîne", viewModel.HeaderSubtitle);
+    }
+
+    [Fact]
     public void Header_title_and_subtitle_follow_the_active_language()
     {
         var library = TestData.CreateLibrary(

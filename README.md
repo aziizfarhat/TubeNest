@@ -11,24 +11,25 @@ and keep everything on your own machine.
 - **API key optional** — paste a channel URL and add it manually at any time; add a YouTube Data
   API key to look up metadata and avatars.
 - **English and French** — switch language instantly, no restart.
-- **Light, dark or system theme.**
+- **Light, dark or system theme** — with a custom accent color that keeps text readable.
 
-> **Status: Phase 6a of 10 complete.** This build contains the application shell,
+> **Status: Phase 7 of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
 > persistence with autosave and corruption recovery, full category management, manual channel
 > management (add, edit, delete, change category, favorite, open on YouTube, copy the URL and a
 > local avatar cache), optional YouTube Data API integration (metadata lookup and preview while
-> adding, metadata refresh, and remote avatar caching with your own API key), and instant search,
-> filters and sorting with a persisted personalized order. Drag-and-drop reordering, import/export
-> and publishing profiles arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the
-> current state.
+> adding, metadata refresh, and remote avatar caching with your own API key), instant search,
+> filters and sorting with a persisted personalized order, drag-and-drop reordering, and theme
+> and localization polish (custom accent colors, a native title bar that follows the theme on
+> Windows, and an automated localization audit). ZIP import/export and publishing profiles
+> arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 6a)
+## What works today (0.1.0, Phase 7)
 
 | Capability | State |
 |---|---|
@@ -66,23 +67,26 @@ and keep everything on your own machine.
 | Remote avatar download and offline cache | Working with an API key |
 | Localized YouTube errors (key, quota, network, not found, timeout) | Working |
 | Localized empty states | Working |
-| Settings dialog (language, appearance) | Working |
+| Accent color: eight presets or a custom `#RRGGBB` value, applied instantly | Working |
+| Readable text on any accent (automatic contrast) | Working |
+| Native title bar follows the app theme (Windows 10 1809+) | Working |
+| Settings dialog (language, appearance, accent) | Working |
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 672 tests |
+| Automated test suite (unit + headless UI) | Working, 748 tests |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
-are fully functional; drag-and-drop reordering of the personalized order arrives in Phase 6b and
-the Personalized sort item explains that in its tooltip. Adding and editing channels works fully
-offline without an API key; the YouTube features are optional and degrade to the manual path when
-the key is missing, invalid or out of quota. In Debug builds the library is seeded with 16
-fictional channels, identified by a "Sample data" badge; the seed is read-only and never written
-to disk, so it can never replace real user data. Release builds start with an empty library.
+are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
+editing channels works fully offline without an API key; the YouTube features are optional and
+degrade to the manual path when the key is missing, invalid or out of quota. In Debug builds the
+library is seeded with 16 fictional channels, identified by a "Sample data" badge; the seed is
+read-only and never written to disk, so it can never replace real user data. Release builds start
+with an empty library.
 
 ## Planned features
 
-Drag-and-drop channel ordering · ZIP import/export · publish profiles for Windows, Linux and macOS.
+ZIP import/export · publish profiles for Windows, Linux and macOS.
 
 ## Platforms
 
@@ -159,7 +163,8 @@ src/TubeNest/
   Services/Categories/    built-in categories, validation, catalog, manager
   Services/Channels/      library, URL parser, manager, avatar cache, YouTube API, load-or-seed factory
   Services/Localization/  catalogs, observable strings, {loc:Tr}
-  Services/Themes/        theme mapping and the Avalonia applier
+  Services/Themes/        theme mapping, accent palette/service/applier
+  Services/Platform/      native title-bar abstraction (Windows DWM + no-op)
   Resources/Languages/    en.json, fr.json — embedded catalogs
   Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces)
   Helpers/                {loc:Tr} markup extension

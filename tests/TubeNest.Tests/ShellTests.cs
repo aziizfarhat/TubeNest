@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -40,6 +41,7 @@ public class ShellTests
             var settings = new SettingsViewModel(
                 Localization,
                 new ThemeService(new RecordingThemeApplier()),
+                TestData.CreateAccent(),
                 new RecordingSettingsService(),
                 new InMemorySecretsStore(),
                 new FakeYouTubeService());
@@ -406,6 +408,7 @@ public class ShellTests
         var settings = new SettingsViewModel(
             localization,
             new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
             new RecordingSettingsService(),
                 new InMemorySecretsStore(),
                 new FakeYouTubeService());
@@ -446,6 +449,7 @@ public class ShellTests
         var settings = new SettingsViewModel(
             localization,
             new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
             new RecordingSettingsService(),
                 new InMemorySecretsStore(),
                 new FakeYouTubeService());
@@ -693,6 +697,104 @@ public class ShellTests
         Assert.True(emptyState!.IsVisible);
         Assert.False(gridScroll!.IsVisible);
         Assert.False(listScroll!.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Settings_accent_swatches_apply_the_choice_to_the_live_application()
+    {
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var accent = new AccentService(new AvaloniaAccentApplier());
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            accent,
+            new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+        var application = Application.Current!;
+        var dialog = new SettingsDialog(settings);
+
+        try
+        {
+            application.RequestedThemeVariant = ThemeVariant.Light;
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var swatches = dialog.GetVisualDescendants()
+                .OfType<Button>()
+                .Where(button => button.Classes.Contains("accentSwatch"))
+                .ToArray();
+
+            Assert.Equal(settings.AccentPresets.Count, swatches.Length);
+
+            var blue = swatches.Single(button =>
+                button.DataContext is AccentOption option && option.Hex == "#2563EB");
+            Assert.NotNull(blue.Command);
+            blue.Command!.Execute(blue.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(application.TryGetResource("AccentBrush", ThemeVariant.Light, out var brush));
+            Assert.Equal(Color.Parse("#2563EB"), Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color);
+        }
+        finally
+        {
+            dialog.Close();
+            accent.Apply(null);
+            application.RequestedThemeVariant = ThemeVariant.Default;
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void French_accent_settings_stay_inside_the_dialog_card()
+    {
+        var localization = TestData.CreateLocalization();
+        localization.SetLanguage("fr");
+        LocalizationHost.Initialize(localization);
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
+            new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+        var dialog = new SettingsDialog(settings);
+
+        try
+        {
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var card = dialog.GetVisualDescendants()
+                .OfType<Border>()
+                .Single(border => border.Classes.Contains("card"));
+            var swatches = dialog.GetVisualDescendants()
+                .OfType<ItemsControl>()
+                .Single(control => ReferenceEquals(control.ItemsSource, settings.AccentPresets));
+            var row = Assert.IsType<WrapPanel>(swatches.Parent);
+            var reset = Assert.IsType<Button>(row.Children[^1]);
+
+            Assert.Equal("Rétablir par défaut", Assert.IsType<string>(reset.Content));
+
+            // The row wraps when the reset label is long, so every control must stay inside the
+            // card's content box (card width minus its 24 px padding).
+            var contentRight = card.Bounds.Width - 24 + 0.5;
+            foreach (var control in new Control[] { swatches, reset })
+            {
+                var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), card);
+                Assert.NotNull(right);
+                Assert.True(
+                    right!.Value.X <= contentRight,
+                    $"{control.GetType().Name} overflows the card by {right.Value.X - contentRight:0.0} px " +
+                    $"(card {card.Bounds.Width:0.0}, control {control.Bounds.Width:0.0}).");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]

@@ -239,6 +239,22 @@
     "Theme.Light": "Light",
     "Theme.Dark": "Dark",
 
+    "Settings.Accent": "Accent color",
+    "Settings.AccentHint": "Used for selection, actions and indicators. Text placed on the accent stays readable automatically.",
+    "Settings.Accent.CustomHint": "Custom #RRGGBB",
+    "Settings.Accent.Apply": "Apply color",
+    "Settings.Accent.Reset": "Reset to default",
+    "Settings.Accent.Invalid": "Use a color in #RRGGBB form, for example #2563EB.",
+
+    "Accent.Violet": "Violet",
+    "Accent.Blue": "Blue",
+    "Accent.Teal": "Teal",
+    "Accent.Green": "Green",
+    "Accent.Amber": "Amber",
+    "Accent.Raspberry": "Raspberry",
+    "Accent.Pink": "Pink",
+    "Accent.Slate": "Slate",
+
     "Dev.SampleData": "Sample data"
   }
 }

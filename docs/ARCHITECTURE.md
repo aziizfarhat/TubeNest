@@ -72,12 +72,24 @@ Non-UI text (language names, user data) is never translated.
 - `Resources/Themes/Styles.axaml` defines typography classes (`.display`, `.h1`, `.h2`, `.body`,
   `.caption`, `.eyebrow`) and surface styles (`.card`, `.divider`).
 - Views use `{DynamicResource ...}` exclusively. **No color literal appears outside
-  `Tokens.axaml`.**
+  `Tokens.axaml`**, except the two data catalogs (`AccentPresets.cs` and `CategoryColors.cs`),
+  which publish their values through the token layer. A test enforces this.
 - `ThemeService` maps the user choice (`System`, `Light`, `Dark`) to an Avalonia
   `ThemeVariant` and applies it through `IThemeApplier`, which keeps the service unit-testable.
+- `AccentService` + `AvaloniaAccentApplier` write the accent tokens (`AccentBrush`,
+  `AccentHoverBrush`, `AccentPressedBrush`, `AccentSubtleBrush`, `OnAccentBrush` and their color
+  counterparts) directly onto `Application.Resources`, winning over the merged theme dictionaries.
+  The applier re-derives them on `ActualThemeVariantChanged`, so the accent survives light/dark
+  switches and follows the OS live in System mode. `AccentPalette` moves the base color for hover
+  and pressed states and picks `OnAccent` by WCAG contrast, not by a fixed white.
+- `IWindowTitleBarTheme` is the only seam for native decorations. On Windows,
+  `WindowsWindowTitleBarTheme` sets the DWM immersive dark-mode attribute behind an OS and handle
+  guard; elsewhere `NullWindowTitleBarTheme` does nothing. No platform P/Invoke is reachable from
+  shared view code.
 
-Accent customization (presets and a custom color) arrives in Phase 7 and will write into the
-same token layer.
+Accent presets live in `AccentPresets.cs`; their names are localization keys, and the values are
+the only color literals outside `Tokens.axaml` (the category palette in `CategoryColors.cs` is the
+other data catalog).
 
 ## Channel library (Phase 3)
 

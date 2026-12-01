@@ -5,6 +5,7 @@ using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Notifications;
+using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
@@ -15,6 +16,9 @@ internal static class TestData
     /// <summary>The real embedded catalogs (English and French).</summary>
     public static LocalizationService CreateLocalization() =>
         new(LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly));
+
+    /// <summary>An accent service backed by a recorder, for view-model tests.</summary>
+    public static AccentService CreateAccent() => new(new RecordingAccentApplier());
 
     public static CategoryCatalog CreateCatalog() => new(BuiltInCategories.Create());
 

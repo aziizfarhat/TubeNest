@@ -1,4 +1,4 @@
-using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -61,10 +61,7 @@ public sealed partial class ChannelRefreshViewModel : ViewModelBase
 
     public IReadOnlyList<ChannelRefreshChangeViewModel> Changes { get; }
 
-    public string Title => string.Format(
-        CultureInfo.CurrentCulture,
-        _localization.Get("Channel.RefreshConfirmTitle"),
-        ChannelName);
+    public string Title => LocalizedFormat.Format(_localization, "Channel.RefreshConfirmTitle", ChannelName);
 
     public string Intro => _localization.Get("Channel.RefreshConfirmIntro");
 

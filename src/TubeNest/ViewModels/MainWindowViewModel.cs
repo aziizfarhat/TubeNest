@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TubeNest.Models;
@@ -36,6 +35,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private NavigationItemViewModel _selectedNavigation;
     private CancellationTokenSource? _notificationExpiry;
+    private string? _notificationKey;
     private bool _disposed;
 
     [ObservableProperty]
@@ -314,6 +314,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         CancelNotificationExpiry();
         HasNotification = false;
         NotificationMessage = string.Empty;
+        _notificationKey = null;
     }
 
     [RelayCommand]
@@ -559,9 +560,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             if (result.IsSuccess)
             {
                 ShowNotification(
-                    _localization.Get(result.IsPartial
+                    result.IsPartial
                         ? "Channel.Refresh.Partial"
-                        : "Channel.Refresh.Success"),
+                        : "Channel.Refresh.Success",
                     result.IsPartial ? NotificationSeverity.Warning : NotificationSeverity.Success);
                 return;
             }
@@ -585,14 +586,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             _ => "Channel.Error.SaveFailed",
         };
 
-        ShowNotification(_localization.Get(key), NotificationSeverity.Error);
+        ShowNotification(key, NotificationSeverity.Error);
     }
 
-    private void ShowNotification(string message, NotificationSeverity severity)
+    private void ShowNotification(string key, NotificationSeverity severity)
     {
         CancelNotificationExpiry();
 
-        NotificationMessage = message;
+        _notificationKey = key;
+        NotificationMessage = _localization.Get(key);
         NotificationLevel = severity;
         HasNotification = true;
 
@@ -627,6 +629,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         HasNotification = false;
         NotificationMessage = string.Empty;
+        _notificationKey = null;
         CancelNotificationExpiry();
     }
 
@@ -649,7 +652,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void OnChannelsChanged(object? sender, EventArgs e) => ReloadChannels();
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => UpdateLocalizedText();
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (HasNotification && _notificationKey is not null)
+        {
+            NotificationMessage = _localization.Get(_notificationKey);
+        }
+
+        UpdateLocalizedText();
+    }
 
     private void OnCategoriesChanged(object? sender, EventArgs e)
     {
@@ -933,8 +944,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private string FormatChannelCount(int count)
     {
-        var key = count == 1 ? "Count.Channels.One" : "Count.Channels.Other";
-        return string.Format(CultureInfo.CurrentCulture, _localization.Get(key), count);
+        var key = LocalizationPlural.IsSingular(_localization.CurrentLanguage, count)
+            ? "Count.Channels.One"
+            : "Count.Channels.Other";
+        return LocalizedFormat.Format(_localization, key, count);
     }
 
     private void UpdateLocalizedText()

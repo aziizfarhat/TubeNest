@@ -3,6 +3,7 @@ using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Localization;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
@@ -51,6 +52,7 @@ public class ChannelRefreshTests
             Avatars = new RecordingAvatarProvider();
             ViewModel = TestData.CreateViewModel(
                 Library,
+                localization: Localization,
                 channelManager: Manager,
                 avatars: Avatars,
                 notificationScheduler: Scheduler);
@@ -78,6 +80,8 @@ public class ChannelRefreshTests
         public ChannelManager Manager { get; }
 
         public FakeNotificationScheduler Scheduler { get; }
+
+        public LocalizationService Localization { get; } = TestData.CreateLocalization();
 
         public RecordingAvatarProvider Avatars { get; }
 
@@ -148,6 +152,21 @@ public class ChannelRefreshTests
 
         Assert.False(context.ViewModel.HasNotification);
         Assert.Empty(context.ViewModel.NotificationMessage);
+    }
+
+    [Fact]
+    public async Task A_visible_notification_is_retranslated_when_the_language_changes()
+    {
+        using var context = new Context(Metadata());
+        context.SelectOnlyChannel();
+
+        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+
+        Assert.Equal("Channel metadata refreshed.", context.ViewModel.NotificationMessage);
+
+        context.Localization.SetLanguage("fr");
+
+        Assert.Equal("Métadonnées de la chaîne actualisées.", context.ViewModel.NotificationMessage);
     }
 
     [Fact]

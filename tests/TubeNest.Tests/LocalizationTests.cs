@@ -164,4 +164,28 @@ public class LocalizationTests
         Assert.Contains("TubeNest.Resources.Languages.en.json", names);
         Assert.Contains("TubeNest.Resources.Languages.fr.json", names);
     }
+
+    [Fact]
+    public void A_third_language_catalog_is_supported_without_code_changes()
+    {
+        var english = Catalog("en", ("Nav.AllChannels", "All Channels"), ("Only.English", "English only"));
+        var french = Catalog("fr", ("Nav.AllChannels", "Toutes les chaînes"), ("Only.English", "Anglais seulement"));
+        var spanish = new LanguageCatalog(
+            new LanguageInfo("es", "Spanish", "Español"),
+            new Dictionary<string, string>
+            {
+                ["Nav.AllChannels"] = "Todos los canales",
+            });
+
+        var service = new LocalizationService(new[] { english, french, spanish });
+
+        Assert.Equal(new[] { "en", "es", "fr" }, service.AvailableLanguages.Select(info => info.Code));
+        Assert.Equal("Español", service.AvailableLanguages.Single(info => info.Code == "es").NativeName);
+
+        service.SetLanguage("es");
+
+        Assert.Equal("Todos los canales", service.Get("Nav.AllChannels"));
+        // A key missing from the new catalog still falls back to English.
+        Assert.Equal("English only", service.Get("Only.English"));
+    }
 }

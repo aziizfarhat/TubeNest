@@ -239,6 +239,22 @@
     "Theme.Light": "Clair",
     "Theme.Dark": "Sombre",
 
+    "Settings.Accent": "Couleur d'accent",
+    "Settings.AccentHint": "Utilisée pour la sélection, les actions et les indicateurs. Le texte placé sur l'accent reste lisible automatiquement.",
+    "Settings.Accent.CustomHint": "Couleur #RRGGBB",
+    "Settings.Accent.Apply": "Appliquer",
+    "Settings.Accent.Reset": "Rétablir par défaut",
+    "Settings.Accent.Invalid": "Utilisez une couleur au format #RRGGBB, par exemple #2563EB.",
+
+    "Accent.Violet": "Violet",
+    "Accent.Blue": "Bleu",
+    "Accent.Teal": "Sarcelle",
+    "Accent.Green": "Vert",
+    "Accent.Amber": "Ambre",
+    "Accent.Raspberry": "Framboise",
+    "Accent.Pink": "Rose",
+    "Accent.Slate": "Ardoise",
+
     "Dev.SampleData": "Données d'exemple"
   }
 }

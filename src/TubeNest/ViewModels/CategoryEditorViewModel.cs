@@ -184,7 +184,7 @@ public sealed partial class CategoryEditorViewModel : ViewModelBase
 
         var message = _localization.Get(key);
         return key is "Category.Error.NameTooLong" or "Category.Error.TranslationTooLong"
-            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, message, CategoryValidator.MaxNameLength)
+            ? LocalizedFormat.Format(_localization, key, CategoryValidator.MaxNameLength)
             : message;
     }
 }

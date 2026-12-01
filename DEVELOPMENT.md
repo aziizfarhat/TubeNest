@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 6b complete, awaiting Phase 7 approval**
+Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete, awaiting Phase 8 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  689 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  748 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  682 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  741 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -372,6 +372,53 @@ Verified by compiling and reflecting over a throwaway `net10.0` project that ref
 The cancel path relies on `DoDragDropAsync` returning without a `Drop` event (Escape or a drop
 outside any target), so a `finally` block clears the visual feedback in every case.
 
+## Phase 7 — Theme and localization polish (DONE)
+
+- [x] Accent color: eight curated presets plus a custom `#RRGGBB` field. A value is validated,
+      normalized to uppercase and applied immediately through the same semantic tokens every view
+      already consumes. An invalid value shows a localized error and changes nothing.
+- [x] Hover, pressed and subtle accents are derived per theme (darker in light, lighter in dark).
+      `OnAccentBrush` is the higher-contrast choice between white and the dark foreground
+      (WCAG relative luminance), so text on the accent stays readable for light, dark and mid-tone
+      colors. `OnAccentColor` is updated with the brush.
+- [x] "Reset to default" removes the overrides and restores the values shipped in `Tokens.axaml`.
+- [x] The accent is persisted as `accentColor` in `settings.json` (null means the theme default)
+      and restored by the composition root before the main window is shown.
+- [x] Accent tokens are written directly onto `Application.Resources` (winning over the merged
+      theme dictionaries) and re-written on `ActualThemeVariantChanged`. Light/dark/system choices
+      therefore keep the accent, and System follows live OS changes through Avalonia's
+      `ThemeVariant.Default`.
+- [x] Native title bar: `IWindowTitleBarTheme` isolates the platform call.
+      `WindowsWindowTitleBarTheme` uses the DWM `DWMWA_USE_IMMERSIVE_DARK_MODE` attribute (20, with
+      the pre-20H1 attribute 19 as a fallback), guarded by `OperatingSystem.IsWindows()` and a valid
+      window handle. `NullWindowTitleBarTheme` is a no-op on Linux, macOS and in headless tests.
+      `MainWindow` and `SettingsDialog` re-sync on `Opened` and on every
+      `ActualThemeVariantChanged`; no Windows-only API appears in shared code.
+- [x] Localization audit tests fail on: a missing or extra en/fr key, differing `{0}` placeholders,
+      a `{loc:Tr}` key in XAML that does not exist in English, a key literal in C# that does not
+      exist in English, hardcoded UI text in XAML or in view code, and color literals outside
+      `Tokens.axaml`. The only color-literal allow-list entries are `AccentPresets.cs` (swatch data)
+      and `CategoryColors.cs` (the pre-existing category palette), both data catalogs.
+- [x] Live language switching is covered for the header title and count, empty states, sort menu
+      labels, notification text (retranslated while visible), API error messages and settings
+      accent errors. View-model runtime strings resolve from the current catalog by key instead of
+      caching a translation.
+- [x] French grammar and formatting: singular for 0 and 1 (`0 chaîne`, `1 chaîne`), English singular
+      only for 1, and numbers formatted with the UI language culture rather than the OS culture via
+      `LocalizedFormat`.
+- [x] French layout: the accent swatch row wraps, so eight swatches plus "Rétablir par défaut"
+      cannot overflow the card; a headless test opens the dialog in French and asserts every control
+      stays inside the card. Sidebar entries keep `CharacterEllipsis`, while hints and validation
+      messages wrap.
+- [x] Adding a language needs no code: drop `<code>.json` into `Resources/Languages`, set
+      `language.code`, `displayName` and `nativeName`, rebuild. A test proves that a third catalog
+      (Spanish) is discovered, can be selected, and falls back to English for missing keys.
+- [x] 59 new tests (748 Debug, 741 Release; the 7 seed-only tests are compiled out), 0 warnings and
+      0 errors in both configurations. New coverage: hex parsing, palette derivation and contrast,
+      service semantics, applier resources in both variants, title-bar wiring, catalog audits,
+      plural/culture formatting, accent settings, live notification/error translation and the
+      French dialog layout.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -387,7 +434,9 @@ outside any target), so a `finally` block clears the visual feedback in every ca
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
-| Native window title bar follows the OS | When the app theme is forced independently of the system, the title bar may not match. Theme polish is Phase 7, without Windows-only APIs in shared code. |
+| Native window title bar | `MainWindow` and `SettingsDialog` match the app theme on Windows 10 1809+ through a runtime-guarded DWM call. Other dialogs (add/edit channel, category editor, delete confirmations, refresh preview) keep the OS frame, so forcing dark on Windows can still leave a light title bar there. Linux and macOS use the no-op implementation and rely on the platform convention; that path is unverified. |
+| Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
+| French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row now wraps and is guarded by a French headless test. Other languages with even longer labels use the same styles but have no dedicated layout test. |
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls instead of compressing. Sidebar search is not implemented yet. |
 | Linux and macOS untested | Documented as *unverified*. No publish profiles yet (Phase 10). |
 
@@ -600,9 +649,46 @@ outside any target), so a `finally` block clears the visual feedback in every ca
 7. **Samples are protected at both ends.** They are excluded from the draggable set, rejected as a
    drop target, and refused by the manager, so a crafted call cannot reorder them either.
 
+## Architecture decisions (Phase 7)
+
+1. **Accent overrides are direct application resources.** `AvaloniaAccentApplier` writes
+   `AccentColor`, `AccentBrush`, the hover/pressed/subtle colors and `OnAccentColor` onto
+   `Application.Resources`. Direct resources win over the merged `Tokens.axaml` dictionaries, so
+   every `DynamicResource` updates immediately, including in already-open windows and popups.
+2. **The applier owns the variant swap.** It subscribes to `ActualThemeVariantChanged` and rewrites
+   the derived colors for the new variant. `Reset` removes exactly the keys it added, so the
+   original tokens reappear; no shadow dictionary is left behind.
+3. **Contrast, not a fixed foreground.** `AccentPalette` derives hover/pressed/subtle colors with HSL
+   luminance moves and chooses `OnAccent` by WCAG contrast. This keeps custom mid-tone accents
+   readable without a per-preset table.
+4. **One platform seam for the title bar.** Shared code depends only on `IWindowTitleBarTheme`.
+   The DWM P/Invoke lives in `WindowsWindowTitleBarTheme`, checks `OperatingSystem.IsWindows()` and
+   the window handle, and ignores error codes. DI selects the Windows implementation only on
+   Windows; every other platform gets the no-op.
+5. **Runtime strings resolve by key.** Notifications and status messages store localization keys and
+   re-resolve on `LanguageChanged`; settings errors store the active `LocalizedString`. This avoids
+   caching a translation while still letting a message survive a language switch.
+6. **Plural and number rules follow the UI language.** `LocalizationPlural` encodes the French
+   0/1 singular rule explicitly, and `LocalizedFormat` uses the selected catalog's culture for
+   `string.Format` instead of the OS culture.
+7. **Audits are tests, not conventions.** The catalog parity, placeholder, key-reference, hardcoded
+   text and color-literal checks run in the normal suite, so a new string or color cannot bypass
+   localization or theming silently.
+
+## Adding a language
+
+1. Copy `src/TubeNest/Resources/Languages/en.json` to `<code>.json` (for example `es.json`).
+2. Translate every `strings` value and set `language.code`, `displayName` and `nativeName`.
+   Keep UI text, `{0}` placeholders and key names unchanged; only values are translated.
+3. Rebuild. `LanguageCatalogProvider` embeds every JSON resource and the selector lists the new
+   language automatically. No C# or XAML change is needed.
+4. Run the suite. `LocalizationAuditTests` verifies key parity and placeholders, and
+   `LocalizationTests` proves a third catalog is selectable and falls back to English for gaps.
+5. `LocalizationPlural.IsSingular` and `LocalizedFormat` already handle English and French; add a
+   rule there only if the new language has a different plural or number convention.
+
 ## Next steps
 
-1. Wait for approval to start Phase 7.
-2. Phase 7: visual polish (theme-consistent native title bar and remaining styling), without
-   Windows-only APIs in shared code.
-3. Later: import/export and publishing profiles in the remaining phases.
+1. Wait for approval to start Phase 8.
+2. Phase 8: ZIP import/export, followed by the remaining phases (including publish profiles in
+   Phase 10).

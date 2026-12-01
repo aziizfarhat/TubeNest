@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
+using TubeNest.Services.Platform;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Views;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
     private readonly IYouTubeService? _youtube;
+    private readonly IWindowTitleBarTheme? _titleBarTheme;
 
     private bool _isSettingsOpen;
     private bool _isCategoryDialogOpen;
@@ -81,7 +83,8 @@ public partial class MainWindow : Window
         ILocalizationService? localization,
         ChannelManager? channelManager,
         IAvatarImageProvider? avatars,
-        IYouTubeService? youtube = null)
+        IYouTubeService? youtube = null,
+        IWindowTitleBarTheme? titleBarTheme = null)
         : this()
     {
         _settings = settings;
@@ -90,7 +93,16 @@ public partial class MainWindow : Window
         _channelManager = channelManager;
         _avatars = avatars;
         _youtube = youtube;
+        _titleBarTheme = titleBarTheme;
         DataContext = viewModel;
+
+        if (titleBarTheme is not null)
+        {
+            // Opened is the first moment a native window handle exists; the variant event keeps
+            // the frame in sync when the theme (including System) changes later.
+            Opened += OnTitleBarThemeChanged;
+            ActualThemeVariantChanged += OnTitleBarThemeChanged;
+        }
 
         viewModel.SettingsRequested += OnSettingsRequested;
         viewModel.AddCategoryRequested += OnAddCategoryRequested;
@@ -106,8 +118,20 @@ public partial class MainWindow : Window
         Closed += OnWindowClosed;
     }
 
+    private void OnTitleBarThemeChanged(object? sender, EventArgs e)
+    {
+        var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        _titleBarTheme?.Apply(this, dark);
+    }
+
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        if (_titleBarTheme is not null)
+        {
+            Opened -= OnTitleBarThemeChanged;
+            ActualThemeVariantChanged -= OnTitleBarThemeChanged;
+        }
+
         if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
@@ -136,7 +160,7 @@ public partial class MainWindow : Window
         _isSettingsOpen = true;
         try
         {
-            await new SettingsDialog(_settings).ShowDialog(this);
+            await new SettingsDialog(_settings, _titleBarTheme).ShowDialog(this);
         }
         finally
         {

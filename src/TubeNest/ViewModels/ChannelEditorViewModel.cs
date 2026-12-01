@@ -411,17 +411,11 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         var message = _localization.Get(key);
         if (key == "Channel.Error.NameTooLong")
         {
-            message = string.Format(
-                System.Globalization.CultureInfo.CurrentCulture,
-                message,
-                ChannelManager.MaxNameLength);
+            message = LocalizedFormat.Format(_localization, key, ChannelManager.MaxNameLength);
         }
         else if (key == "Channel.Error.DuplicateNamed")
         {
-            message = string.Format(
-                System.Globalization.CultureInfo.CurrentCulture,
-                message,
-                existingChannelName ?? string.Empty);
+            message = LocalizedFormat.Format(_localization, key, existingChannelName ?? string.Empty);
         }
 
         ClearFieldErrors();

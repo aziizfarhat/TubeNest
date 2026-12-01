@@ -69,7 +69,7 @@ public sealed partial class ChannelViewModel : ViewModelBase
     /// <summary>Localized label for the favorite menu item, which switches with the state.</summary>
     public string FavoriteActionLabel => _localization?.Get(
         IsFavorite ? "Channel.RemoveFromFavorites" : "Channel.AddToFavorites")
-        ?? (IsFavorite ? "Remove from favorites" : "Add to favorites");
+        ?? string.Empty;
 
     /// <summary>Re-reads localized labels after a language change.</summary>
     public void RefreshLocalizedText() => OnPropertyChanged(nameof(FavoriteActionLabel));

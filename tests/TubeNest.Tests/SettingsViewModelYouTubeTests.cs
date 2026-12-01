@@ -22,6 +22,7 @@ public class SettingsViewModelYouTubeTests
         return new SettingsViewModel(
             localization ?? TestData.CreateLocalization(),
             new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
             settings ?? new RecordingSettingsService(),
             secrets ?? new InMemorySecretsStore(),
             youtube ?? new FakeYouTubeService());
@@ -190,6 +191,23 @@ public class SettingsViewModelYouTubeTests
         localization.SetLanguage("fr");
 
         Assert.Contains("Non configurée", viewModel.ApiStatusText);
+    }
+
+    [Fact]
+    public async Task Api_error_message_follows_the_active_language()
+    {
+        var localization = TestData.CreateLocalization();
+        var youtube = new FakeYouTubeService(
+            testFailure: new YouTubeApiException(YouTubeApiFailure.InvalidKey, "bad"));
+        var viewModel = Create(youtube: youtube, localization: localization);
+        viewModel.ApiKey = "k";
+
+        await viewModel.TestApiKeyCommand.ExecuteAsync(null);
+        Assert.Contains("invalid", viewModel.ApiErrorMessage, StringComparison.OrdinalIgnoreCase);
+
+        localization.SetLanguage("fr");
+
+        Assert.Contains("invalide", viewModel.ApiErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Notifications;
+using TubeNest.Services.Platform;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
 using TubeNest.Views;
@@ -51,7 +52,8 @@ public static class CompositionRoot
         ApplyStartupSettings(
             provider.GetRequiredService<ISettingsService>().Current,
             provider.GetRequiredService<ILocalizationService>(),
-            provider.GetRequiredService<IThemeService>());
+            provider.GetRequiredService<IThemeService>(),
+            provider.GetRequiredService<IAccentService>());
 
         // A channel whose category disappeared (for example after a hand-edited file) is
         // shown as Uncategorized instead of becoming invisible. The bad file stays available.
@@ -100,6 +102,11 @@ public static class CompositionRoot
 
         services.AddSingleton<IThemeApplier, AvaloniaThemeApplier>();
         services.AddSingleton<IThemeService, ThemeService>();
+        services.AddSingleton<IAccentApplier, AvaloniaAccentApplier>();
+        services.AddSingleton<IAccentService, AccentService>();
+        services.AddSingleton<IWindowTitleBarTheme>(_ => OperatingSystem.IsWindows()
+            ? new WindowsWindowTitleBarTheme()
+            : new NullWindowTitleBarTheme());
 
         services.AddSingleton<ICategoryStore>(_ => categoryStore);
         services.AddSingleton(_ => categoryCatalog);
@@ -170,11 +177,12 @@ public static class CompositionRoot
         services.AddSingleton<MainWindow>();
     }
 
-    /// <summary>Restores the language and theme chosen during the previous session.</summary>
+    /// <summary>Restores the language, theme and accent chosen during the previous session.</summary>
     private static void ApplyStartupSettings(
         AppSettings settings,
         ILocalizationService localization,
-        IThemeService theme)
+        IThemeService theme,
+        IAccentService accent)
     {
         var language = localization.AvailableLanguages
             .FirstOrDefault(info => string.Equals(info.Code, settings.Language, StringComparison.OrdinalIgnoreCase));
@@ -187,6 +195,7 @@ public static class CompositionRoot
         }
 
         theme.Apply(Enum.IsDefined(settings.Theme) ? settings.Theme : AppTheme.System);
+        accent.Apply(settings.AccentColor);
     }
 
     /// <summary>True only in Debug builds, where fictional sample channels are loaded.</summary>

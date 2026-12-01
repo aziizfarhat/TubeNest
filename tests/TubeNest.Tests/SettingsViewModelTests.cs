@@ -11,7 +11,7 @@ public class SettingsViewModelTests
     {
         var localization = TestData.CreateLocalization();
         var theme = new ThemeService(new RecordingThemeApplier());
-        return (new SettingsViewModel(localization, theme, new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService()), localization, theme);
+        return (new SettingsViewModel(localization, theme, TestData.CreateAccent(), new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService()), localization, theme);
     }
 
     [Fact]
@@ -52,6 +52,7 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(
             TestData.CreateLocalization(),
             new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
             settings,
             new InMemorySecretsStore(),
             new FakeYouTubeService());
@@ -68,6 +69,7 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(
             TestData.CreateLocalization(),
             new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
             settings,
             new InMemorySecretsStore(),
             new FakeYouTubeService());
@@ -90,7 +92,7 @@ public class SettingsViewModelTests
         var theme = new ThemeService(new RecordingThemeApplier());
         theme.Apply(AppTheme.Dark);
 
-        var viewModel = new SettingsViewModel(localization, theme, settings, new InMemorySecretsStore(), new FakeYouTubeService());
+        var viewModel = new SettingsViewModel(localization, theme, TestData.CreateAccent(), settings, new InMemorySecretsStore(), new FakeYouTubeService());
 
         Assert.Equal("fr", viewModel.SelectedLanguage?.Code);
         Assert.Equal(AppTheme.Dark, viewModel.SelectedTheme?.Theme);
@@ -105,7 +107,7 @@ public class SettingsViewModelTests
         var theme = new ThemeService(new RecordingThemeApplier());
         theme.Apply(AppTheme.Dark);
 
-        var viewModel = new SettingsViewModel(localization, theme, new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService());
+        var viewModel = new SettingsViewModel(localization, theme, TestData.CreateAccent(), new RecordingSettingsService(), new InMemorySecretsStore(), new FakeYouTubeService());
 
         Assert.Equal(AppTheme.Dark, viewModel.SelectedTheme?.Theme);
     }
@@ -142,6 +144,119 @@ public class SettingsViewModelTests
         var (viewModel, _, _) = Create();
 
         Assert.Equal("0.1.0", viewModel.Version);
+    }
+
+    private static SettingsViewModel CreateWithAccent(
+        RecordingAccentApplier applier,
+        RecordingSettingsService? settings = null,
+        LocalizationService? localization = null,
+        ThemeService? theme = null,
+        AccentService? accent = null)
+    {
+        return new SettingsViewModel(
+            localization ?? TestData.CreateLocalization(),
+            theme ?? new ThemeService(new RecordingThemeApplier()),
+            accent ?? new AccentService(applier),
+            settings ?? new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+    }
+
+    [Fact]
+    public void Accent_presets_are_offered_with_localized_names()
+    {
+        var viewModel = CreateWithAccent(new RecordingAccentApplier());
+
+        Assert.Equal(AccentPresetCatalog.All.Count, viewModel.AccentPresets.Count);
+        Assert.Equal("#6C5CE7", viewModel.AccentPresets[0].Hex);
+        Assert.Equal("Violet", viewModel.AccentPresets[0].Label.Value);
+        Assert.False(viewModel.AccentPresets[0].IsSelected);
+    }
+
+    [Fact]
+    public void Selecting_a_preset_applies_and_persists_it()
+    {
+        var applier = new RecordingAccentApplier();
+        var settings = new RecordingSettingsService();
+        var viewModel = CreateWithAccent(applier, settings);
+        var blue = viewModel.AccentPresets.Single(option => option.Hex == "#2563EB");
+
+        viewModel.SelectAccentCommand.Execute(blue);
+
+        Assert.Equal("#2563EB", settings.Current.AccentColor);
+        Assert.Equal("#2563EB", AccentColorParser.ToHex(applier.Last!.Accent));
+        Assert.True(blue.IsSelected);
+        Assert.False(viewModel.HasAccentError);
+        Assert.Equal("#2563EB", viewModel.AccentHexInput);
+    }
+
+    [Fact]
+    public void A_custom_hex_value_is_normalized_and_persisted()
+    {
+        var applier = new RecordingAccentApplier();
+        var settings = new RecordingSettingsService();
+        var viewModel = CreateWithAccent(applier, settings);
+        viewModel.AccentHexInput = "  #123456 ";
+
+        viewModel.ApplyCustomAccentCommand.Execute(null);
+
+        Assert.Equal("#123456", settings.Current.AccentColor);
+        Assert.Equal("#123456", viewModel.AccentHexInput);
+        Assert.False(viewModel.HasAccentError);
+        Assert.All(viewModel.AccentPresets, option => Assert.False(option.IsSelected));
+    }
+
+    [Fact]
+    public void An_invalid_custom_value_reports_a_localized_error_and_changes_nothing()
+    {
+        var applier = new RecordingAccentApplier();
+        var settings = new RecordingSettingsService();
+        var localization = TestData.CreateLocalization();
+        var viewModel = CreateWithAccent(applier, settings, localization);
+        viewModel.AccentHexInput = "not-a-color";
+
+        viewModel.ApplyCustomAccentCommand.Execute(null);
+
+        Assert.True(viewModel.HasAccentError);
+        Assert.Contains("#RRGGBB", viewModel.AccentError);
+        Assert.Empty(applier.Applied);
+        Assert.Null(settings.Current.AccentColor);
+
+        localization.SetLanguage("fr");
+
+        Assert.Contains("#RRGGBB", viewModel.AccentError);
+        Assert.Contains("Utilisez", viewModel.AccentError);
+    }
+
+    [Fact]
+    public void Reset_removes_the_accent_and_persists_the_default()
+    {
+        var applier = new RecordingAccentApplier();
+        var settings = new RecordingSettingsService(new AppSettings { AccentColor = "#16A34A" });
+        var accent = new AccentService(applier);
+        accent.Apply("#16A34A");
+        var viewModel = CreateWithAccent(applier, settings, accent: accent);
+        var green = viewModel.AccentPresets.Single(option => option.Hex == "#16A34A");
+        Assert.True(green.IsSelected);
+
+        viewModel.ResetAccentCommand.Execute(null);
+
+        Assert.Null(settings.Current.AccentColor);
+        Assert.Equal(1, applier.Resets);
+        Assert.All(viewModel.AccentPresets, option => Assert.False(option.IsSelected));
+        Assert.Equal(string.Empty, viewModel.AccentHexInput);
+    }
+
+    [Fact]
+    public void A_stored_accent_is_preselected_without_rewriting_settings()
+    {
+        var settings = new RecordingSettingsService(new AppSettings { AccentColor = "#E11D48" });
+
+        var viewModel = CreateWithAccent(new RecordingAccentApplier(), settings);
+
+        Assert.Equal("#E11D48", viewModel.AccentHexInput);
+        Assert.True(viewModel.AccentPresets.Single(option => option.Hex == "#E11D48").IsSelected);
+        Assert.Equal(0, settings.UpdateCount);
     }
 }
 

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TubeNest.Models;
@@ -66,10 +65,7 @@ public sealed partial class CategoryDeleteViewModel : ViewModelBase
 
     public bool HasChannels => ChannelCount > 0;
 
-    public string Title => string.Format(
-        CultureInfo.CurrentCulture,
-        _localization.Get("Category.DeleteTitle"),
-        CategoryName);
+    public string Title => LocalizedFormat.Format(_localization, "Category.DeleteTitle", CategoryName);
 
     public string Summary
     {
@@ -82,7 +78,7 @@ public sealed partial class CategoryDeleteViewModel : ViewModelBase
                 _ => "Category.DeleteChannels.Other",
             };
 
-            return string.Format(CultureInfo.CurrentCulture, _localization.Get(key), ChannelCount);
+            return LocalizedFormat.Format(_localization, key, ChannelCount);
         }
     }
 

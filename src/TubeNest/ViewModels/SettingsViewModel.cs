@@ -37,6 +37,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly ILocalizationService _localization;
     private readonly IThemeService _theme;
+    private readonly IAccentService _accent;
     private readonly ISettingsService _settings;
     private readonly ISecretsStore _secrets;
     private readonly IYouTubeService _youtube;
@@ -61,20 +62,31 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private YouTubeApiStatus _apiStatus;
 
     [ObservableProperty]
-    private string _apiErrorMessage = string.Empty;
+    private bool _isApiBusy;
+
+    /// <summary>The custom accent currently typed in the hex field.</summary>
+    [ObservableProperty]
+    private string _accentHexInput = string.Empty;
 
     [ObservableProperty]
-    private bool _isApiBusy;
+    private bool _hasAccentError;
+
+    [ObservableProperty]
+    private string _accentError = string.Empty;
+
+    private string? _apiErrorKey;
 
     public SettingsViewModel(
         ILocalizationService localization,
         IThemeService theme,
+        IAccentService accent,
         ISettingsService settings,
         ISecretsStore secrets,
         IYouTubeService youtube)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _theme = theme ?? throw new ArgumentNullException(nameof(theme));
+        _accent = accent ?? throw new ArgumentNullException(nameof(accent));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
         _youtube = youtube ?? throw new ArgumentNullException(nameof(youtube));
@@ -90,10 +102,22 @@ public sealed partial class SettingsViewModel : ViewModelBase
             new ThemeOption(AppTheme.Dark, localization["Theme.Dark"]),
         };
 
+        AccentPresets = AccentPresetCatalog.All
+            .Select(preset => new AccentOption(preset, localization[preset.NameKey], SelectAccentCommand))
+            .ToArray();
+
         // Assign the backing fields so construction does not re-apply settings.
         _selectedLanguage = Languages.FirstOrDefault(option => option.Code == localization.CurrentLanguage)
             ?? Languages.FirstOrDefault();
         _selectedTheme = Themes.First(option => option.Theme == theme.Current);
+
+        var initialAccent = accent.Current ?? settings.Current.AccentColor;
+        if (initialAccent is not null && AccentColorParser.TryParse(initialAccent, out var initialColor))
+        {
+            var normalized = AccentColorParser.ToHex(initialColor);
+            AccentHexInput = normalized;
+            UpdateAccentSelection(normalized);
+        }
 
         Version = AppInfo.Version;
 
@@ -107,6 +131,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public IReadOnlyList<ThemeOption> Themes { get; }
 
+    public IReadOnlyList<AccentOption> AccentPresets { get; }
+
     public string Version { get; }
 
     /// <summary>Localized status line shown under the key field.</summary>
@@ -117,6 +143,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
         YouTubeApiStatus.Working => "Settings.YouTube.Status.Working",
         _ => "Settings.YouTube.Status.Error",
     });
+
+    /// <summary>
+    /// Last API failure, resolved on every read so it follows the active language instead of
+    /// caching a translated string.
+    /// </summary>
+    public string ApiErrorMessage =>
+        _apiErrorKey is null ? string.Empty : _localization.Get(_apiErrorKey);
 
     /// <summary>True while a save or connection test is running.</summary>
     public bool CanEditApiKey => !IsApiBusy;
@@ -157,6 +190,16 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _settings.Update(current => current with { Theme = value.Theme });
     }
 
+    partial void OnAccentHexInputChanged(string value)
+    {
+        // Typing invalidates the previous error so the message is not left over from a
+        // different attempt.
+        if (HasAccentError)
+        {
+            ClearAccentError();
+        }
+    }
+
     partial void OnApiKeyChanged(string value) => RaiseApiCommandState();
 
     partial void OnHasApiKeyChanged(bool value) => RaiseApiCommandState();
@@ -172,7 +215,81 @@ public sealed partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsApiStatusNeutral));
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(ApiStatusText));
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(ApiStatusText));
+        OnPropertyChanged(nameof(ApiErrorMessage));
+
+        if (HasAccentError)
+        {
+            AccentError = _localization.Get("Settings.Accent.Invalid");
+        }
+    }
+
+    /// <summary>Applies one of the swatches shown in the appearance section.</summary>
+    [RelayCommand]
+    private void SelectAccent(AccentOption? option)
+    {
+        if (option is not null)
+        {
+            ApplyAccent(option.Hex);
+        }
+    }
+
+    /// <summary>Applies the value typed in the custom color field.</summary>
+    [RelayCommand]
+    private void ApplyCustomAccent()
+    {
+        if (!AccentColorParser.TryParse(AccentHexInput, out var color))
+        {
+            ShowAccentError();
+            return;
+        }
+
+        ApplyAccent(AccentColorParser.ToHex(color));
+    }
+
+    /// <summary>Restores the accent shipped with the theme.</summary>
+    [RelayCommand]
+    private void ResetAccent() => ApplyAccent(null);
+
+    private void ApplyAccent(string? accentHex)
+    {
+        try
+        {
+            _accent.Apply(accentHex);
+        }
+        catch (ArgumentException)
+        {
+            ShowAccentError();
+            return;
+        }
+
+        ClearAccentError();
+        AccentHexInput = _accent.Current ?? string.Empty;
+        UpdateAccentSelection(_accent.Current);
+        _settings.Update(current => current with { AccentColor = _accent.Current });
+    }
+
+    private void UpdateAccentSelection(string? accentHex)
+    {
+        foreach (var option in AccentPresets)
+        {
+            option.IsSelected = string.Equals(option.Hex, accentHex, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void ShowAccentError()
+    {
+        HasAccentError = true;
+        AccentError = _localization.Get("Settings.Accent.Invalid");
+    }
+
+    private void ClearAccentError()
+    {
+        HasAccentError = false;
+        AccentError = string.Empty;
+    }
 
     private void RaiseApiCommandState()
     {
@@ -194,7 +311,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         IsApiBusy = true;
         ApiStatus = YouTubeApiStatus.Working;
-        ApiErrorMessage = string.Empty;
+        SetApiError(null);
         try
         {
             await _secrets.SaveAsync(new AppSecrets { YoutubeApiKey = key }).ConfigureAwait(true);
@@ -205,7 +322,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ApiStatus = YouTubeApiStatus.Error;
-            ApiErrorMessage = _localization.Get("Settings.YouTube.Error.SaveFailed");
+            SetApiError("Settings.YouTube.Error.SaveFailed");
         }
         finally
         {
@@ -229,12 +346,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
             ApiKey = string.Empty;
             HasApiKey = false;
             ApiStatus = YouTubeApiStatus.NotConfigured;
-            ApiErrorMessage = string.Empty;
+            SetApiError(null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ApiStatus = YouTubeApiStatus.Error;
-            ApiErrorMessage = _localization.Get("Settings.YouTube.Error.SaveFailed");
+            SetApiError("Settings.YouTube.Error.SaveFailed");
         }
         finally
         {
@@ -256,18 +373,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         IsApiBusy = true;
         ApiStatus = YouTubeApiStatus.Working;
-        ApiErrorMessage = string.Empty;
+        SetApiError(null);
         try
         {
             var candidate = string.IsNullOrWhiteSpace(ApiKey) ? null : ApiKey.Trim();
             await _youtube.TestConnectionAsync(candidate).ConfigureAwait(true);
             ApiStatus = YouTubeApiStatus.Configured;
-            ApiErrorMessage = _localization.Get("Settings.YouTube.Status.Valid");
+            SetApiError("Settings.YouTube.Status.Valid");
         }
         catch (YouTubeApiException exception)
         {
             ApiStatus = YouTubeApiStatus.Error;
-            ApiErrorMessage = DescribeApiFailure(exception.Failure);
+            SetApiError(ApiFailureKey(exception.Failure));
         }
         finally
         {
@@ -275,7 +392,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    private string DescribeApiFailure(YouTubeApiFailure failure) => _localization.Get(failure switch
+    private void SetApiError(string? key)
+    {
+        _apiErrorKey = key;
+        OnPropertyChanged(nameof(ApiErrorMessage));
+    }
+
+    private static string ApiFailureKey(YouTubeApiFailure failure) => failure switch
     {
         YouTubeApiFailure.NotConfigured => "Settings.YouTube.Error.NotConfigured",
         YouTubeApiFailure.InvalidKey => "Settings.YouTube.Error.InvalidKey",
@@ -286,5 +409,5 @@ public sealed partial class SettingsViewModel : ViewModelBase
         YouTubeApiFailure.Timeout => "Settings.YouTube.Error.Timeout",
         YouTubeApiFailure.NetworkFailure => "Settings.YouTube.Error.Network",
         _ => "Settings.YouTube.Error.Unexpected",
-    });
+    };
 }

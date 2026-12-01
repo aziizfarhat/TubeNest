@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TubeNest.Models;
@@ -41,10 +40,7 @@ public sealed partial class ChannelDeleteViewModel : ViewModelBase
 
     public string Url { get; }
 
-    public string Title => string.Format(
-        CultureInfo.CurrentCulture,
-        _localization.Get("Channel.DeleteTitle"),
-        ChannelName);
+    public string Title => LocalizedFormat.Format(_localization, "Channel.DeleteTitle", ChannelName);
 
     public string Warning => _localization.Get("Channel.DeleteWarning");
 

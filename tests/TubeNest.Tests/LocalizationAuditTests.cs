@@ -1,0 +1,263 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using TubeNest.Infrastructure;
+using TubeNest.Services.Localization;
+
+namespace TubeNest.Tests;
+
+/// <summary>
+/// Guards the resource catalogs and the UI source files against the two failure modes that are
+/// invisible at runtime: a translation that silently falls back to English, and a hardcoded
+/// string or color that never follows the theme or the language.
+/// </summary>
+public class LocalizationAuditTests
+{
+    private static readonly Regex PlaceholderPattern = new(@"\{\d+\}", RegexOptions.Compiled);
+
+    private static readonly Regex XamlKeyPattern = new(
+        @"\{loc:Tr\s+([A-Za-z0-9_.]+)\s*\}",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CodeKeyPattern = new(
+        @"""([A-Z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)""",
+        RegexOptions.Compiled);
+
+    private static readonly Regex XamlTextPattern = new(
+        @"\b(Text|Content|Header|Title|Watermark|PlaceholderText|ToolTip\.Tip)=""([^""]*)""",
+        RegexOptions.Compiled);
+
+    private static readonly Regex StringLiteralPattern = new(
+        @"""([^""\r\n]*)""",
+        RegexOptions.Compiled);
+
+    private static readonly Regex ColorLiteralPattern = new(
+        @"#[0-9A-Fa-f]{6,8}\b",
+        RegexOptions.Compiled);
+
+    /// <summary>The only text literal allowed outside the catalogs: the help icon in the editor.</summary>
+    private static readonly HashSet<(string File, string Attribute, string Value)> AllowedLiterals = new()
+    {
+        ("ChannelEditorDialog.axaml", "Text", "?"),
+    };
+
+    /// <summary>
+    /// The only source file allowed to contain color literals: the curated swatch catalog.
+    /// Applied token values are derived from these and published through the theme resources.
+    /// </summary>
+    private static readonly HashSet<string> AllowedColorFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AccentPresets.cs",
+        "CategoryColors.cs",
+    };
+
+    [Fact]
+    public void Placeholders_match_between_every_language_and_english()
+    {
+        var catalogs = LoadCatalogs();
+        var english = catalogs.Single(catalog => catalog.Info.Code == "en");
+
+        foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
+        {
+            foreach (var entry in english.Strings)
+            {
+                Assert.True(
+                    catalog.Strings.TryGetValue(entry.Key, out var translation),
+                    $"{catalog.Info.Code} is missing '{entry.Key}'.");
+
+                var expected = PlaceholderPattern.Matches(entry.Value)
+                    .Select(match => match.Value)
+                    .ToArray();
+                var actual = PlaceholderPattern.Matches(translation!)
+                    .Select(match => match.Value)
+                    .ToArray();
+
+                Assert.True(
+                    expected.SequenceEqual(actual),
+                    $"{catalog.Info.Code} '{entry.Key}' uses [{string.Join(", ", actual)}] but English uses [{string.Join(", ", expected)}].");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_key_referenced_in_xaml_exists_in_english()
+    {
+        var english = EnglishKeys();
+        var missing = new List<string>();
+
+        foreach (var file in SourceFiles("*.axaml"))
+        {
+            var text = File.ReadAllText(file);
+            foreach (Match match in XamlKeyPattern.Matches(text))
+            {
+                var key = match.Groups[1].Value;
+                if (!english.Contains(key))
+                {
+                    missing.Add($"{Relative(file)} -> {key}");
+                }
+            }
+        }
+
+        Assert.True(missing.Count == 0, "Unknown XAML keys:" + Environment.NewLine + string.Join(Environment.NewLine, missing));
+    }
+
+    [Fact]
+    public void Every_key_literal_in_code_exists_in_english()
+    {
+        var english = EnglishKeys();
+        var missing = new List<string>();
+
+        foreach (var file in SourceFiles("*.cs"))
+        {
+            var text = StripDocumentationComments(File.ReadAllText(file));
+            foreach (Match match in CodeKeyPattern.Matches(text))
+            {
+                var key = match.Groups[1].Value;
+                if (!english.Contains(key))
+                {
+                    missing.Add($"{Relative(file)} -> {key}");
+                }
+            }
+        }
+
+        Assert.True(missing.Count == 0, "Unknown code keys:" + Environment.NewLine + string.Join(Environment.NewLine, missing));
+    }
+
+    [Fact]
+    public void Xaml_contains_no_hardcoded_ui_strings_outside_the_allow_list()
+    {
+        var offenders = new List<string>();
+
+        foreach (var file in SourceFiles("*.axaml"))
+        {
+            var name = Path.GetFileName(file);
+            foreach (Match match in XamlTextPattern.Matches(File.ReadAllText(file)))
+            {
+                var attribute = match.Groups[1].Value;
+                var value = match.Groups[2].Value;
+
+                if (value.Length == 0 || value.StartsWith('{'))
+                {
+                    continue;
+                }
+
+                if (AllowedLiterals.Contains((name, attribute, value)))
+                {
+                    continue;
+                }
+
+                offenders.Add($"{Relative(file)} -> {attribute}=\"{value}\"");
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Hardcoded UI text (use {loc:Tr} instead):" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void View_code_contains_no_hardcoded_ui_strings()
+    {
+        var offenders = new List<string>();
+        var viewsDirectory = Path.Combine(RepositoryRoot(), "src", "TubeNest", "Views");
+
+        foreach (var file in Directory.EnumerateFiles(viewsDirectory, "*.cs", SearchOption.AllDirectories))
+        {
+            var lines = File.ReadAllLines(file)
+                .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
+
+            foreach (var line in lines)
+            {
+                foreach (Match match in StringLiteralPattern.Matches(line))
+                {
+                    var value = match.Groups[1].Value;
+                    if (value.Any(char.IsLetter) && value.Any(char.IsWhiteSpace))
+                    {
+                        offenders.Add($"{Relative(file)} -> \"{value}\"");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Hardcoded UI text in view code:" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void Colors_only_live_in_the_token_dictionary()
+    {
+        var offenders = new List<string>();
+
+        foreach (var file in SourceFiles("*.axaml"))
+        {
+            if (string.Equals(Path.GetFileName(file), "Tokens.axaml", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (Match match in ColorLiteralPattern.Matches(File.ReadAllText(file)))
+            {
+                offenders.Add($"{Relative(file)} -> {match.Value}");
+            }
+        }
+
+        foreach (var file in SourceFiles("*.cs"))
+        {
+            if (AllowedColorFiles.Contains(Path.GetFileName(file)))
+            {
+                continue;
+            }
+
+            var text = StripDocumentationComments(File.ReadAllText(file));
+            foreach (Match match in ColorLiteralPattern.Matches(text))
+            {
+                offenders.Add($"{Relative(file)} -> {match.Value}");
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Color literals belong in Tokens.axaml:" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+    }
+
+    private static IReadOnlyList<LanguageCatalog> LoadCatalogs() =>
+        LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly);
+
+    private static HashSet<string> EnglishKeys()
+    {
+        var english = LoadCatalogs().Single(catalog => catalog.Info.Code == "en");
+        return english.Strings.Keys.ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> SourceFiles(string pattern)
+    {
+        var source = Path.Combine(RepositoryRoot(), "src", "TubeNest");
+        return Directory.EnumerateFiles(source, pattern, SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string StripDocumentationComments(string text) =>
+        string.Join(
+            Environment.NewLine,
+            text.Split('\n').Where(line => !line.TrimStart().StartsWith("///", StringComparison.Ordinal)));
+
+    private static string Relative(string file) =>
+        Path.GetRelativePath(RepositoryRoot(), file);
+
+    private static string RepositoryRoot([CallerFilePath] string caller = "")
+    {
+        var directory = new DirectoryInfo(Path.GetDirectoryName(caller)!);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "TubeNest.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate the repository root from the test source path.");
+    }
+}

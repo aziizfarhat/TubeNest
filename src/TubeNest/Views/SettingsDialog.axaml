@@ -73,6 +73,62 @@
 
                     <Border Classes="divider" />
 
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="h2" Text="{loc:Tr Settings.Accent}" />
+                        <TextBlock Classes="caption"
+                                   TextTrimming="None"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Tr Settings.AccentHint}" />
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <ItemsControl ItemsSource="{Binding AccentPresets}"
+                                          Margin="0,0,8,6">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AccentOption">
+                                        <Button Classes="accentSwatch"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Command="{Binding SelectCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{Binding Label.Value}"
+                                                AutomationProperties.Name="{Binding Label.Value}">
+                                            <Border Width="20"
+                                                    Height="20"
+                                                    CornerRadius="99"
+                                                    Background="{Binding Swatch}" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button Classes="secondary"
+                                    Margin="0,0,0,6"
+                                    Content="{loc:Tr Settings.Accent.Reset}"
+                                    Command="{Binding ResetAccentCommand}" />
+                        </WrapPanel>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding AccentHexInput, Mode=TwoWay}"
+                                     PlaceholderText="{loc:Tr Settings.Accent.CustomHint}" />
+                            <Button Grid.Column="1"
+                                    Classes="secondary"
+                                    Content="{loc:Tr Settings.Accent.Apply}"
+                                    Command="{Binding ApplyCustomAccentCommand}" />
+                        </Grid>
+
+                        <TextBlock Classes="error"
+                                   TextTrimming="None"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding AccentError}"
+                                   IsVisible="{Binding HasAccentError}" />
+                    </StackPanel>
+
+                    <Border Classes="divider" />
+
                     <!-- YouTube Data API -->
                     <StackPanel x:Name="YouTubeApiSection" Spacing="8">
                         <TextBlock Classes="h2" Text="{loc:Tr Settings.YouTube.Title}" />

@@ -47,7 +47,9 @@ public sealed class SettingsDocument
         {
             Language = string.IsNullOrWhiteSpace(Language) ? AppSettings.DefaultLanguage : Language.Trim(),
             Theme = ParseEnum(Theme, AppTheme.System),
-            AccentColor = IsValidAccentColor(AccentColor) ? AccentColor!.ToUpperInvariant() : null,
+            AccentColor = AccentColorParser.TryParse(AccentColor, out var accent)
+                ? AccentColorParser.ToHex(accent)
+                : null,
             DefaultView = ParseEnum(DefaultView, LibraryViewMode.Grid),
             CardSize = ParseEnum(CardSize, Models.CardSize.Medium),
             SortOption = ParseEnum(SortOption, ChannelSortOption.Personalized),
@@ -62,29 +64,5 @@ public sealed class SettingsDocument
                Enum.IsDefined(parsed)
             ? parsed
             : fallback;
-    }
-
-    private static bool IsValidAccentColor(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        var trimmed = value.Trim();
-        if (trimmed.Length != 7 || trimmed[0] != '#')
-        {
-            return false;
-        }
-
-        for (var index = 1; index < trimmed.Length; index++)
-        {
-            if (!char.IsAsciiHexDigit(trimmed[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }
