@@ -225,13 +225,13 @@ public class ShellTests
                 application.RequestedThemeVariant = variant;
                 Dispatcher.UIThread.RunJobs();
 
-                // The grid star is deliberately raised 3 px for optical alignment.
-                AssertActionRowCentres(shell.Window, "channelCard", starRaise: 3);
+                // The grid star is deliberately raised 2 px for optical alignment.
+                AssertActionRowCentres(shell.Window, "channelCard", starRaise: 2);
             }
 
             shell.Localization.SetLanguage("fr");
             Dispatcher.UIThread.RunJobs();
-            AssertActionRowCentres(shell.Window, "channelCard", starRaise: 3);
+            AssertActionRowCentres(shell.Window, "channelCard", starRaise: 2);
 
             shell.ViewModel.SetListViewCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();

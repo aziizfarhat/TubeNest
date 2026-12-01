@@ -362,9 +362,10 @@ public class ChannelDragDropTests
         Assert.NotNull(grip);
         Assert.True(grip!.IsVisible);
 
-        // 2-3 px from the card's top edge, counting the 1 px border.
+        // Deliberate visual choice: the grip sits 6 px from the card's outer top edge
+        // (1 px border + 5 px margin) and clears the highest icon below it by 21 px.
         var gripTop = grip.TranslatePoint(new Point(0, 0), card)!.Value.Y;
-        Assert.InRange(gripTop, 2, 3);
+        Assert.Equal(6d, gripTop, 1);
         Assert.InRange(grip.Bounds.Height, 2, 4);
 
         var gripBottom = gripTop + grip.Bounds.Height;
@@ -379,9 +380,7 @@ public class ChannelDragDropTests
             .ToArray();
 
         Assert.NotEmpty(iconTops);
-        Assert.True(
-            iconTops.Min() - gripBottom >= 4,
-            $"Grip bottom {gripBottom} is only {iconTops.Min() - gripBottom} px above the highest icon.");
+        Assert.Equal(21d, iconTops.Min() - gripBottom, 1);
     }
 
     [AvaloniaFact]

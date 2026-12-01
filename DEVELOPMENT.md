@@ -508,13 +508,15 @@ outside any target), so a `finally` block clears the visual feedback in every ca
 
 ### Phase 7 UI polish — third pass
 
-- [x] **Grid card favorite star**: raised 3 px with a `TranslateTransform` for optical alignment with
-      the Open and menu glyphs while keeping its 26 × 26 hit area. The alignment test now documents
-      the intentional 3 px offset (grid) versus the shared centre line (list).
+- [x] **Grid card favorite star**: raised 2 px with a `TranslateTransform` for optical alignment with
+      the Open and menu glyphs while keeping its 26 × 26 hit area. The alignment test documents the
+      intentional 2 px offset (grid) versus the shared centre line (list).
 - [x] **Grid drag grip spacing**: the card's own padding moved to an inner content `Grid` so the grip
-      sits 2 px inside the top edge while the content keeps its 16 px inset. The grip is a 3 px tall
-      pill (2–3 px from the inner top edge) and clears the highest icon by more than 4 px, still
-      visible only in Personalized sort, brighter on hover, with the same drag logic and cursor.
+      can sit near the top edge while the content keeps its 16 px inset. Final deliberate values: the
+      grip is a 3 px tall pill whose top is 6 px from the card's outer edge (1 px border + 5 px
+      margin, i.e. 5 px inside the border), and it clears the highest icon below it (the raised star)
+      by 21 px. It stays visible only in Personalized sort, brighter on hover, with the same drag
+      logic and cursor.
 - [x] **Minimize glyph centred**: the caption dash is now a 10 × 1 `Path` centred by the caption
       button's `VerticalContentAlignment=Center` (fixed in our `TubeNestCaptionButton` theme, not by
       replacing the system buttons). Verified against a real window with a Win32 `PrintWindow`

@@ -477,7 +477,7 @@
                                                                 VerticalAlignment="Bottom"
                                                                 IsVisible="{Binding ShowDropAfter}" />
                                                         <Border Classes="dragGrip"
-                                                                Margin="0,2,0,0"
+                                                                Margin="0,5,0,0"
                                                                 ToolTip.Tip="{Binding ReorderTooltip}"
                                                                 IsVisible="{Binding CanReorder}" />
                                                         <Grid RowDefinitions="Auto,*" Margin="16">
@@ -504,14 +504,14 @@
                                                                             Orientation="Horizontal"
                                                                             Spacing="2"
                                                                             VerticalAlignment="Center">
-                                                                    <!-- Star, open and menu share one 26x26 hit area. The star sits 3 px
+                                                                    <!-- Star, open and menu share one 26x26 hit area. The star sits 2 px
                                                                          higher for optical alignment with the other glyphs. -->
                                                                     <Button Classes="iconGhost favoriteStar"
                                                                             VerticalAlignment="Center"
                                                                             Command="{Binding ToggleFavoriteCommand}"
                                                                             ToolTip.Tip="{Binding FavoriteActionLabel}">
                                                                         <Button.RenderTransform>
-                                                                            <TranslateTransform Y="-3" />
+                                                                            <TranslateTransform Y="-2" />
                                                                         </Button.RenderTransform>
                                                                         <Panel Width="15" Height="15">
                                                                             <Path Width="15"
