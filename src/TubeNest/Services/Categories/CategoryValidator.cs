@@ -1,4 +1,5 @@
 using TubeNest.Models;
+using TubeNest.Services.Channels;
 
 namespace TubeNest.Services.Categories;
 
@@ -54,9 +55,11 @@ public static class CategoryValidator
     }
 
     /// <summary>
-    /// Checks a normalized draft against the catalog. Names are compared case-insensitively
-    /// against every base name and translation of every other category, so two categories can
-    /// never appear under the same name in one language.
+    /// Checks a normalized draft against the catalog. Names are compared case- and
+    /// accent-insensitively against every base name and translation of every other category, so
+    /// two categories can never appear under the same name in one language. A name that already
+    /// belonged to the category being edited is grandfathered, so a legacy custom category that
+    /// shares a name with a newer built-in can still be edited without silently being renamed.
     /// </summary>
     /// <param name="excludeCategoryId">The category being edited, if any.</param>
     public static CategoryValidationResult Validate(
@@ -99,6 +102,20 @@ public static class CategoryValidator
         var names = new List<string> { draft.BaseName };
         names.AddRange(draft.Translations.Values);
 
+        var grandfathered = new HashSet<string>(StringComparer.Ordinal);
+        if (excludeCategoryId is not null &&
+            catalog.FindById(excludeCategoryId) is { } edited)
+        {
+            foreach (var name in AllNames(edited))
+            {
+                var normalized = ChannelSearch.Normalize(name);
+                if (normalized.Length > 0)
+                {
+                    grandfathered.Add(normalized);
+                }
+            }
+        }
+
         foreach (var category in catalog.Categories)
         {
             if (excludeCategoryId is not null &&
@@ -107,7 +124,7 @@ public static class CategoryValidator
                 continue;
             }
 
-            if (NamesOverlap(names, category))
+            if (NamesOverlap(names, category, grandfathered))
             {
                 return CategoryValidationResult.Fail(CategoryValidationError.NameDuplicate);
             }
@@ -116,18 +133,30 @@ public static class CategoryValidator
         return CategoryValidationResult.Success;
     }
 
-    private static bool NamesOverlap(IEnumerable<string> names, Category category)
+    private static IEnumerable<string> AllNames(Category category) =>
+        new[] { category.BaseName }.Concat(category.Translations.Values);
+
+    private static bool NamesOverlap(
+        IEnumerable<string> names,
+        Category category,
+        HashSet<string> grandfathered)
     {
-        var existing = new[] { category.BaseName }.Concat(category.Translations.Values);
+        var existing = AllNames(category)
+            .Select(ChannelSearch.Normalize)
+            .Where(name => name.Length > 0)
+            .ToArray();
 
         foreach (var name in names)
         {
-            foreach (var other in existing)
+            var normalized = ChannelSearch.Normalize(name);
+            if (normalized.Length == 0 || grandfathered.Contains(normalized))
             {
-                if (string.Equals(name, other, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
+                continue;
+            }
+
+            if (existing.Contains(normalized, StringComparer.Ordinal))
+            {
+                return true;
             }
         }
 

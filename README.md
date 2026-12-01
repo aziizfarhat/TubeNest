@@ -1,5 +1,9 @@
 # TubeNest
 
+<p align="center">
+  <img src="src/TubeNest/Assets/logo_name.png" alt="TubeNest" width="220">
+</p>
+
 **Your Personal YouTube Channel Library** — version **0.1.0**
 
 TubeNest is a cross-platform desktop application for organising YouTube channels by topic.
@@ -22,7 +26,9 @@ and keep everything on your own machine.
 > adding, metadata refresh, and remote avatar caching with your own API key), instant search,
 > filters and sorting with a persisted personalized order, drag-and-drop reordering, and theme
 > and localization polish (custom accent colors, a native title bar that follows the theme on
-> Windows, and an automated localization audit). ZIP import/export and publishing profiles
+> Windows, and an automated localization audit). A small Phase 7 polish pass added two built-in
+> categories (20 in total), a pinned sidebar footer with a localized About window, a usable
+> application icon, and aligned card actions. ZIP import/export and publishing profiles
 > arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
@@ -39,7 +45,10 @@ and keep everything on your own machine.
 | Instant language switching (English / French) | Working |
 | Light / dark / system themes from theme resources | Working |
 | Centralized color tokens (no colors in views) | Working |
-| Sidebar navigation: all, favorites, built-in and custom categories, uncategorized | Working |
+| Sidebar navigation: all, favorites, 20 built-in and custom categories, uncategorized | Working |
+| Pinned sidebar footer with Settings and About | Working |
+| Localized About window (version, runtime, links, data folder, diagnostics) | Working |
+| Application logo, window icons and Windows executable icon | Working |
 | Live counts per navigation entry | Working |
 | Create, rename and delete custom categories | Working |
 | Optional category translations (English / French) with base-name fallback | Working |
@@ -74,7 +83,7 @@ and keep everything on your own machine.
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 748 tests |
+| Automated test suite (unit + headless UI) | Working, 762 tests |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
@@ -155,19 +164,21 @@ TubeNest.sln
 src/TubeNest/
   App.axaml(.cs)          application entry, resources and styles
   Program.cs              Avalonia bootstrap
-  Infrastructure/         composition root, app metadata
+  Assets/                 logo.png, logo_name.png, generated logo.ico
+  Infrastructure/         composition root, app metadata and repository URL
   Models/                 Channel, ChannelMetadata, Category, AppSettings, AppSecrets
   Persistence/            JSON stores, paths, safe writes, settings and library services
-  ViewModels/             main shell, navigation, channels, channel dialogs, settings
-  Views/                  MainWindow, SettingsDialog, category and channel dialogs
+  ViewModels/             main shell, navigation, channels, dialogs, settings, about
+  Views/                  MainWindow, AboutWindow, SettingsDialog, category and channel dialogs
   Services/Categories/    built-in categories, validation, catalog, manager
   Services/Channels/      library, URL parser, manager, avatar cache, YouTube API, load-or-seed factory
   Services/Localization/  catalogs, observable strings, {loc:Tr}
   Services/Themes/        theme mapping, accent palette/service/applier
-  Services/Platform/      native title-bar abstraction (Windows DWM + no-op)
+  Services/Platform/      title-bar abstraction and the shared URL/folder launcher
   Resources/Languages/    en.json, fr.json — embedded catalogs
   Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces)
   Helpers/                {loc:Tr} markup extension
+scripts/                  Generate-AppIcon.ps1 — regenerates logo.ico from logo.png
 tests/TubeNest.Tests/     xUnit v3 tests, including headless UI tests
 docs/                     architecture notes and screenshots
 ```
@@ -200,6 +211,10 @@ No telemetry is sent anywhere. When the YouTube Data API is used, it is with **y
 key, stored in a separate `secrets.json` that is never committed, exported or included in
 backups. A desktop API key cannot be fully secret; restrict the key in Google Cloud and monitor
 its quota.
+
+The About window's **Copy diagnostic info** action copies only the version, build configuration,
+.NET/Avalonia versions, operating system and data-folder path. It never reads `secrets.json` or
+the API key.
 
 ## Documentation
 

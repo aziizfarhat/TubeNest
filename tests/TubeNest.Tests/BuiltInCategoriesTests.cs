@@ -5,12 +5,40 @@ namespace TubeNest.Tests;
 public class BuiltInCategoriesTests
 {
     [Fact]
-    public void Provides_the_eighteen_built_in_categories()
+    public void Provides_the_twenty_built_in_categories()
     {
         var categories = BuiltInCategories.Create();
 
-        Assert.Equal(18, categories.Count);
+        Assert.Equal(20, categories.Count);
         Assert.All(categories, category => Assert.True(category.IsBuiltIn));
+    }
+
+    [Fact]
+    public void Cooking_and_tutorials_have_stable_ids_and_localized_names()
+    {
+        var categories = BuiltInCategories.Create();
+
+        var cooking = categories.Single(category => category.Id == BuiltInCategories.CookingId);
+        Assert.Equal("Cooking", cooking.GetDisplayName("en"));
+        Assert.Equal("Cuisine", cooking.GetDisplayName("fr"));
+        Assert.Equal("pot", cooking.Icon);
+
+        var tutorials = categories.Single(category => category.Id == BuiltInCategories.TutorialsId);
+        Assert.Equal("Tutorials", tutorials.GetDisplayName("en"));
+        Assert.Equal("Tutoriels", tutorials.GetDisplayName("fr"));
+        Assert.Equal("graduation", tutorials.Icon);
+    }
+
+    [Fact]
+    public void Every_built_in_has_a_known_icon_and_a_distinct_palette_color()
+    {
+        var categories = BuiltInCategories.Create();
+
+        Assert.All(categories, category => Assert.True(CategoryIcons.IsKnown(category.Icon), category.Id));
+        Assert.All(categories, category => Assert.NotNull(category.Color));
+        Assert.Equal(
+            categories.Count,
+            categories.Select(category => category.Color).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
     [Fact]

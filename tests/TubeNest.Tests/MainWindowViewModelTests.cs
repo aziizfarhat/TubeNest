@@ -504,7 +504,7 @@ public class MainWindowViewModelTests
 
         Assert.True(catalog.Add(new Category { Id = "custom-new", BaseName = "New topic" }));
 
-        Assert.Equal(20, viewModel.Categories.Count);
+        Assert.Equal(22, viewModel.Categories.Count);
         Assert.Equal("custom-new", viewModel.Categories[^2].CategoryId);
         Assert.Equal(BuiltInCategories.GamingId, viewModel.SelectedNavigation.CategoryId);
         Assert.True(Category(viewModel, BuiltInCategories.GamingId).IsSelected);

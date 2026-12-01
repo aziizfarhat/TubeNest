@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -27,6 +26,7 @@ public partial class MainWindow : Window
     private const double DragThreshold = 6;
 
     private readonly SettingsViewModel? _settings;
+    private readonly AboutViewModel? _about;
     private readonly CategoryManager? _categoryManager;
     private readonly ILocalizationService? _localization;
     private readonly ChannelManager? _channelManager;
@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private readonly IWindowTitleBarTheme? _titleBarTheme;
 
     private bool _isSettingsOpen;
+    private bool _isAboutOpen;
     private bool _isCategoryDialogOpen;
     private bool _isChannelDialogOpen;
 
@@ -84,10 +85,12 @@ public partial class MainWindow : Window
         ChannelManager? channelManager,
         IAvatarImageProvider? avatars,
         IYouTubeService? youtube = null,
-        IWindowTitleBarTheme? titleBarTheme = null)
+        IWindowTitleBarTheme? titleBarTheme = null,
+        AboutViewModel? about = null)
         : this()
     {
         _settings = settings;
+        _about = about;
         _categoryManager = categoryManager;
         _localization = localization;
         _channelManager = channelManager;
@@ -105,6 +108,7 @@ public partial class MainWindow : Window
         }
 
         viewModel.SettingsRequested += OnSettingsRequested;
+        viewModel.AboutRequested += OnAboutRequested;
         viewModel.AddCategoryRequested += OnAddCategoryRequested;
         viewModel.EditCategoryRequested += OnEditCategoryRequested;
         viewModel.DeleteCategoryRequested += OnDeleteCategoryRequested;
@@ -138,6 +142,7 @@ public partial class MainWindow : Window
         }
 
         viewModel.SettingsRequested -= OnSettingsRequested;
+        viewModel.AboutRequested -= OnAboutRequested;
         viewModel.AddCategoryRequested -= OnAddCategoryRequested;
         viewModel.EditCategoryRequested -= OnEditCategoryRequested;
         viewModel.DeleteCategoryRequested -= OnDeleteCategoryRequested;
@@ -165,6 +170,24 @@ public partial class MainWindow : Window
         finally
         {
             _isSettingsOpen = false;
+        }
+    }
+
+    private async void OnAboutRequested(object? sender, EventArgs e)
+    {
+        if (_about is null || _isAboutOpen)
+        {
+            return;
+        }
+
+        _isAboutOpen = true;
+        try
+        {
+            await new AboutWindow(_about).ShowDialog(this);
+        }
+        finally
+        {
+            _isAboutOpen = false;
         }
     }
 
@@ -354,25 +377,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Launches a channel URL; overridable so tests never open a real browser.</summary>
-    protected virtual async Task LaunchChannelUriAsync(Uri uri)
-    {
-        try
-        {
-            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
-            if (launcher is not null)
-            {
-                await launcher.LaunchUriAsync(uri);
-                return;
-            }
-
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                                              or InvalidOperationException or NotSupportedException)
-        {
-            // A missing browser must never crash the shell.
-        }
-    }
+    protected virtual Task LaunchChannelUriAsync(Uri uri) =>
+        ExternalLauncher.LaunchUriAsync(TopLevel.GetTopLevel(this), uri);
 
     private async void OnCopyChannelUrlRequested(object? sender, ChannelRequestedEventArgs e)
     {

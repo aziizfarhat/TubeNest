@@ -160,6 +160,8 @@ public static class CompositionRoot
             provider.GetRequiredService<AvatarCache>(),
             provider.GetRequiredService<Func<HttpClient>>()));
 
+        services.AddSingleton(paths);
+        services.AddSingleton<AboutViewModel>();
         services.AddSingleton<SettingsViewModel>();
 
         services.AddSingleton<INotificationScheduler>(SystemNotificationScheduler.Instance);

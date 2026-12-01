@@ -4,6 +4,7 @@
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.CategoryDeleteDialog"
         x:DataType="vm:CategoryDeleteViewModel"
+        Icon="/Assets/logo.png"
         Title="{Binding Title}"
         Width="540"
         Height="380"

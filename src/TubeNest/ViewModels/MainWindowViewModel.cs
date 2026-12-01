@@ -131,6 +131,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Raised when the user asks to open the settings dialog.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Raised when the user asks to open the About window.</summary>
+    public event EventHandler? AboutRequested;
+
     /// <summary>Raised when the user clicks "Add channel".</summary>
     public event EventHandler? AddChannelRequested;
 
@@ -301,6 +304,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void OpenAbout() => AboutRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void AddChannel() => AddChannelRequested?.Invoke(this, EventArgs.Empty);

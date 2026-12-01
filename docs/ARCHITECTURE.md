@@ -120,17 +120,22 @@ other data catalog).
   color). Built-in names come from the language catalogs at display time.
 - **Startup merge and repair.** `CategoryStore` backs up unreadable or newer-schema files.
   `CategoryCatalogFactory` merges the stored order with the built-in set, drops unknown/duplicate
-  order IDs and unusable custom entries, appends anything missing, and reports that a repair
+  order IDs and unusable custom entries, inserts built-ins that a newer version added right after
+  the last built-in already present, and appends unmentioned customs. It reports that a repair
   happened so the original file is preserved. `CategoryConsistency` resets channel references to
   missing categories to Uncategorized (with a backup).
 - **Validation.** `CategoryValidator` normalizes and checks drafts: mandatory, trimmed, unique
-  base name; ≤ 60 characters for names and translations; known icon key; `#RRGGBB` color.
-  Translation fallback is current language → base name.
+  base name and translations, compared case- and accent-insensitively through
+  `ChannelSearch.Normalize`; ≤ 60 characters for names and translations; known icon key;
+  `#RRGGBB` color. A name that already
+  belonged to the category being edited is grandfathered, so a custom that predates a same-named
+  built-in stays editable. Translation fallback is current language → base name.
 - **Editing and deletion.** `CategoryManager` owns create/update/delete/reorder and an ordered
   save queue. Deleting a category asks where its channels go and reassigns them; channels are
   never deleted. Built-in categories expose no edit/delete command.
 - **Sidebar.** `MainWindowViewModel` rebuilds the category items when the catalog changes, keeping
-  the current selection where possible. Drag-and-drop uses a private data format with the stable
+  the current selection where possible. The category list scrolls inside the sidebar while the
+  Settings/About footer stays pinned. Drag-and-drop uses a private data format with the stable
   ID, a movement threshold and a visible drop indicator; All Channels, Favorites and Uncategorized
   are not reorderable.
 

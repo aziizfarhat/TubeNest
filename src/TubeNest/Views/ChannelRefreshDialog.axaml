@@ -4,6 +4,7 @@
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.ChannelRefreshDialog"
         x:DataType="vm:ChannelRefreshViewModel"
+        Icon="/Assets/logo.png"
         Title="{Binding Title}"
         Width="600"
         Height="520"

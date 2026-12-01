@@ -17,6 +17,7 @@
     "Nav.Categories": "CATÉGORIES",
     "Nav.Uncategorized": "Sans catégorie",
     "Nav.Settings": "Paramètres",
+    "Nav.About": "À propos",
 
     "Toolbar.SearchWatermark": "Rechercher une chaîne",
     "Toolbar.AddChannel": "Ajouter une chaîne",
@@ -254,6 +255,19 @@
     "Accent.Raspberry": "Framboise",
     "Accent.Pink": "Rose",
     "Accent.Slate": "Ardoise",
+
+    "About.Title": "À propos de TubeNest",
+    "About.BuildConfiguration": "Configuration de compilation",
+    "About.DotNet": ".NET",
+    "About.Avalonia": "Avalonia",
+    "About.OperatingSystem": "Système d'exploitation",
+    "About.DataFolder": "Dossier de données",
+    "About.Repository": "Dépôt GitHub",
+    "About.OpenDataFolder": "Ouvrir le dossier de données",
+    "About.CopyDiagnostics": "Copier les informations de diagnostic",
+    "About.Privacy": "Votre bibliothèque est stockée localement. La clé d'API YouTube est facultative et stockée uniquement sur cet ordinateur.",
+    "About.NonAffiliation": "TubeNest n'est ni affilié ni approuvé par YouTube ou Google.",
+    "About.Credits": "Développé avec Avalonia UI et .NET.",
 
     "Dev.SampleData": "Données d'exemple"
   }

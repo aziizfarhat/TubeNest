@@ -78,11 +78,43 @@ public static class CategoryCatalogFactory
             }
         }
 
-        // Append anything the stored order did not mention. On a missing file this is simply
-        // the built-in order; on a present file it is an inconsistency worth a backup.
+        // A new application version can ship additional built-ins. Insert the missing ones right
+        // after the last built-in already present, so the user's existing entries (including
+        // custom categories) keep their relative order and the new entries join the built-in block.
+        var missingBuiltIns = builtIns
+            .OrderBy(category => category.SortOrder)
+            .ThenBy(category => category.Id, StringComparer.Ordinal)
+            .Where(category => !seen.Contains(category.Id))
+            .ToArray();
+
+        if (missingBuiltIns.Length > 0)
+        {
+            var insertAt = 0;
+            for (var index = 0; index < order.Count; index++)
+            {
+                if (byId[order[index]].IsBuiltIn)
+                {
+                    insertAt = index + 1;
+                }
+            }
+
+            foreach (var builtIn in missingBuiltIns)
+            {
+                order.Insert(insertAt++, builtIn.Id);
+                seen.Add(builtIn.Id);
+            }
+
+            if (document is not null)
+            {
+                repaired = true;
+            }
+        }
+
+        // Custom entries the stored order did not mention are appended at the end. On a missing
+        // file there are none; on a present file this is an inconsistency worth a backup.
         foreach (var category in byId.Values
-                     .OrderBy(category => category.IsBuiltIn ? 0 : 1)
-                     .ThenBy(category => category.SortOrder)
+                     .Where(category => !category.IsBuiltIn)
+                     .OrderBy(category => category.SortOrder)
                      .ThenBy(category => category.Id, StringComparer.Ordinal))
         {
             if (seen.Add(category.Id))

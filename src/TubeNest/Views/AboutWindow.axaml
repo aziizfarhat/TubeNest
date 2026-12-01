@@ -1,0 +1,139 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.AboutWindow"
+        x:DataType="vm:AboutViewModel"
+        Icon="/Assets/logo.png"
+        Title="{loc:Tr About.Title}"
+        Width="520"
+        SizeToContent="Height"
+        MaxHeight="760"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30" Spacing="18">
+
+            <Image Source="/Assets/logo_name.png"
+                   Width="196"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Center" />
+
+            <StackPanel Spacing="4">
+                <TextBlock Classes="h1"
+                           HorizontalAlignment="Center"
+                           Text="{loc:Tr App.Name}" />
+                <TextBlock Classes="caption"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{loc:Tr App.Tagline}" />
+            </StackPanel>
+
+            <Border Classes="divider" />
+
+            <Grid ColumnDefinitions="Auto,*"
+                  RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                  ColumnSpacing="18"
+                  RowSpacing="8">
+
+                <TextBlock Grid.Row="0"
+                           Classes="caption"
+                           Text="{loc:Tr Common.Version}" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Version}" />
+
+                <TextBlock Grid.Row="1"
+                           Classes="caption"
+                           Text="{loc:Tr About.BuildConfiguration}" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding BuildConfiguration}" />
+
+                <TextBlock Grid.Row="2"
+                           Classes="caption"
+                           Text="{loc:Tr About.DotNet}" />
+                <TextBlock Grid.Row="2"
+                           Grid.Column="1"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{Binding DotNetVersion}" />
+
+                <TextBlock Grid.Row="3"
+                           Classes="caption"
+                           Text="{loc:Tr About.Avalonia}" />
+                <TextBlock Grid.Row="3"
+                           Grid.Column="1"
+                           Text="{Binding AvaloniaVersion}" />
+
+                <TextBlock Grid.Row="4"
+                           Classes="caption"
+                           Text="{loc:Tr About.OperatingSystem}" />
+                <TextBlock Grid.Row="4"
+                           Grid.Column="1"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{Binding OperatingSystem}" />
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="{loc:Tr About.DataFolder}" />
+                <Border Background="{DynamicResource SurfaceAltBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource RadiusSm}"
+                        Padding="12,9">
+                    <TextBlock Classes="caption"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{Binding DataDirectory}" />
+                </Border>
+            </StackPanel>
+
+            <WrapPanel Orientation="Horizontal">
+                <Button x:Name="RepositoryButton"
+                        Classes="primary"
+                        Margin="0,0,8,8"
+                        Content="{loc:Tr About.Repository}"
+                        Click="OnRepositoryClick" />
+                <Button x:Name="OpenDataFolderButton"
+                        Classes="secondary"
+                        Margin="0,0,8,8"
+                        Content="{loc:Tr About.OpenDataFolder}"
+                        Click="OnOpenDataFolderClick" />
+                <Button x:Name="CopyDiagnosticsButton"
+                        Classes="secondary"
+                        Margin="0,0,8,8"
+                        Content="{loc:Tr About.CopyDiagnostics}"
+                        Click="OnCopyDiagnosticsClick" />
+            </WrapPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{loc:Tr About.Privacy}" />
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{loc:Tr About.NonAffiliation}" />
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{loc:Tr About.Credits}" />
+            </StackPanel>
+
+            <Button Classes="secondary"
+                    HorizontalAlignment="Right"
+                    Content="{loc:Tr Common.Close}"
+                    Click="OnCloseClick" />
+
+        </StackPanel>
+    </ScrollViewer>
+
+</Window>

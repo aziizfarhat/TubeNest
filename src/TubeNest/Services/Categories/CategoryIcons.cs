@@ -37,6 +37,8 @@ public static class CategoryIcons
         new("star", "M12,2 L15,9 L22,10 L17,15 L18.5,22 L12,18.5 L5.5,22 L7,15 L2,10 L9,9 Z"),
         new("heart", "M12,21 C12,21 2,14.5 2,8.5 C2,5.5 4.5,3 7.5,3 C9.5,3 11.2,4.2 12,5.8 C12.8,4.2 14.5,3 16.5,3 C19.5,3 22,5.5 22,8.5 C22,14.5 12,21 12,21 Z"),
         new("folder", "M2,4 H9 L11,7 H22 V20 H2 Z"),
+        new("pot", "M4,10 H20 V15 C20,18.3 17.3,21 14,21 H10 C6.7,21 4,18.3 4,15 Z M2.5,10 H4 V13 H2.5 Z M20,10 H21.5 V13 H20 Z M6,8 H18 V10 H6 Z M11,5 H13 V8 H11 Z"),
+        new("graduation", "M12,2 L23,8 L12,14 L1,8 Z M5,10.5 L12,14 L19,10.5 V15.5 C19,17.9 15.9,20 12,20 C8.1,20 5,17.9 5,15.5 Z M21,8.5 H22 V14 H21 Z M21.5,14 A1.5,1.5 0 1 0 21.5,17 A1.5,1.5 0 1 0 21.5,14 Z"),
     };
 
     private static readonly Dictionary<string, CategoryIconDefinition> ByKey =
@@ -74,6 +76,8 @@ public static class CategoryIcons
         BuiltInCategories.DiyId => "tag",
         BuiltInCategories.NatureId => "leaf",
         BuiltInCategories.AnimalsId => "paw",
+        BuiltInCategories.CookingId => "pot",
+        BuiltInCategories.TutorialsId => "graduation",
         _ => DefaultKey,
     };
 }

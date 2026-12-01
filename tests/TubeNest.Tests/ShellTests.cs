@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -158,12 +159,128 @@ public class ShellTests
 
         var items = categories!.ItemsSource!.Cast<NavigationItemViewModel>().ToArray();
         Assert.Equal(viewModel.Categories.Count, items.Length);
-        Assert.Equal(19, items.Length);
+        Assert.Equal(21, items.Length);
         Assert.Equal("Gaming", items[0].DisplayName);
         Assert.Null(items[^1].CategoryId);
         Assert.Equal("Uncategorized", items[^1].DisplayName);
 
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Sidebar_footer_pins_settings_and_about_below_the_scrolling_categories()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", BuiltInCategories.CookingId));
+
+        var window = shell.Window;
+        var footer = window.FindControl<Border>("SidebarFooter");
+        var settings = window.FindControl<Button>("SettingsButton");
+        var about = window.FindControl<Button>("AboutButton");
+        var scroll = window.FindControl<ScrollViewer>("CategoriesScroll");
+        Assert.NotNull(footer);
+        Assert.NotNull(settings);
+        Assert.NotNull(about);
+        Assert.NotNull(scroll);
+
+        Assert.True(settings!.Bounds.Height > 0);
+        Assert.True(about!.Bounds.Height > 0);
+        Assert.Equal(ScrollBarVisibility.Auto, scroll!.VerticalScrollBarVisibility);
+        Assert.Same(shell.ViewModel.OpenAboutCommand, about.Command);
+
+        var footerTop = footer!.TranslatePoint(new Point(0, 0), window);
+        var scrollBottom = scroll.TranslatePoint(new Point(0, scroll.Bounds.Height), window);
+        Assert.NotNull(footerTop);
+        Assert.NotNull(scrollBottom);
+        Assert.True(
+            footerTop!.Value.Y >= scrollBottom!.Value.Y - 0.5,
+            "The footer must sit below the category viewport and stay pinned.");
+
+        foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            Assert.True(Application.Current!.TryGetResource("SidebarFooterBrush", variant, out var brush));
+            Assert.IsAssignableFrom<ISolidColorBrush>(brush);
+        }
+
+        var requested = 0;
+        shell.ViewModel.AboutRequested += (_, _) => requested++;
+        about.Command!.Execute(about.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, requested);
+    }
+
+    [AvaloniaFact]
+    public void Grid_and_list_action_icons_share_one_vertical_centre()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", favorite: true));
+        var application = Application.Current!;
+
+        try
+        {
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                application.RequestedThemeVariant = variant;
+                Dispatcher.UIThread.RunJobs();
+                AssertActionRowCentres(shell.Window, "channelCard");
+            }
+
+            shell.Localization.SetLanguage("fr");
+            Dispatcher.UIThread.RunJobs();
+            AssertActionRowCentres(shell.Window, "channelCard");
+
+            shell.ViewModel.SetListViewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            AssertActionRowCentres(shell.Window, "channelRow");
+        }
+        finally
+        {
+            application.RequestedThemeVariant = ThemeVariant.Default;
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void AssertActionRowCentres(Window window, string containerClass)
+    {
+        var container = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains(containerClass));
+
+        var controls = new Control[]
+        {
+            container.GetVisualDescendants()
+                .OfType<PathIcon>()
+                .Single(icon => icon.Classes.Contains("reorderGrip")),
+            container.GetVisualDescendants()
+                .OfType<PathIcon>()
+                .Single(icon => icon.Name == "FavoriteIndicator"),
+            container.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("channelOpen")),
+            container.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("channelMenu")),
+        };
+
+        var centres = controls
+            .Select(control => control.TranslatePoint(
+                new Point(control.Bounds.Width / 2, control.Bounds.Height / 2),
+                container))
+            .Select(point => point!.Value.Y)
+            .ToArray();
+
+        Assert.All(controls, control => Assert.True(control.Bounds.Width > 0 && control.Bounds.Height > 0));
+        Assert.All(centres, centre => Assert.InRange(centre, centres[0] - 0.5, centres[0] + 0.5));
+    }
+
+    [AvaloniaFact]
+    public void Main_window_uses_the_application_logo_as_its_icon()
+    {
+        using var shell = new ShellHost(isDevelopmentSeed: false);
+
+        Assert.NotNull(shell.Window.Icon);
     }
 
     [AvaloniaFact]

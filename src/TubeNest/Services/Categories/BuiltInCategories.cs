@@ -3,8 +3,8 @@ using TubeNest.Models;
 namespace TubeNest.Services.Categories;
 
 /// <summary>
-/// The 18 built-in categories. Their IDs are stable and must never change, because
-/// channels reference categories by ID only. Custom categories arrive in Phase 4.
+/// The 20 built-in categories. Their IDs are stable and must never change, because
+/// channels reference categories by ID only. Custom categories are merged on top.
 /// </summary>
 public static class BuiltInCategories
 {
@@ -26,30 +26,36 @@ public static class BuiltInCategories
     public const string DiyId = "diy";
     public const string NatureId = "nature";
     public const string AnimalsId = "animals";
+    public const string CookingId = "cooking";
+    public const string TutorialsId = "tutorials";
 
     /// <summary>Creates a fresh, ordered copy of the built-in categories.</summary>
     public static IReadOnlyList<Category> Create()
     {
+        // Each built-in gets its own color from the shared palette, so every sidebar entry shows
+        // the same kind of dot as a custom category. IDs, not colors, are the stable contract.
         return new List<Category>
         {
-            Build(GamingId, "Gaming", "Gaming", 0, "gamepad"),
-            Build(ArtificialIntelligenceId, "Artificial Intelligence", "Intelligence artificielle", 1, "sparkle"),
-            Build(ScienceId, "Science", "Science", 2, "flask"),
-            Build(TechnologyId, "Technology", "Technologie", 3, "chip"),
-            Build(PoliticsId, "Politics", "Politique", 4, "politics"),
-            Build(HistoryId, "History", "Histoire", 5, "history"),
-            Build(HumorId, "Humor", "Humour", 6, "smile"),
-            Build(DocumentariesId, "Documentaries", "Documentaires", 7, "film"),
-            Build(NewsId, "News", "Actualités", 8, "news"),
-            Build(MusicId, "Music", "Musique", 9, "music"),
-            Build(EducationId, "Education", "Éducation", 10, "book"),
-            Build(MiscellaneousId, "Miscellaneous", "Divers", 11, "compass"),
-            Build(ShowsId, "Shows", "Spectacles", 12, "play"),
-            Build(MangaAnimeId, "Manga / Anime", "Manga / Anime", 13, "brush"),
-            Build(ReligionId, "Religion", "Religion", 14, "religion"),
-            Build(DiyId, "DIY", "DIY / Bricolage", 15, "tag"),
-            Build(NatureId, "Nature", "Nature", 16, "leaf"),
-            Build(AnimalsId, "Animals", "Animaux", 17, "paw"),
+            Build(GamingId, "Gaming", "Gaming", 0, "gamepad", CategoryColors.Palette[0]),
+            Build(ArtificialIntelligenceId, "Artificial Intelligence", "Intelligence artificielle", 1, "sparkle", CategoryColors.Palette[10]),
+            Build(ScienceId, "Science", "Science", 2, "flask", CategoryColors.Palette[2]),
+            Build(TechnologyId, "Technology", "Technologie", 3, "chip", CategoryColors.Palette[17]),
+            Build(PoliticsId, "Politics", "Politique", 4, "politics", CategoryColors.Palette[11]),
+            Build(HistoryId, "History", "Histoire", 5, "history", CategoryColors.Palette[16]),
+            Build(HumorId, "Humor", "Humour", 6, "smile", CategoryColors.Palette[5]),
+            Build(DocumentariesId, "Documentaries", "Documentaires", 7, "film", CategoryColors.Palette[9]),
+            Build(NewsId, "News", "Actualités", 8, "news", CategoryColors.Palette[15]),
+            Build(MusicId, "Music", "Musique", 9, "music", CategoryColors.Palette[8]),
+            Build(EducationId, "Education", "Éducation", 10, "book", CategoryColors.Palette[1]),
+            Build(MiscellaneousId, "Miscellaneous", "Divers", 11, "compass", CategoryColors.Palette[18]),
+            Build(ShowsId, "Shows", "Spectacles", 12, "play", CategoryColors.Palette[19]),
+            Build(MangaAnimeId, "Manga / Anime", "Manga / Anime", 13, "brush", CategoryColors.Palette[7]),
+            Build(ReligionId, "Religion", "Religion", 14, "religion", CategoryColors.Palette[4]),
+            Build(DiyId, "DIY", "DIY / Bricolage", 15, "tag", CategoryColors.Palette[13]),
+            Build(NatureId, "Nature", "Nature", 16, "leaf", CategoryColors.Palette[3]),
+            Build(AnimalsId, "Animals", "Animaux", 17, "paw", CategoryColors.Palette[12]),
+            Build(CookingId, "Cooking", "Cuisine", 18, "pot", CategoryColors.Palette[6]),
+            Build(TutorialsId, "Tutorials", "Tutoriels", 19, "graduation", CategoryColors.Palette[14]),
         };
     }
 
@@ -58,7 +64,8 @@ public static class BuiltInCategories
         string englishName,
         string frenchName,
         int sortOrder,
-        string icon) => new()
+        string icon,
+        string color) => new()
     {
         Id = id,
         BaseName = englishName,
@@ -68,6 +75,7 @@ public static class BuiltInCategories
             ["fr"] = frenchName,
         },
         Icon = icon,
+        Color = color,
         SortOrder = sortOrder,
         IsBuiltIn = true,
     };

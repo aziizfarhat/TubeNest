@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete, awaiting Phase 8 approval**
+Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete (with polish pass), awaiting Phase 8 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  748 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  762 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  741 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  755 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -51,8 +51,8 @@ user profile.
 
 - [x] Models for the library: `Channel`, `ChannelMetadata`, `Category`
 - [x] In-memory `ChannelLibrary` (`ObservableCollection`) with a single-reset `Replace`
-- [x] 18 built-in categories with stable IDs, English/French names and sort order
-- [x] `CategoryCatalog` for ID-based lookup (the 19th sidebar entry is the virtual *Uncategorized*)
+- [x] 20 built-in categories with stable IDs, English/French names and sort order
+- [x] `CategoryCatalog` for ID-based lookup (the 21st sidebar entry is the virtual *Uncategorized*)
 - [x] Debug-only `DevSeedData`: 16 fictional channels, never compiled into release builds
 - [x] Sidebar: All Channels, Favorites, every category and Uncategorized, each with a live count
 - [x] Sidebar navigation filters the channel set and updates the header and empty state
@@ -113,8 +113,9 @@ builds write to `TubeNest-Dev`, never to the real `TubeNest` folder.
       categories (name, optional translations, icon, color)
 - [x] Built-in and custom categories share one order; built-ins keep stable IDs and localized names
 - [x] Custom categories: create, rename, change icon/color, optional translations, delete
-- [x] Base name is mandatory (trimmed, ≤ 60 characters, unique case-insensitively); translations
-      are optional and fall back to the base name
+- [x] Base name is mandatory (trimmed, ≤ 60 characters, unique case- and accent-insensitively);
+      translations are optional and fall back to the base name. Names are compared with the same
+      `ChannelSearch.Normalize` fold as search.
 - [x] Displayed names follow the active language live, including while the editor is open
 - [x] Delete asks where the channels go (Uncategorized or another category) and never deletes a
       channel; reassignment and deletion are queued as one consistent save
@@ -146,8 +147,11 @@ catalogs.
 ```
 
 - Custom IDs are `custom-<guid>` and never change on rename, so channels keep their reference.
-- `CategoryCatalogFactory` merges the stored order with the built-in set, appends anything missing,
-  and reports whether a repair happened (so the original file can be backed up).
+- `CategoryCatalogFactory` merges the stored order with the built-in set. Built-ins missing from a
+  stored file are inserted right after the last built-in already present, so a new application
+  version can add built-ins without disturbing the user's existing entries; unmentioned custom
+  categories are appended at the end. The result reports whether a repair happened (so the
+  original file can be backed up).
 - `CategoryManager` owns validation, reordering, deletion/reassignment and an ordered save queue;
   write failures are exposed through `LastError` instead of surfacing on the UI thread.
 
@@ -419,6 +423,58 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       plural/culture formatting, accent settings, live notification/error translation and the
       French dialog layout.
 
+## Phase 7 polish (DONE)
+
+- [x] Sidebar restructured to `Grid RowDefinitions="Auto,*,Auto"`: brand header, navigation and an
+      independently scrolling category list, then a pinned footer. The footer uses the new
+      `SidebarFooterColor`/`SidebarFooterBrush` token (light `#F7F8FA`, dark `#191D26`) and a subtle
+      top border, so Settings and About stay reachable while the list scrolls.
+- [x] Two new built-in categories: **Cooking/Cuisine** (`cooking`, icon `pot`, `#E4572E`) and
+      **Tutorials/Tutoriels** (`tutorials`, icon `graduation`, `#F08C00`). There are now **20**
+      built-ins and **21** sidebar entries including Uncategorized. Every built-in now carries a
+      distinct palette color, and `CategoryColors.Palette` grew from 12 to 20 swatches.
+- [x] Startup migration: built-ins missing from a stored `categories.json` are inserted after the
+      last built-in already in `categoryOrder`. Existing built-in and custom order is preserved;
+      unmentioned customs still append at the end. A present file that gains entries is backed up
+      through the existing `inconsistent-*.bak` path; the file is not rewritten at startup.
+- [x] Duplicate category names are now compared case- **and accent**-insensitively through
+      `ChannelSearch.Normalize`. A legacy custom category that shares a name with a newer built-in
+      is grandfathered when it is edited unchanged, so it never becomes uneditable; both entries
+      stay addressable by their own ID and neither is merged or deleted silently. Changing it to a
+      genuinely new conflicting name still fails validation.
+- [x] Grid cards and list rows share one 26 × 26 action slot per icon, so favorite, drag grip,
+      channel actions and "Open on YouTube" share one vertical centre and hit-area. Covered headless
+      in light, dark and French, for both views.
+- [x] Application artwork: `logo.png`, `logo_name.png` and the generated `logo.ico` live in
+      `src/TubeNest/Assets/` and are embedded as `AvaloniaResource`. The original `logo/` folder is
+      committed untouched. Every window and dialog declares `Icon="/Assets/logo.png"`, and
+      `<ApplicationIcon>Assets\logo.ico</ApplicationIcon>` supplies the Windows executable icon.
+- [x] `scripts/Generate-AppIcon.ps1` regenerates the four-size (16/32/48/256) PNG-compressed ICO
+      from `logo.png` with `System.Drawing`. Run it only after replacing the artwork; the generated
+      ICO is committed so normal builds need no Windows-only tooling. Linux icon sets and the macOS
+      `.icns` bundle remain Phase 10 work.
+- [x] Localized **About** window reached from the sidebar footer next to Settings: `logo_name.png`,
+      app name and tagline, assembly version (0.1.0), Debug/Release configuration, .NET, Avalonia and
+      OS descriptions, data-folder path, "GitHub repository", "Open data folder",
+      "Copy diagnostic info", the local-storage/privacy note, the non-affiliation notice and
+      Avalonia/.NET credits. Escape closes it. `AppInfo.RepositoryUrl` is the single URL constant,
+      and `ExternalLauncher` centralizes URL and folder launching.
+- [x] Diagnostics contain version, build configuration, runtime versions, OS and data folder only.
+      No secrets, API key or `secrets.json` path is included; a test asserts this.
+- [x] 14 new tests (762 Debug, 755 Release): new built-in names/IDs/icons/colors, migration order
+      and collision rules, accent-insensitive validation, sidebar footer and scroll layout, action
+      row centring, About view model and diagnostics, headless About in English and French,
+      Escape-to-close, and an audit that every window declares the app icon.
+
+### Regenerating the application icon
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-AppIcon.ps1
+```
+
+The script only reads `src/TubeNest/Assets/logo.png` and overwrites
+`src/TubeNest/Assets/logo.ico`. Commit both the artwork change and the regenerated ICO.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -434,10 +490,12 @@ outside any target), so a `finally` block clears the visual feedback in every ca
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
-| Native window title bar | `MainWindow` and `SettingsDialog` match the app theme on Windows 10 1809+ through a runtime-guarded DWM call. Other dialogs (add/edit channel, category editor, delete confirmations, refresh preview) keep the OS frame, so forcing dark on Windows can still leave a light title bar there. Linux and macOS use the no-op implementation and rely on the platform convention; that path is unverified. |
+| Native window title bar | `MainWindow` and `SettingsDialog` match the app theme on Windows 10 1809+ through a runtime-guarded DWM call. Other dialogs (add/edit channel, category editor, delete confirmations, refresh preview, About) keep the OS frame, so forcing dark on Windows can still leave a light title bar there. Linux and macOS use the no-op implementation and rely on the platform convention; that path is unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row now wraps and is guarded by a French headless test. Other languages with even longer labels use the same styles but have no dedicated layout test. |
-| Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls instead of compressing. Sidebar search is not implemented yet. |
+| Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. Sidebar search is not implemented yet. |
+| A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
+| Windows executable icon only | `logo.ico` sets the Windows `ApplicationIcon`; Linux icon themes and the macOS `.icns` bundle are deferred to Phase 10. |
 | Linux and macOS untested | Documented as *unverified*. No publish profiles yet (Phase 10). |
 
 ## Architecture decisions (Phase 1)

@@ -222,7 +222,10 @@ public class StartupPersistenceTests
         using var services = CompositionRoot.Build(Options(temp));
 
         var catalog = services.GetRequiredService<CategoryCatalog>();
-        Assert.Equal("custom-photo", catalog.Categories[0].Id);
+        // No built-in was present in the stored order, so the built-ins are restored as a block
+        // ahead of the custom entry; the custom category itself is kept, never dropped.
+        Assert.Equal(BuiltInCategories.GamingId, catalog.Categories[0].Id);
+        Assert.Equal("custom-photo", catalog.Categories[^1].Id);
         Assert.Equal(BuiltInCategories.Create().Count + 1, catalog.Categories.Count);
         Assert.Single(Directory.GetFiles(temp.Path, "*.inconsistent-*.bak"));
     }

@@ -21,6 +21,14 @@ public static class CategoryColors
         "#9C36B5",
         "#7048E8",
         "#495057",
+        "#0B7285",
+        "#5C940D",
+        "#F08C00",
+        "#C92A2A",
+        "#A61E4D",
+        "#364FC7",
+        "#862E9C",
+        "#5F3DC4",
     };
 
     /// <summary>Returns the normalized color, or <c>null</c> when the value is absent or invalid.</summary>

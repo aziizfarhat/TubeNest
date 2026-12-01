@@ -4,6 +4,7 @@
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.CategoryEditorDialog"
         x:DataType="vm:CategoryEditorViewModel"
+        Icon="/Assets/logo.png"
         Title="{Binding Title}"
         Width="580"
         Height="680"

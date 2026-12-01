@@ -174,6 +174,47 @@ public class CategoryCatalogFactoryTests
     }
 
     [Fact]
+    public void New_built_ins_join_the_end_of_the_built_in_block_without_moving_existing_entries()
+    {
+        var builtIns = BuiltInCategories.Create();
+        var oldBuiltIns = builtIns
+            .Where(category => category.Id is not (BuiltInCategories.CookingId or BuiltInCategories.TutorialsId))
+            .ToArray();
+        var custom = Custom("custom-last", "Last custom");
+        var order = oldBuiltIns.Select(category => category.Id).Concat(new[] { custom.Id });
+
+        var result = CategoryCatalogFactory.Create(builtIns, DocumentWithOrder(order, custom));
+
+        Assert.True(result.Repaired);
+        var ids = result.Catalog.Categories.Select(category => category.Id).ToArray();
+        Assert.Equal(oldBuiltIns.Select(category => category.Id), ids.Take(oldBuiltIns.Length));
+        Assert.Equal(
+            new[] { BuiltInCategories.CookingId, BuiltInCategories.TutorialsId },
+            ids.Skip(oldBuiltIns.Length).Take(2));
+        Assert.Equal(custom.Id, ids[^1]);
+        Assert.Equal(builtIns.Count + 1, ids.Length);
+    }
+
+    [Fact]
+    public void A_custom_category_may_keep_the_name_of_a_new_built_in()
+    {
+        var builtIns = BuiltInCategories.Create();
+        var oldBuiltIns = builtIns
+            .Where(category => category.Id is not (BuiltInCategories.CookingId or BuiltInCategories.TutorialsId));
+        var custom = Custom("custom-cooking", "Cooking");
+        custom.Translations["fr"] = "Cuisine";
+        var order = oldBuiltIns.Select(category => category.Id).Concat(new[] { custom.Id });
+
+        var result = CategoryCatalogFactory.Create(builtIns, DocumentWithOrder(order, custom));
+
+        // The custom entry is never merged or deleted; both remain addressable by their own ID.
+        Assert.NotNull(result.Catalog.FindById(BuiltInCategories.CookingId));
+        Assert.NotNull(result.Catalog.FindById("custom-cooking"));
+        Assert.Equal("Cooking", result.Catalog.FindById(BuiltInCategories.CookingId)!.GetDisplayName("en"));
+        Assert.Equal("Cooking", result.Catalog.FindById("custom-cooking")!.GetDisplayName("en"));
+    }
+
+    [Fact]
     public void A_stored_flag_cannot_turn_a_built_in_into_an_editable_category()
     {
         var builtIns = BuiltInCategories.Create();

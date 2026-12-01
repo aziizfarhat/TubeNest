@@ -5,6 +5,7 @@
         xmlns:loc="using:TubeNest.Helpers"
         x:Class="TubeNest.Views.ChannelEditorDialog"
         x:DataType="vm:ChannelEditorViewModel"
+        Icon="/Assets/logo.png"
         Title="{Binding Title}"
         Width="640"
         Height="800"

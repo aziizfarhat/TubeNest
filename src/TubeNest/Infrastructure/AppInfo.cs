@@ -8,6 +8,9 @@ public static class AppInfo
     /// <summary>Product name used for folders and diagnostics (never shown as UI text).</summary>
     public const string ProductName = "TubeNest";
 
+    /// <summary>The single source of the public repository URL, used by the About window.</summary>
+    public const string RepositoryUrl = "https://github.com/aziizfarhat/TubeNest";
+
     /// <summary>Semantic version without build metadata, for example <c>0.1.0</c>.</summary>
     public static string Version { get; } = ReadVersion();
 

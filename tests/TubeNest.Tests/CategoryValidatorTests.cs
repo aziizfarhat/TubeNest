@@ -135,6 +135,52 @@ public class CategoryValidatorTests
     }
 
     [Fact]
+    public void Names_are_compared_without_accents()
+    {
+        var result = CategoryValidator.Validate(
+            CategoryValidator.Normalize(Draft("Cuisiné")),
+            TestData.CreateCatalog());
+
+        // The French built-in name is "Cuisine"; the accent does not make it a different name.
+        Assert.Equal(CategoryValidationError.NameDuplicate, result.Error);
+    }
+
+    [Fact]
+    public void An_existing_name_that_collides_with_a_new_built_in_can_still_be_saved()
+    {
+        var catalog = TestData.CreateCatalog();
+        var existing = new Category
+        {
+            Id = "custom-cooking",
+            BaseName = "Cooking",
+            Translations = new Dictionary<string, string> { ["fr"] = "Cuisine" },
+        };
+        Assert.True(catalog.Add(existing));
+
+        var unchanged = CategoryValidator.Validate(
+            CategoryValidator.Normalize(new CategoryDraft
+            {
+                BaseName = "Cooking",
+                Translations = new Dictionary<string, string> { ["fr"] = "Cuisine" },
+            }),
+            catalog,
+            excludeCategoryId: existing.Id);
+
+        Assert.True(unchanged.IsValid, "A legacy collision must not make the category uneditable.");
+
+        var renamed = CategoryValidator.Validate(
+            CategoryValidator.Normalize(new CategoryDraft
+            {
+                BaseName = "Cooking",
+                Translations = new Dictionary<string, string> { ["fr"] = "Tutoriels" },
+            }),
+            catalog,
+            excludeCategoryId: existing.Id);
+
+        Assert.Equal(CategoryValidationError.NameDuplicate, renamed.Error);
+    }
+
+    [Fact]
     public void The_category_being_edited_is_excluded_from_the_duplicate_check()
     {
         var catalog = TestData.CreateCatalog();

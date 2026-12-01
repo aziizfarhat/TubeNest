@@ -11,6 +11,7 @@
         <ResourceDictionary x:Key="Light">
             <Color x:Key="WindowBackgroundColor">#F4F5F8</Color>
             <Color x:Key="SidebarBackgroundColor">#FFFFFF</Color>
+            <Color x:Key="SidebarFooterColor">#F7F8FA</Color>
             <Color x:Key="SurfaceColor">#FFFFFF</Color>
             <Color x:Key="SurfaceAltColor">#F7F8FA</Color>
             <Color x:Key="BorderSubtleColor">#E6E8EE</Color>
@@ -31,6 +32,7 @@
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+            <SolidColorBrush x:Key="SidebarFooterBrush" Color="{StaticResource SidebarFooterColor}" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
             <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
             <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
@@ -55,6 +57,7 @@
         <ResourceDictionary x:Key="Dark">
             <Color x:Key="WindowBackgroundColor">#0E1015</Color>
             <Color x:Key="SidebarBackgroundColor">#14171E</Color>
+            <Color x:Key="SidebarFooterColor">#191D26</Color>
             <Color x:Key="SurfaceColor">#171A22</Color>
             <Color x:Key="SurfaceAltColor">#1D212B</Color>
             <Color x:Key="BorderSubtleColor">#242935</Color>
@@ -75,6 +78,7 @@
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+            <SolidColorBrush x:Key="SidebarFooterBrush" Color="{StaticResource SidebarFooterColor}" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
             <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
             <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />

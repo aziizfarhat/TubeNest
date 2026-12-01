@@ -6,6 +6,7 @@
     <RootNamespace>TubeNest</RootNamespace>
     <AssemblyName>TubeNest</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
@@ -14,6 +15,12 @@
     <!-- Language catalogs are embedded so that adding a new language only
          requires dropping a JSON file into this folder. -->
     <EmbeddedResource Include="Resources\Languages\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Application artwork. logo.ico is generated from logo.png by
+         scripts/Generate-AppIcon.ps1 and committed so normal builds do not need Windows APIs. -->
+    <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
   <ItemGroup>
