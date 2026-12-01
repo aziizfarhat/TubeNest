@@ -5,6 +5,7 @@
         x:Class="TubeNest.Views.ChannelDeleteDialog"
         x:DataType="vm:ChannelDeleteViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{Binding Title}"
         Width="480"
         Height="320"

@@ -251,11 +251,8 @@ public class ShellTests
         var controls = new Control[]
         {
             container.GetVisualDescendants()
-                .OfType<PathIcon>()
-                .Single(icon => icon.Classes.Contains("reorderGrip")),
-            container.GetVisualDescendants()
-                .OfType<PathIcon>()
-                .Single(icon => icon.Name == "FavoriteIndicator"),
+                .OfType<Button>()
+                .Single(button => button.Classes.Contains("favoriteStar")),
             container.GetVisualDescendants()
                 .OfType<Button>()
                 .Single(button => button.Classes.Contains("channelOpen")),
@@ -272,7 +269,9 @@ public class ShellTests
             .ToArray();
 
         Assert.All(controls, control => Assert.True(control.Bounds.Width > 0 && control.Bounds.Height > 0));
-        Assert.All(centres, centre => Assert.InRange(centre, centres[0] - 0.5, centres[0] + 0.5));
+        Assert.All(controls, control => Assert.Equal(26d, control.Bounds.Width, 1));
+        Assert.All(controls, control => Assert.Equal(26d, control.Bounds.Height, 1));
+        Assert.All(centres, centre => Assert.InRange(centre, centres[0] - 1, centres[0] + 1));
     }
 
     [AvaloniaFact]
@@ -480,10 +479,19 @@ public class ShellTests
         var card = window.GetVisualDescendants()
             .OfType<Border>()
             .First(control => control.Classes.Contains("channelCard"));
-        var indicator = card.GetVisualDescendants()
-            .OfType<PathIcon>()
-            .Single(icon => icon.Name == "FavoriteIndicator");
-        Assert.False(indicator.IsVisible);
+        var star = card.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("favoriteStar"));
+        Assert.True(star.IsVisible);
+        var filled = star.GetVisualDescendants()
+            .OfType<Avalonia.Controls.Shapes.Path>()
+            .Single(path => path.Stroke is null);
+        var outline = star.GetVisualDescendants()
+            .OfType<Avalonia.Controls.Shapes.Path>()
+            .Single(path => path.Stroke is not null);
+        Assert.False(filled.IsVisible);
+        Assert.True(outline.IsVisible);
+        Assert.Equal("Add to favorites", ToolTip.GetTip(star));
 
         var menu = Assert.IsAssignableFrom<MenuFlyout>(card.ContextFlyout);
         menu.ShowAt(card);
@@ -498,10 +506,18 @@ public class ShellTests
         var updatedCard = window.GetVisualDescendants()
             .OfType<Border>()
             .First(control => control.Classes.Contains("channelCard"));
-        var updatedIndicator = updatedCard.GetVisualDescendants()
-            .OfType<PathIcon>()
-            .Single(icon => icon.Name == "FavoriteIndicator");
-        Assert.True(updatedIndicator.IsVisible);
+        var updatedStar = updatedCard.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("favoriteStar"));
+        var updatedFilled = updatedStar.GetVisualDescendants()
+            .OfType<Avalonia.Controls.Shapes.Path>()
+            .Single(path => path.Stroke is null);
+        var updatedOutline = updatedStar.GetVisualDescendants()
+            .OfType<Avalonia.Controls.Shapes.Path>()
+            .Single(path => path.Stroke is not null);
+        Assert.True(updatedFilled.IsVisible);
+        Assert.False(updatedOutline.IsVisible);
+        Assert.Equal("Remove from favorites", ToolTip.GetTip(updatedStar));
 
         var updatedMenu = Assert.IsAssignableFrom<MenuFlyout>(updatedCard.ContextFlyout);
         updatedMenu.ShowAt(updatedCard);

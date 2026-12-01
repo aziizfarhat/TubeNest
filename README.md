@@ -25,10 +25,12 @@ and keep everything on your own machine.
 > local avatar cache), optional YouTube Data API integration (metadata lookup and preview while
 > adding, metadata refresh, and remote avatar caching with your own API key), instant search,
 > filters and sorting with a persisted personalized order, drag-and-drop reordering, and theme
-> and localization polish (custom accent colors, a native title bar that follows the theme on
-> Windows, and an automated localization audit). A small Phase 7 polish pass added two built-in
-> categories (20 in total), a pinned sidebar footer with a localized About window, a usable
-> application icon, and aligned card actions. ZIP import/export and publishing profiles
+> and localization polish (custom accent colors, an automated localization audit). A small Phase 7
+> polish pass added two built-in categories (20 in total), a pinned sidebar footer with a localized
+> About window, a usable application icon, and aligned card actions. A second polish pass gives every
+> window and dialog a themed client-area title bar with the native Windows frame, resize borders and
+> Snap Layouts intact, distinct modal/form surfaces, a framed Add/Edit channel form, an always-visible
+> favorite star, and a subtle top-edge grip on grid cards. ZIP import/export and publishing profiles
 > arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
@@ -78,12 +80,14 @@ and keep everything on your own machine.
 | Localized empty states | Working |
 | Accent color: eight presets or a custom `#RRGGBB` value, applied instantly | Working |
 | Readable text on any accent (automatic contrast) | Working |
-| Native title bar follows the app theme (Windows 10 1809+) | Working |
+| Themed client-area title bar on every window, native frame and Snap Layouts kept | Working |
+| Modals: close-only title bar, distinct modal background, framed form panel | Working |
+| Favorite star on cards and rows; drag grip only in the Personalized grid | Working |
 | Settings dialog (language, appearance, accent) | Working |
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 762 tests |
+| Automated test suite (unit + headless UI) | Working, 768 tests |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
@@ -176,7 +180,7 @@ src/TubeNest/
   Services/Themes/        theme mapping, accent palette/service/applier
   Services/Platform/      title-bar abstraction and the shared URL/folder launcher
   Resources/Languages/    en.json, fr.json — embedded catalogs
-  Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces)
+  Resources/Themes/       Tokens.axaml (colors), Styles.axaml (typography, surfaces), WindowChrome.axaml (title bar)
   Helpers/                {loc:Tr} markup extension
 scripts/                  Generate-AppIcon.ps1 — regenerates logo.ico from logo.png
 tests/TubeNest.Tests/     xUnit v3 tests, including headless UI tests

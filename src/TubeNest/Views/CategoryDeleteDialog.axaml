@@ -5,6 +5,7 @@
         x:Class="TubeNest.Views.CategoryDeleteDialog"
         x:DataType="vm:CategoryDeleteViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{Binding Title}"
         Width="540"
         Height="380"

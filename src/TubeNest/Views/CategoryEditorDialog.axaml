@@ -5,6 +5,7 @@
         x:Class="TubeNest.Views.CategoryEditorDialog"
         x:DataType="vm:CategoryEditorViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{Binding Title}"
         Width="580"
         Height="680"

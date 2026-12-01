@@ -104,9 +104,6 @@ public static class CompositionRoot
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IAccentApplier, AvaloniaAccentApplier>();
         services.AddSingleton<IAccentService, AccentService>();
-        services.AddSingleton<IWindowTitleBarTheme>(_ => OperatingSystem.IsWindows()
-            ? new WindowsWindowTitleBarTheme()
-            : new NullWindowTitleBarTheme());
 
         services.AddSingleton<ICategoryStore>(_ => categoryStore);
         services.AddSingleton(_ => categoryCatalog);

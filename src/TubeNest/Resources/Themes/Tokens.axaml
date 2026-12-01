@@ -29,6 +29,13 @@
             <Color x:Key="DangerSubtleColor">#FDECEE</Color>
             <Color x:Key="OnDangerColor">#FFFFFF</Color>
             <Color x:Key="WarningColor">#A86400</Color>
+            <Color x:Key="ModalBackgroundColor">#E6EAF5</Color>
+            <Color x:Key="FormPanelColor">#F1F3FA</Color>
+            <Color x:Key="InputBackgroundColor">#FFFFFF</Color>
+            <Color x:Key="TitleBarBackgroundColor">#FFFFFF</Color>
+            <Color x:Key="TitleBarBorderColor">#E6E8EE</Color>
+            <Color x:Key="TitleBarButtonHoverColor">#F0F2F8</Color>
+            <Color x:Key="TitleBarButtonPressedColor">#E3E7F0</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -50,6 +57,13 @@
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
             <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+            <SolidColorBrush x:Key="ModalBackgroundBrush" Color="{StaticResource ModalBackgroundColor}" />
+            <SolidColorBrush x:Key="FormPanelBrush" Color="{StaticResource FormPanelColor}" />
+            <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+            <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="{StaticResource TitleBarBackgroundColor}" />
+            <SolidColorBrush x:Key="TitleBarBorderBrush" Color="{StaticResource TitleBarBorderColor}" />
+            <SolidColorBrush x:Key="TitleBarButtonHoverBrush" Color="{StaticResource TitleBarButtonHoverColor}" />
+            <SolidColorBrush x:Key="TitleBarButtonPressedBrush" Color="{StaticResource TitleBarButtonPressedColor}" />
 
             <BoxShadows x:Key="CardShadow">0 10 30 0 #12000000</BoxShadows>
         </ResourceDictionary>
@@ -75,6 +89,13 @@
             <Color x:Key="DangerSubtleColor">#3A1D24</Color>
             <Color x:Key="OnDangerColor">#1A0A0D</Color>
             <Color x:Key="WarningColor">#E0A458</Color>
+            <Color x:Key="ModalBackgroundColor">#171C27</Color>
+            <Color x:Key="FormPanelColor">#1E2531</Color>
+            <Color x:Key="InputBackgroundColor">#0F131A</Color>
+            <Color x:Key="TitleBarBackgroundColor">#141821</Color>
+            <Color x:Key="TitleBarBorderColor">#242935</Color>
+            <Color x:Key="TitleBarButtonHoverColor">#232936</Color>
+            <Color x:Key="TitleBarButtonPressedColor">#2C3342</Color>
 
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -96,6 +117,13 @@
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="{StaticResource OnDangerColor}" />
             <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+            <SolidColorBrush x:Key="ModalBackgroundBrush" Color="{StaticResource ModalBackgroundColor}" />
+            <SolidColorBrush x:Key="FormPanelBrush" Color="{StaticResource FormPanelColor}" />
+            <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+            <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="{StaticResource TitleBarBackgroundColor}" />
+            <SolidColorBrush x:Key="TitleBarBorderBrush" Color="{StaticResource TitleBarBorderColor}" />
+            <SolidColorBrush x:Key="TitleBarButtonHoverBrush" Color="{StaticResource TitleBarButtonHoverColor}" />
+            <SolidColorBrush x:Key="TitleBarButtonPressedBrush" Color="{StaticResource TitleBarButtonPressedColor}" />
 
             <BoxShadows x:Key="CardShadow">0 12 34 0 #66000000</BoxShadows>
         </ResourceDictionary>

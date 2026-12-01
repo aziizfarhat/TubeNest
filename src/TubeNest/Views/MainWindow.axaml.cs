@@ -32,7 +32,6 @@ public partial class MainWindow : Window
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
     private readonly IYouTubeService? _youtube;
-    private readonly IWindowTitleBarTheme? _titleBarTheme;
 
     private bool _isSettingsOpen;
     private bool _isAboutOpen;
@@ -85,7 +84,6 @@ public partial class MainWindow : Window
         ChannelManager? channelManager,
         IAvatarImageProvider? avatars,
         IYouTubeService? youtube = null,
-        IWindowTitleBarTheme? titleBarTheme = null,
         AboutViewModel? about = null)
         : this()
     {
@@ -96,16 +94,7 @@ public partial class MainWindow : Window
         _channelManager = channelManager;
         _avatars = avatars;
         _youtube = youtube;
-        _titleBarTheme = titleBarTheme;
         DataContext = viewModel;
-
-        if (titleBarTheme is not null)
-        {
-            // Opened is the first moment a native window handle exists; the variant event keeps
-            // the frame in sync when the theme (including System) changes later.
-            Opened += OnTitleBarThemeChanged;
-            ActualThemeVariantChanged += OnTitleBarThemeChanged;
-        }
 
         viewModel.SettingsRequested += OnSettingsRequested;
         viewModel.AboutRequested += OnAboutRequested;
@@ -122,20 +111,8 @@ public partial class MainWindow : Window
         Closed += OnWindowClosed;
     }
 
-    private void OnTitleBarThemeChanged(object? sender, EventArgs e)
-    {
-        var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
-        _titleBarTheme?.Apply(this, dark);
-    }
-
     private void OnWindowClosed(object? sender, EventArgs e)
     {
-        if (_titleBarTheme is not null)
-        {
-            Opened -= OnTitleBarThemeChanged;
-            ActualThemeVariantChanged -= OnTitleBarThemeChanged;
-        }
-
         if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
@@ -165,7 +142,7 @@ public partial class MainWindow : Window
         _isSettingsOpen = true;
         try
         {
-            await new SettingsDialog(_settings, _titleBarTheme).ShowDialog(this);
+            await new SettingsDialog(_settings).ShowDialog(this);
         }
         finally
         {

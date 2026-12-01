@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TubeNest.Models;
@@ -90,6 +91,47 @@ public class ChannelDialogTests
 
         Assert.True(viewModel.HasError);
         Assert.Equal("This channel is already in your library.", viewModel.ErrorMessage);
+
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_editor_form_sits_in_a_framed_panel_with_a_distinct_surface()
+    {
+        var localization = PrepareLocalization();
+        var viewModel = new ChannelEditorViewModel(
+            localization,
+            BuiltInCategories.Create(),
+            existing: null,
+            (_, _) => Task.FromResult(ChannelSaveResult.Success(TestData.CreateChannel("Alpha"))));
+
+        var dialog = new ChannelEditorDialog(viewModel);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var scroll = dialog.FindControl<ScrollViewer>("EditorScroll");
+        Assert.NotNull(scroll);
+        var panel = scroll!.GetVisualAncestors()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("formPanel"));
+        Assert.NotNull(panel);
+        Assert.True(panel!.BorderThickness.Left >= 1);
+        Assert.True(panel.Padding.Left >= 12);
+
+        var background = Assert.IsAssignableFrom<ISolidColorBrush>(panel.Background);
+        Assert.True(
+            Avalonia.Application.Current!.TryGetResource(
+                "FormPanelBrush",
+                dialog.ActualThemeVariant,
+                out var expected),
+            "Missing FormPanelBrush.");
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(expected).Color, background.Color);
+
+        // The scrollbar lives inside the panel; the form leaves a gutter so fields never run
+        // underneath it.
+        var form = scroll.Content as Control;
+        Assert.NotNull(form);
+        Assert.True(form!.Margin.Right >= 4);
 
         dialog.Close();
     }

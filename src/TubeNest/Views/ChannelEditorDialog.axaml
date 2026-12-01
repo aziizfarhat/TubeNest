@@ -6,6 +6,7 @@
         x:Class="TubeNest.Views.ChannelEditorDialog"
         x:DataType="vm:ChannelEditorViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{Binding Title}"
         Width="640"
         Height="800"
@@ -38,12 +39,13 @@
                        Text="{Binding ErrorMessage}" />
         </Border>
 
-        <ScrollViewer x:Name="EditorScroll"
-                      Grid.Row="2"
-                      Margin="0,16,0,0"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="18" Margin="0,0,14,0">
+        <Border Grid.Row="2"
+                Classes="formPanel"
+                Margin="0,16,0,0">
+            <ScrollViewer x:Name="EditorScroll"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="18" Margin="0,0,8,0">
 
                 <StackPanel Spacing="6">
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldName}" />
@@ -209,7 +211,8 @@
                 </StackPanel>
 
             </StackPanel>
-        </ScrollViewer>
+            </ScrollViewer>
+        </Border>
 
         <StackPanel x:Name="EditorFooter"
                     Grid.Row="3"

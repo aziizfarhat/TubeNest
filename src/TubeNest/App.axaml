@@ -7,6 +7,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://TubeNest/Resources/Themes/Tokens.axaml" />
+                <ResourceInclude Source="avares://TubeNest/Resources/Themes/WindowChrome.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

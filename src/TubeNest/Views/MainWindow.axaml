@@ -486,6 +486,10 @@
                                                         <Border Classes="channelDropIndicator"
                                                                 VerticalAlignment="Bottom"
                                                                 IsVisible="{Binding ShowDropAfter}" />
+                                                        <Border Classes="dragGrip"
+                                                                Margin="0,7,0,0"
+                                                                ToolTip.Tip="{Binding ReorderTooltip}"
+                                                                IsVisible="{Binding CanReorder}" />
                                                         <Grid RowDefinitions="Auto,*">
                                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                                 <Border Width="44"
@@ -510,31 +514,28 @@
                                                                             Orientation="Horizontal"
                                                                             Spacing="2"
                                                                             VerticalAlignment="Center">
-                                                                    <!-- Every control shares the same 26x26 slot and centre line. -->
-                                                                    <Panel Width="26"
-                                                                           Height="26"
-                                                                           VerticalAlignment="Center">
-                                                                        <PathIcon Classes="reorderGrip"
-                                                                                  Classes.disabled="{Binding !CanReorder}"
-                                                                                  Width="12"
-                                                                                  Height="12"
-                                                                                  HorizontalAlignment="Center"
-                                                                                  VerticalAlignment="Center"
-                                                                                  ToolTip.Tip="{Binding ReorderTooltip}"
-                                                                                  Data="M3,3 H6 V5 H3 Z M9,3 H12 V5 H9 Z M3,7 H6 V9 H3 Z M9,7 H12 V9 H9 Z M3,11 H6 V13 H3 Z M9,11 H12 V13 H9 Z" />
-                                                                    </Panel>
-                                                                    <Panel Width="26"
-                                                                           Height="26"
-                                                                           VerticalAlignment="Center">
-                                                                        <PathIcon Width="15"
+                                                                    <!-- Star, open and menu share one 26x26 hit area and centre line. -->
+                                                                    <Button Classes="iconGhost favoriteStar"
+                                                                            VerticalAlignment="Center"
+                                                                            Command="{Binding ToggleFavoriteCommand}"
+                                                                            ToolTip.Tip="{Binding FavoriteActionLabel}">
+                                                                        <Panel Width="15" Height="15">
+                                                                            <Path Width="15"
                                                                                   Height="15"
-                                                                                  HorizontalAlignment="Center"
-                                                                                  VerticalAlignment="Center"
-                                                                                  Foreground="{DynamicResource AccentBrush}"
+                                                                                  Stretch="Uniform"
+                                                                                  Fill="{DynamicResource AccentBrush}"
                                                                                   IsVisible="{Binding IsFavorite}"
-                                                                                  x:Name="FavoriteIndicator"
                                                                                   Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
-                                                                    </Panel>
+                                                                            <Path Width="15"
+                                                                                  Height="15"
+                                                                                  Stretch="Uniform"
+                                                                                  Stroke="{DynamicResource TextTertiaryBrush}"
+                                                                                  StrokeThickness="1.2"
+                                                                                  Fill="Transparent"
+                                                                                  IsVisible="{Binding !IsFavorite}"
+                                                                                  Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                                                        </Panel>
+                                                                    </Button>
                                                                     <Button Classes="iconGhost channelOpen"
                                                                             VerticalAlignment="Center"
                                                                             Command="{Binding OpenCommand}"
@@ -638,19 +639,28 @@
                                                                 <TextBlock Classes="h2" Text="{Binding DisplayName}" />
                                                                 <TextBlock Classes="caption" Text="{Binding CategoryName}" />
                                                             </StackPanel>
-                                                            <Panel Grid.Column="2"
-                                                                   Width="26"
-                                                                   Height="26"
-                                                                   VerticalAlignment="Center">
-                                                                <PathIcon Width="15"
+                                                            <Button Grid.Column="2"
+                                                                    Classes="iconGhost favoriteStar"
+                                                                    VerticalAlignment="Center"
+                                                                    Command="{Binding ToggleFavoriteCommand}"
+                                                                    ToolTip.Tip="{Binding FavoriteActionLabel}">
+                                                                <Panel Width="15" Height="15">
+                                                                    <Path Width="15"
                                                                           Height="15"
-                                                                          HorizontalAlignment="Center"
-                                                                          VerticalAlignment="Center"
-                                                                          Foreground="{DynamicResource AccentBrush}"
+                                                                          Stretch="Uniform"
+                                                                          Fill="{DynamicResource AccentBrush}"
                                                                           IsVisible="{Binding IsFavorite}"
-                                                                          x:Name="FavoriteIndicator"
                                                                           Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
-                                                            </Panel>
+                                                                    <Path Width="15"
+                                                                          Height="15"
+                                                                          Stretch="Uniform"
+                                                                          Stroke="{DynamicResource TextTertiaryBrush}"
+                                                                          StrokeThickness="1.2"
+                                                                          Fill="Transparent"
+                                                                          IsVisible="{Binding !IsFavorite}"
+                                                                          Data="M10,0.5 L12.9,6.6 L19.6,7.5 L14.7,12.2 L16,18.9 L10,15.6 L4,18.9 L5.3,12.2 L0.4,7.5 L7.1,6.6 Z" />
+                                                                </Panel>
+                                                            </Button>
                                                             <TextBlock Grid.Column="3"
                                                                        Classes="caption"
                                                                        MinWidth="120"

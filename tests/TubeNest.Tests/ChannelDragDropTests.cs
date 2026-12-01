@@ -304,12 +304,12 @@ public class ChannelDragDropTests
             .ToList();
         Assert.Equal(2, cards.Count);
         Assert.All(cards, card => Assert.True(DragDrop.GetAllowDrop(card)));
-        Assert.All(cards, card => Assert.NotNull(ReorderGrip(card)));
+        Assert.All(cards, card => Assert.NotNull(CardGrip(card)));
         Assert.All(
             cards,
             card => Assert.Equal(
                 shell.Localization.Get("Tooltip.ReorderChannel"),
-                ToolTip.GetTip(ReorderGrip(card)!)));
+                ToolTip.GetTip(CardGrip(card)!)));
 
         shell.ViewModel.SetListViewCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
@@ -321,6 +321,32 @@ public class ChannelDragDropTests
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.True(DragDrop.GetAllowDrop(row)));
         Assert.All(rows, row => Assert.NotNull(ReorderGrip(row)));
+    }
+
+    [AvaloniaFact]
+    public void Grid_cards_have_no_drag_button_and_the_grip_is_hidden_outside_personalized_sort()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", sortOrder: 0),
+            TestData.CreateChannel("Beta", sortOrder: 1));
+
+        var card = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelCard"));
+
+        // The old reorder button is gone: no PathIcon grip inside a grid card.
+        Assert.Null(ReorderGrip(card));
+        var grip = CardGrip(card);
+        Assert.NotNull(grip);
+        Assert.True(grip!.IsVisible);
+
+        shell.ViewModel.SortByNameAscendingCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var sortedCard = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelCard"));
+        Assert.False(CardGrip(sortedCard)!.IsVisible);
     }
 
     [AvaloniaFact]
@@ -359,6 +385,23 @@ public class ChannelDragDropTests
             TestData.CreateChannel("Beta", sortOrder: 1));
 
         shell.ViewModel.SortByNameAscendingCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        // The grid grip disappears when the order no longer follows the personalized sort.
+        var cardGrips = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("dragGrip"))
+            .ToList();
+        Assert.Equal(2, cardGrips.Count);
+        Assert.All(cardGrips, grip => Assert.False(grip.IsVisible));
+        Assert.All(
+            cardGrips,
+            grip => Assert.Equal(
+                shell.Localization.Get("Tooltip.ReorderDisabled"),
+                ToolTip.GetTip(grip)));
+
+        // The list keeps the grip slot but dims it and explains why it cannot be used.
+        shell.ViewModel.SetListViewCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
         var grips = shell.Window.GetVisualDescendants()
@@ -413,4 +456,9 @@ public class ChannelDragDropTests
         card.GetVisualDescendants()
             .OfType<PathIcon>()
             .FirstOrDefault(icon => icon.Classes.Contains("reorderGrip"));
+
+    private static Border? CardGrip(Border card) =>
+        card.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("dragGrip"));
 }

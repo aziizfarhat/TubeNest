@@ -69,8 +69,11 @@ Non-UI text (language names, user data) is never translated.
 - `Resources/Themes/Tokens.axaml` defines semantic color tokens in `Light` and `Dark` theme
   dictionaries (`TextPrimaryBrush`, `SurfaceBrush`, `AccentBrush`, `BorderSubtleBrush`, …),
   plus theme-independent metrics (`RadiusSm`, `RadiusMd`, `RadiusLg`).
+- `Resources/Themes/WindowChrome.axaml` holds the reusable caption-button and window-decoration
+  themes. Every window gets the themed client-area title bar from the global `Window` style; modals
+  use the dialog variant, which keeps only the close button.
 - `Resources/Themes/Styles.axaml` defines typography classes (`.display`, `.h1`, `.h2`, `.body`,
-  `.caption`, `.eyebrow`) and surface styles (`.card`, `.divider`).
+  `.caption`, `.eyebrow`) and surface styles (`.card`, `.divider`, `.formPanel`, `.dragGrip`).
 - Views use `{DynamicResource ...}` exclusively. **No color literal appears outside
   `Tokens.axaml`**, except the two data catalogs (`AccentPresets.cs` and `CategoryColors.cs`),
   which publish their values through the token layer. A test enforces this.
@@ -82,10 +85,12 @@ Non-UI text (language names, user data) is never translated.
   The applier re-derives them on `ActualThemeVariantChanged`, so the accent survives light/dark
   switches and follows the OS live in System mode. `AccentPalette` moves the base color for hover
   and pressed states and picks `OnAccent` by WCAG contrast, not by a fixed white.
-- `IWindowTitleBarTheme` is the only seam for native decorations. On Windows,
-  `WindowsWindowTitleBarTheme` sets the DWM immersive dark-mode attribute behind an OS and handle
-  guard; elsewhere `NullWindowTitleBarTheme` does nothing. No platform P/Invoke is reachable from
-  shared view code.
+- `IWindowChrome` is the only seam for window chrome. `WindowsWindowChrome` extends the client area
+  so Avalonia draws the shared title bar while Win32 keeps the frame, resize borders, Snap Layouts
+  and the system menu; it also updates the DWM immersive dark-mode attribute as a frame fallback,
+  behind an OS and handle guard. Elsewhere `NullWindowChrome` keeps the native decorations. A single
+  attached behaviour in the global style wires it into every window, and no platform P/Invoke is
+  reachable from shared view code.
 
 Accent presets live in `AccentPresets.cs`; their names are localization keys, and the values are
 the only color literals outside `Tokens.axaml` (the category palette in `CategoryColors.cs` is the

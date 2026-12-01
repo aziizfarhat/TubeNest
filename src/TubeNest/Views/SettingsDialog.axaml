@@ -5,6 +5,7 @@
         x:Class="TubeNest.Views.SettingsDialog"
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{loc:Tr Settings.Title}"
         Width="600"
         Height="680"

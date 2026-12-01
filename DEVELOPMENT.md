@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  762 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  768 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  755 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  761 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -392,12 +392,11 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       theme dictionaries) and re-written on `ActualThemeVariantChanged`. Light/dark/system choices
       therefore keep the accent, and System follows live OS changes through Avalonia's
       `ThemeVariant.Default`.
-- [x] Native title bar: `IWindowTitleBarTheme` isolates the platform call.
-      `WindowsWindowTitleBarTheme` uses the DWM `DWMWA_USE_IMMERSIVE_DARK_MODE` attribute (20, with
-      the pre-20H1 attribute 19 as a fallback), guarded by `OperatingSystem.IsWindows()` and a valid
-      window handle. `NullWindowTitleBarTheme` is a no-op on Linux, macOS and in headless tests.
-      `MainWindow` and `SettingsDialog` re-sync on `Opened` and on every
-      `ActualThemeVariantChanged`; no Windows-only API appears in shared code.
+- [x] Native frame theming: the original `IWindowTitleBarTheme` DWM seam (Windows dark frame,
+      no-op elsewhere) was superseded in the second pass by the shared `IWindowChrome` client-area
+      title bar described above. The DWM `DWMWA_USE_IMMERSIVE_DARK_MODE` call (attribute 20, with
+      the pre-20H1 attribute 19 as a fallback) now lives in `WindowsWindowChrome` as the frame
+      fallback and is still guarded by `OperatingSystem.IsWindows()` and a valid window handle.
 - [x] Localization audit tests fail on: a missing or extra en/fr key, differing `{0}` placeholders,
       a `{loc:Tr}` key in XAML that does not exist in English, a key literal in C# that does not
       exist in English, hardcoded UI text in XAML or in view code, and color literals outside
@@ -442,9 +441,11 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       is grandfathered when it is edited unchanged, so it never becomes uneditable; both entries
       stay addressable by their own ID and neither is merged or deleted silently. Changing it to a
       genuinely new conflicting name still fails validation.
-- [x] Grid cards and list rows share one 26 × 26 action slot per icon, so favorite, drag grip,
-      channel actions and "Open on YouTube" share one vertical centre and hit-area. Covered headless
-      in light, dark and French, for both views.
+- [x] Grid cards and list rows share one 26 × 26 action slot per button, so the favorite star,
+      the channel menu and "Open on YouTube" share one vertical centre and hit-area. Grid cards
+      show a subtle centred grip at the top edge instead of a reorder button; it is only present
+      in the Personalized sort and brightens on hover. Covered headless in light, dark and French,
+      for both views.
 - [x] Application artwork: `logo.png`, `logo_name.png` and the generated `logo.ico` live in
       `src/TubeNest/Assets/` and are embedded as `AvaloniaResource`. The original `logo/` folder is
       committed untouched. Every window and dialog declares `Icon="/Assets/logo.png"`, and
@@ -465,6 +466,45 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       and collision rules, accent-insensitive validation, sidebar footer and scroll layout, action
       row centring, About view model and diagnostics, headless About in English and French,
       Escape-to-close, and an audit that every window declares the app icon.
+
+### Phase 7 UI polish — second pass
+
+- [x] **Themed client-area title bar for every window.** Avalonia 12 draws the caption inside the
+      client area while Win32 keeps the native frame: `WindowDecorations="Full"` plus
+      `ExtendClientAreaToDecorationsHint="True"`. This keeps OS dragging, resize borders, Windows 11
+      Snap Layouts, the system menu, Alt+F4/Escape and accessibility, and the caption buttons keep
+      their `WindowDecorationProperties.ElementRole` roles. One reusable `ControlTheme`
+      (`TubeNestWindowDecorations` in `Resources/Themes/WindowChrome.axaml`) paints the title bar in
+      the overlay layer so the window background cannot hide it, and shows the app logo plus the
+      bound window title. A second theme (`TubeNestDialogWindowDecorations`, `BasedOn` the first)
+      hides minimize/maximize for modals; close remains. Modals are marked `Classes="dialog"`,
+      which also applies the modal background and keeps them centred, taskbar-less and
+      non-minimizable/maximizable.
+- [x] **One platform seam.** `IWindowChrome` / `WindowsWindowChrome` / `NullWindowChrome` behind the
+      `WindowChrome.IsEnabled` attached behaviour, enabled once by the global `Window` style. The
+      Windows implementation extends the client area and keeps the DWM dark-frame call as a border
+      fallback; other platforms and headless tests get the no-op and keep native decorations.
+      Windows is verified; Linux and macOS use the native-decoration fallback and are unverified.
+- [x] **Modal surfaces.** New tokens `ModalBackgroundColor`, `FormPanelColor`, `InputBackgroundColor`
+      and `TitleBar*` (light and dark). The modal background is clearly distinct from the main window
+      background in both themes, and `Window.dialog` applies it to every dialog.
+- [x] **About** widened to 840 px (`MinWidth` 760) with the existing `WrapPanel`: the three actions
+      sit on one row in English and French, and only the vertical `ScrollViewer` remains as a safety
+      net.
+- [x] **Add/Edit channel**: the scrolling fields now live inside a framed `Border.formPanel` with a
+      border, rounded corners, padding and the dedicated form-surface token. The fixed validation
+      banner and the footer are unchanged, and the scrollbar never overlaps the fields.
+- [x] **Favorite star** is a real 26 × 26 toggle button in both views: filled accent when favorite,
+      outlined muted grey when not, with the localized "Add to favorites"/"Remove from favorites"
+      tooltip and an immediate visual update.
+- [x] **Grid drag grip**: the separate reorder button is gone; a subtle centred pill at the top edge
+      takes its place, visible only in the Personalized sort and brighter on hover. The list keeps
+      its existing grip slot. Clicks still select, double-click still opens, and the three action
+      buttons never start a drag.
+- [x] 6 new tests (768 Debug, 761 Release): About one-row layout in both themes and French, modal and
+      form surfaces distinct in light/dark, About dialog chrome and background, every modal opting
+      into the shared dialog title bar, the editor form panel and its token, the star's two states
+      and tooltip, the grid grip only in Personalized, and the three-button centre line.
 
 ### Regenerating the application icon
 
@@ -490,7 +530,7 @@ The script only reads `src/TubeNest/Assets/logo.png` and overwrites
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
-| Native window title bar | `MainWindow` and `SettingsDialog` match the app theme on Windows 10 1809+ through a runtime-guarded DWM call. Other dialogs (add/edit channel, category editor, delete confirmations, refresh preview, About) keep the OS frame, so forcing dark on Windows can still leave a light title bar there. Linux and macOS use the no-op implementation and rely on the platform convention; that path is unverified. |
+| Client-area title bar | Every window draws one themed title bar through `WindowDecorationsTheme` while Win32 keeps the native frame, resize borders, Snap Layouts and system menu. Modals hide minimize/maximize and keep only close. On platforms without the extension the reusable theme is not instantiated and the OS decorations remain; Linux and macOS are unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row now wraps and is guarded by a French headless test. Other languages with even longer labels use the same styles but have no dedicated layout test. |
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. Sidebar search is not implemented yet. |
@@ -719,10 +759,11 @@ The script only reads `src/TubeNest/Assets/logo.png` and overwrites
 3. **Contrast, not a fixed foreground.** `AccentPalette` derives hover/pressed/subtle colors with HSL
    luminance moves and chooses `OnAccent` by WCAG contrast. This keeps custom mid-tone accents
    readable without a per-preset table.
-4. **One platform seam for the title bar.** Shared code depends only on `IWindowTitleBarTheme`.
-   The DWM P/Invoke lives in `WindowsWindowTitleBarTheme`, checks `OperatingSystem.IsWindows()` and
-   the window handle, and ignores error codes. DI selects the Windows implementation only on
-   Windows; every other platform gets the no-op.
+4. **One platform seam for window chrome.** Shared code depends only on `IWindowChrome`.
+   `WindowsWindowChrome` extends the client area so Avalonia draws the shared title bar and keeps
+   the DWM P/Invoke (frame colour fallback) behind `OperatingSystem.IsWindows()` and a handle check.
+   Every other platform gets `NullWindowChrome` and the native decorations; one global style wires
+   the behaviour into every window.
 5. **Runtime strings resolve by key.** Notifications and status messages store localization keys and
    re-resolve on `LanguageChanged`; settings errors store the active `LocalizedString`. This avoids
    caching a translation while still letting a message survive a language switch.

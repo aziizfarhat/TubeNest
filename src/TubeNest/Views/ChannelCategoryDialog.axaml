@@ -6,6 +6,7 @@
         x:Class="TubeNest.Views.ChannelCategoryDialog"
         x:DataType="vm:ChannelCategoryViewModel"
         Icon="/Assets/logo.png"
+        Classes="dialog"
         Title="{Binding Title}"
         Width="460"
         Height="290"

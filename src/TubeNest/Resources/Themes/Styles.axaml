@@ -1,10 +1,25 @@
 ﻿<Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:platform="using:TubeNest.Services.Platform">
 
     <Style Selector="Window">
         <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="FontSize" Value="14" />
+        <!-- Reserve exactly the strip drawn by the title bar; stays zero with native decorations. -->
+        <Setter Property="Padding" Value="{Binding WindowDecorationMargin, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="WindowDecorationsTheme" Value="{DynamicResource TubeNestWindowDecorations}" />
+        <Setter Property="platform:WindowChrome.IsEnabled" Value="True" />
+    </Style>
+
+    <!-- Every modal dialog: elevated background, close-only title bar, centred over the owner. -->
+    <Style Selector="Window.dialog">
+        <Setter Property="Background" Value="{DynamicResource ModalBackgroundBrush}" />
+        <Setter Property="WindowDecorationsTheme" Value="{DynamicResource TubeNestDialogWindowDecorations}" />
+        <Setter Property="CanMinimize" Value="False" />
+        <Setter Property="CanMaximize" Value="False" />
+        <Setter Property="ShowInTaskbar" Value="False" />
+        <Setter Property="WindowStartupLocation" Value="CenterOwner" />
     </Style>
 
     <!-- Typography. Text colour is inherited from the parent so text inside
@@ -57,6 +72,15 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
         <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+    </Style>
+
+    <!-- Framed scrollable form inside a dialog, distinct from the dialog and the inputs. -->
+    <Style Selector="Border.formPanel">
+        <Setter Property="Background" Value="{DynamicResource FormPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
+        <Setter Property="Padding" Value="20" />
     </Style>
 
     <Style Selector="Border.divider">
@@ -324,9 +348,47 @@
         <Setter Property="Cursor" Value="Arrow" />
     </Style>
 
+    <!-- Subtle grip at the top edge of a grid card; brighter while the card is hovered. -->
+    <Style Selector="Border.dragGrip">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="4" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Background" Value="{DynamicResource TextTertiaryBrush}" />
+        <Setter Property="Opacity" Value="0.35" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <Style Selector="Border.channelCard:pointerover Border.dragGrip">
+        <Setter Property="Opacity" Value="0.9" />
+    </Style>
+
+    <!-- Same 26x26 hit area for the star, the open button and the menu button. -->
+    <Style Selector="Button.favoriteStar">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="26" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button.channelOpen">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+    </Style>
+
+    <Style Selector="Button.channelMenu">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+    </Style>
+
     <!-- Form controls -->
 
     <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusSm}" />
         <Setter Property="Padding" Value="10,8" />
