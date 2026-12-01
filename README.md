@@ -30,7 +30,10 @@ and keep everything on your own machine.
 > About window, a usable application icon, and aligned card actions. A second polish pass gives every
 > window and dialog a themed client-area title bar with the native Windows frame, resize borders and
 > Snap Layouts intact, distinct modal/form surfaces, a framed Add/Edit channel form, an always-visible
-> favorite star, and a subtle top-edge grip on grid cards. ZIP import/export and publishing profiles
+> favorite star, and a subtle top-edge grip on grid cards. A third polish pass raises the grid star
+> for optical alignment, tightens the drag-grip spacing, centres the minimize glyph, removes the
+> toolbar refresh button (refresh lives in every channel menu), and makes the toolbar reflow down to
+> a 900 px minimum window width. ZIP import/export and publishing profiles
 > arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
@@ -74,7 +77,7 @@ and keep everything on your own machine.
 | YouTube API key in Settings (masked, stored only in `secrets.json`) | Working |
 | "Test connection" for the API key | Working |
 | Metadata lookup and preview while adding a channel | Working with an API key |
-| Refresh name, description, handle, channel ID and avatar from the menu or toolbar | Working with an API key |
+| Refresh name, description, handle, channel ID and avatar from the channel menu | Working with an API key |
 | Remote avatar download and offline cache | Working with an API key |
 | Localized YouTube errors (key, quota, network, not found, timeout) | Working |
 | Localized empty states | Working |

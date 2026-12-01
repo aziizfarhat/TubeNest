@@ -120,7 +120,7 @@ public class ChannelRefreshTests
         var channel = Assert.Single(context.Library);
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Equal("API Name", channel.Name);
         Assert.Equal("API description", channel.Description);
@@ -160,7 +160,7 @@ public class ChannelRefreshTests
         using var context = new Context(Metadata());
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Equal("Channel metadata refreshed.", context.ViewModel.NotificationMessage);
 
@@ -201,7 +201,7 @@ public class ChannelRefreshTests
         using var context = new Context(Metadata(), channel: channel);
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Empty(context.Confirmations);
         Assert.Equal(1, context.Youtube.ResolveCount);
@@ -223,7 +223,7 @@ public class ChannelRefreshTests
         using var context = new Context(Metadata(), channel: channel);
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Empty(context.Confirmations);
         Assert.Equal(1, context.Youtube.ResolveCount);
@@ -241,7 +241,7 @@ public class ChannelRefreshTests
         context.ConfirmResult = false;
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Single(context.Confirmations);
         Assert.Equal(1, context.Youtube.ResolveCount);
@@ -263,7 +263,7 @@ public class ChannelRefreshTests
         context.ViewModel.ConfirmRefreshOverwrite = null;
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.Equal(1, context.Youtube.ResolveCount);
         Assert.Equal("Old Name", channel.Name);
@@ -284,7 +284,7 @@ public class ChannelRefreshTests
         using var context = new Context(metadata);
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.True(context.ViewModel.HasNotification);
         Assert.True(context.ViewModel.IsNotificationWarning);
@@ -308,7 +308,7 @@ public class ChannelRefreshTests
             resolve: _ => throw new YouTubeApiException(YouTubeApiFailure.QuotaExceeded, "quota"));
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
 
         Assert.True(context.ViewModel.HasNotification);
         Assert.True(context.ViewModel.IsNotificationError);
@@ -327,7 +327,7 @@ public class ChannelRefreshTests
         using var context = new Context(Metadata());
         context.SelectOnlyChannel();
 
-        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+        await context.ViewModel.RefreshMetadataAsync(context.ViewModel.SelectedChannel!);
         var expiry = context.ViewModel.PendingNotificationExpiry;
         Assert.NotNull(expiry);
 

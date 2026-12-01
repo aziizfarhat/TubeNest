@@ -224,16 +224,18 @@ public class ShellTests
             {
                 application.RequestedThemeVariant = variant;
                 Dispatcher.UIThread.RunJobs();
-                AssertActionRowCentres(shell.Window, "channelCard");
+
+                // The grid star is deliberately raised 3 px for optical alignment.
+                AssertActionRowCentres(shell.Window, "channelCard", starRaise: 3);
             }
 
             shell.Localization.SetLanguage("fr");
             Dispatcher.UIThread.RunJobs();
-            AssertActionRowCentres(shell.Window, "channelCard");
+            AssertActionRowCentres(shell.Window, "channelCard", starRaise: 3);
 
             shell.ViewModel.SetListViewCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            AssertActionRowCentres(shell.Window, "channelRow");
+            AssertActionRowCentres(shell.Window, "channelRow", starRaise: 0);
         }
         finally
         {
@@ -242,7 +244,7 @@ public class ShellTests
         }
     }
 
-    private static void AssertActionRowCentres(Window window, string containerClass)
+    private static void AssertActionRowCentres(Window window, string containerClass, double starRaise)
     {
         var container = window.GetVisualDescendants()
             .OfType<Border>()
@@ -271,7 +273,11 @@ public class ShellTests
         Assert.All(controls, control => Assert.True(control.Bounds.Width > 0 && control.Bounds.Height > 0));
         Assert.All(controls, control => Assert.Equal(26d, control.Bounds.Width, 1));
         Assert.All(controls, control => Assert.Equal(26d, control.Bounds.Height, 1));
-        Assert.All(centres, centre => Assert.InRange(centre, centres[0] - 1, centres[0] + 1));
+        Assert.InRange(centres[2], centres[1] - 1, centres[1] + 1);
+
+        // The star keeps its 26 x 26 hit area but sits `starRaise` px higher than the others.
+        var expectedStarCentre = centres[1] - starRaise;
+        Assert.InRange(centres[0], expectedStarCentre - 1, expectedStarCentre + 1);
     }
 
     [AvaloniaFact]
@@ -349,6 +355,202 @@ public class ShellTests
 
         Assert.NotNull(addChannel);
         Assert.False(addChannel!.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void Toolbar_controls_never_overlap_and_the_search_reflows_at_every_width()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+        var window = shell.Window;
+        var originalMinWidth = window.MinWidth;
+        var searchWidths = new Dictionary<double, double>();
+
+        try
+        {
+            // The headless host does not resize the same way as a desktop window, so exercise
+            // 800 px explicitly instead of relying on MinWidth to clamp it.
+            window.MinWidth = 0;
+
+            foreach (var language in new[] { "en", "fr" })
+            {
+                shell.Localization.SetLanguage(language);
+                foreach (var width in new[] { 800d, 900d, 1000d, 1200d, 1400d })
+                {
+                    window.Width = width;
+                    Dispatcher.UIThread.RunJobs();
+
+                    AssertToolbarLayout(window, width);
+                    searchWidths[width] = window.FindControl<Grid>("SearchHost")!.Bounds.Width;
+                }
+            }
+        }
+        finally
+        {
+            window.MinWidth = originalMinWidth;
+            window.Width = 1240;
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // With labels visible, the flexible search column gives up width first.
+        Assert.True(
+            searchWidths[1200] < searchWidths[1400],
+            $"Search should shrink before the labels collapse ({searchWidths[1200]} vs {searchWidths[1400]}).");
+    }
+
+    [AvaloniaFact]
+    public void Minimum_width_keeps_the_sidebar_and_two_grid_cards_usable()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"));
+        var window = shell.Window;
+
+        window.Width = window.MinWidth;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(window.Bounds.Width >= window.MinWidth - 0.5);
+        AssertToolbarLayout(window, window.MinWidth);
+
+        var cards = window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("channelCard"))
+            .ToList();
+        Assert.Equal(2, cards.Count);
+
+        var tops = cards
+            .Select(card => card.TranslatePoint(new Point(0, 0), window)!.Value.Y)
+            .ToArray();
+        Assert.InRange(tops[1], tops[0] - 1, tops[0] + 1);
+
+        var scroll = window.FindControl<ScrollViewer>("GridScroll");
+        Assert.NotNull(scroll);
+        var scrollOrigin = scroll!.TranslatePoint(new Point(0, 0), window)!.Value;
+        var scrollRect = new Rect(scrollOrigin, scroll.Bounds.Size);
+        Assert.All(cards, card =>
+        {
+            var rect = BoundsInWindow(card, window);
+            Assert.True(
+                rect.Left >= scrollRect.Left - 0.5 && rect.Right <= scrollRect.Right + 0.5,
+                $"Card {rect} escapes the library viewport {scrollRect}.");
+        });
+
+        var footer = window.FindControl<Border>("SidebarFooter");
+        Assert.NotNull(footer);
+        Assert.True(BoundsInWindow(footer!, window).Right <= window.Bounds.Width + 0.5);
+    }
+
+    private static void AssertToolbarLayout(Window window, double requestedWidth)
+    {
+        var search = window.FindControl<Grid>("SearchHost");
+        var add = window.FindControl<Button>("AddChannelButton");
+        var view = window.FindControl<Border>("ViewSwitch");
+        var sort = window.FindControl<Button>("SortButton");
+        Assert.NotNull(search);
+        Assert.NotNull(add);
+        Assert.NotNull(view);
+        Assert.NotNull(sort);
+
+        // The old toolbar refresh button is gone; refresh lives in every channel menu.
+        Assert.Null(window.FindControl<Button>("RefreshMetadataButton"));
+
+        var controls = new Control[] { search!, add!, view!, sort! };
+        var rects = controls.Select(control => BoundsInWindow(control, window)).ToArray();
+
+        for (var i = 0; i < rects.Length; i++)
+        {
+            for (var j = i + 1; j < rects.Length; j++)
+            {
+                Assert.False(
+                    Overlaps(rects[i], rects[j]),
+                    $"{controls[i].Name} overlaps {controls[j].Name} at {requestedWidth} px.");
+            }
+        }
+
+        Assert.All(rects, rect => Assert.True(
+            rect.Left >= -0.5 && rect.Right <= window.Bounds.Width + 0.5,
+            $"Toolbar control {rect} escapes the {window.Bounds.Width} px window at {requestedWidth} px."));
+
+        Assert.InRange(search!.Bounds.Width, 180 - 0.5, 420 + 0.5);
+
+        var compact = window.Classes.Contains("compact");
+        Assert.Equal(requestedWidth < 1100, compact);
+
+        var labels = controls
+            .Skip(1)
+            .SelectMany(control => control.GetVisualDescendants().OfType<TextBlock>())
+            .Where(label => label.Classes.Contains("toolbarLabel"))
+            .ToList();
+        Assert.Equal(2, labels.Count);
+        Assert.All(labels, label => Assert.Equal(!compact, label.IsVisible));
+
+        // The library viewport reflows with the window: content minus sidebar and padding.
+        var library = window.FindControl<ScrollViewer>("GridScroll");
+        Assert.NotNull(library);
+        Assert.True(
+            Math.Abs(library!.Bounds.Width - (window.Bounds.Width - 282 - 56)) <= 1.5,
+            $"Library width {library.Bounds.Width} does not follow the {window.Bounds.Width} px window.");
+    }
+
+    private static Rect BoundsInWindow(Control control, Window window)
+    {
+        var origin = control.TranslatePoint(new Point(0, 0), window);
+        Assert.NotNull(origin);
+        return new Rect(origin!.Value, control.Bounds.Size);
+    }
+
+    private static bool Overlaps(Rect a, Rect b) =>
+        a.Left < b.Right - 0.5 &&
+        b.Left < a.Right - 0.5 &&
+        a.Top < b.Bottom - 0.5 &&
+        b.Top < a.Bottom - 0.5;
+
+    [AvaloniaFact]
+    public void Refresh_metadata_is_reachable_from_the_card_row_and_three_dot_menus()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"));
+
+        var window = shell.Window;
+        var card = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelCard"));
+        AssertRefreshMenuItem(Assert.IsAssignableFrom<MenuFlyout>(card.ContextFlyout), card);
+
+        var threeDot = card.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("channelMenu"));
+        AssertRefreshMenuItem(Assert.IsAssignableFrom<MenuFlyout>(threeDot.Flyout), threeDot);
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var row = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelRow"));
+        AssertRefreshMenuItem(Assert.IsAssignableFrom<MenuFlyout>(row.ContextFlyout), row);
+    }
+
+    private static void AssertRefreshMenuItem(MenuFlyout menu, Control owner)
+    {
+        menu.ShowAt(owner);
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var refresh = menu.Items
+                .OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "Refresh metadata"));
+            Assert.NotNull(refresh.Command);
+        }
+        finally
+        {
+            menu.Hide();
+        }
     }
 
     [AvaloniaFact]
@@ -974,7 +1176,7 @@ public class ShellTests
         using var services = BuildServices(temp);
         var window = services.GetRequiredService<MainWindow>();
 
-        Assert.True(window.MinWidth >= 800);
+        Assert.InRange(window.MinWidth, 900, 1000);
         Assert.True(window.MinHeight >= 560);
     }
 

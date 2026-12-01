@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete (with polish pass), awaiting Phase 8 approval**
+Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete (with three polish passes), awaiting Phase 8 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  768 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  773 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  761 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  766 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -505,6 +505,36 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       form surfaces distinct in light/dark, About dialog chrome and background, every modal opting
       into the shared dialog title bar, the editor form panel and its token, the star's two states
       and tooltip, the grid grip only in Personalized, and the three-button centre line.
+
+### Phase 7 UI polish — third pass
+
+- [x] **Grid card favorite star**: raised 3 px with a `TranslateTransform` for optical alignment with
+      the Open and menu glyphs while keeping its 26 × 26 hit area. The alignment test now documents
+      the intentional 3 px offset (grid) versus the shared centre line (list).
+- [x] **Grid drag grip spacing**: the card's own padding moved to an inner content `Grid` so the grip
+      sits 2 px inside the top edge while the content keeps its 16 px inset. The grip is a 3 px tall
+      pill (2–3 px from the inner top edge) and clears the highest icon by more than 4 px, still
+      visible only in Personalized sort, brighter on hover, with the same drag logic and cursor.
+- [x] **Minimize glyph centred**: the caption dash is now a 10 × 1 `Path` centred by the caption
+      button's `VerticalContentAlignment=Center` (fixed in our `TubeNestCaptionButton` theme, not by
+      replacing the system buttons). Verified against a real window with a Win32 `PrintWindow`
+      capture: the dash's pixel centre (y=18) matches the maximize square and close cross (y=17.5)
+      within 0.5 px. Modal dialogs hide minimize/maximize, so only the main window shows the glyph.
+      A headless contract test pins the 10 × 1 dash and the centring setter.
+- [x] **Toolbar refresh removed**: metadata refresh stays reachable from the card, list-row and
+      three-dot channel menus (all built from `ChannelActionsMenuDefinition`). The toolbar button,
+      its command/property and the `Toolbar.RefreshMetadata` strings were removed; the channel menu
+      label and tooltip remain.
+- [x] **Toolbar layout**: a Grid with a flexible `*` search column (`MinWidth` 180, `MaxWidth` 420)
+      and separate Auto columns for Add, the view switch and Sort. The search shrinks first; below
+      1100 px the `Window.compact` class hides the Add/Sort labels (icons keep their tooltips). The
+      window `MinWidth` is now 900 px. Headless tests exercise 800/900/1000/1200/1400 px in English
+      and French, assert no toolbar control overlaps, that content reflows, and that the sidebar and
+      two-card grid stay usable at the minimum width.
+- [x] 5 new tests (773 Debug, 766 Release): the raised-star alignment offset, the grip's top gap and
+      icon clearance in both themes and French, the toolbar reflow/overlap sweep in English and
+      French, the minimum-width sidebar/card-grid check, the refresh menu in grid/list/three-dot,
+      and the minimize-dash theme contract.
 
 ### Regenerating the application icon
 

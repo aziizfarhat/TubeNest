@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TubeNest.Models;
@@ -321,6 +323,65 @@ public class ChannelDragDropTests
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.True(DragDrop.GetAllowDrop(row)));
         Assert.All(rows, row => Assert.NotNull(ReorderGrip(row)));
+    }
+
+    [AvaloniaFact]
+    public void Grid_grip_keeps_a_small_top_gap_and_clear_space_above_the_action_icons()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", sortOrder: 0),
+            TestData.CreateChannel("Beta", sortOrder: 1));
+        var application = Application.Current!;
+
+        try
+        {
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                application.RequestedThemeVariant = variant;
+                Dispatcher.UIThread.RunJobs();
+                AssertGripSpacing(shell.Window);
+            }
+
+            shell.Localization.SetLanguage("fr");
+            Dispatcher.UIThread.RunJobs();
+            AssertGripSpacing(shell.Window);
+        }
+        finally
+        {
+            application.RequestedThemeVariant = ThemeVariant.Default;
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void AssertGripSpacing(Window window)
+    {
+        var card = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelCard"));
+        var grip = CardGrip(card);
+        Assert.NotNull(grip);
+        Assert.True(grip!.IsVisible);
+
+        // 2-3 px from the card's top edge, counting the 1 px border.
+        var gripTop = grip.TranslatePoint(new Point(0, 0), card)!.Value.Y;
+        Assert.InRange(gripTop, 2, 3);
+        Assert.InRange(grip.Bounds.Height, 2, 4);
+
+        var gripBottom = gripTop + grip.Bounds.Height;
+        var iconTops = card.GetVisualDescendants()
+            .OfType<Control>()
+            .Where(control => control.IsVisible)
+            .Where(control => control is PathIcon or Avalonia.Controls.Shapes.Path)
+            .Select(control => control.TranslatePoint(new Point(0, 0), card))
+            .Where(point => point is not null)
+            .Select(point => point!.Value.Y)
+            .Where(top => top >= gripBottom)
+            .ToArray();
+
+        Assert.NotEmpty(iconTops);
+        Assert.True(
+            iconTops.Min() - gripBottom >= 4,
+            $"Grip bottom {gripBottom} is only {iconTops.Min() - gripBottom} px above the highest icon.");
     }
 
     [AvaloniaFact]

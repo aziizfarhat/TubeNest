@@ -130,11 +130,13 @@
                                 <Button x:Name="PART_MinimizeButton"
                                         Theme="{StaticResource TubeNestCaptionButton}"
                                         WindowDecorationProperties.ElementRole="MinimizeButton">
+                                    <!-- A 10x1 bar: the content presenter centres it, so the dash
+                                         shares the vertical centre of the other caption glyphs. -->
                                     <Path Width="10"
-                                          Height="10"
-                                          Stretch="Uniform"
+                                          Height="1"
+                                          Stretch="Fill"
                                           Fill="{Binding $parent[Button].Foreground}"
-                                          Data="M2048 1229v-205h-2048v205h2048z" />
+                                          Data="M0,0 H10 V1 H0 Z" />
                                 </Button>
 
                                 <Button x:Name="PART_MaximizeButton"

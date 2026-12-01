@@ -236,9 +236,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// </summary>
     internal Task? PendingNotificationExpiry { get; private set; }
 
-    /// <summary>True when the selected channel can be refreshed from the YouTube API.</summary>
-    public bool CanRefreshSelectedChannel => SelectedChannel is { CanModify: true };
-
     public NavigationItemViewModel SelectedNavigation => _selectedNavigation;
 
     public bool IsGridView => ViewMode == LibraryViewMode.Grid;
@@ -323,15 +320,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _notificationKey = null;
     }
 
-    [RelayCommand]
-    private async Task RefreshSelectedChannelAsync()
-    {
-        if (SelectedChannel is not null)
-        {
-            await RefreshMetadataAsync(SelectedChannel).ConfigureAwait(true);
-        }
-    }
-
     /// <summary>Finds a channel by id, using the live library so dialogs always see current values.</summary>
     public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
 
@@ -401,8 +389,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             newValue.IsSelected = true;
         }
-
-        OnPropertyChanged(nameof(CanRefreshSelectedChannel));
     }
 
     partial void OnViewModeChanged(LibraryViewMode value)
@@ -529,7 +515,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// existing non-empty values are replaced only after the user confirms. Nothing is written,
     /// downloaded or announced when the confirmation is cancelled.
     /// </summary>
-    private async Task RefreshMetadataAsync(ChannelViewModel item)
+    internal async Task RefreshMetadataAsync(ChannelViewModel item)
     {
         if (_channelManager is null || item.IsRefreshing)
         {

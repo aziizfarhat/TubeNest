@@ -22,6 +22,11 @@
         <Setter Property="WindowStartupLocation" Value="CenterOwner" />
     </Style>
 
+    <!-- The toolbar drops button labels to icons (tooltips stay) before space runs out. -->
+    <Style Selector="Window.compact TextBlock.toolbarLabel">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+
     <!-- Typography. Text colour is inherited from the parent so text inside
          buttons follows the button's foreground. -->
 
@@ -281,7 +286,9 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
-        <Setter Property="Padding" Value="16" />
+        <!-- No padding here: the drag grip must sit 2 px from the inner top edge, while
+             the card content keeps its own 16 px inset. -->
+        <Setter Property="Padding" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
@@ -351,8 +358,8 @@
     <!-- Subtle grip at the top edge of a grid card; brighter while the card is hovered. -->
     <Style Selector="Border.dragGrip">
         <Setter Property="Width" Value="34" />
-        <Setter Property="Height" Value="4" />
-        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Height" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
         <Setter Property="Background" Value="{DynamicResource TextTertiaryBrush}" />
         <Setter Property="Opacity" Value="0.35" />
         <Setter Property="Cursor" Value="Hand" />

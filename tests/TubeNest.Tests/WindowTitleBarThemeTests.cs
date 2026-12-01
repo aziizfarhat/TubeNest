@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -95,6 +96,40 @@ public class WindowTitleBarThemeTests
         }
 
         Assert.True(offenders.Count == 0, "Modals without the dialog chrome: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void Minimize_glyph_is_a_centred_dash_in_the_caption_theme()
+    {
+        // The headless host does not instantiate WindowDrawnDecorations, so the real
+        // PART_MinimizeButton never enters its visual tree. Check the theme contract here:
+        // a 10 x 1 dash, centred by the caption button's content presenter. The centring was
+        // verified against a real window with a Win32 PrintWindow capture: the dash's pixel
+        // centre (y=18) matched the maximize square and close cross (y=17.5) within 0.5 px.
+        // Modal dialogs hide the minimize button entirely, so only the main window shows one.
+        var path = Path.Combine(
+            RepositoryRoot(),
+            "src",
+            "TubeNest",
+            "Resources",
+            "Themes",
+            "WindowChrome.axaml");
+        var document = XDocument.Load(path);
+        XNamespace ns = "https://github.com/avaloniaui";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        var captionTheme = document.Descendants(ns + "ControlTheme")
+            .Single(element => (string?)element.Attribute(x + "Key") == "TubeNestCaptionButton");
+        Assert.Contains(captionTheme.Elements(ns + "Setter"), setter =>
+            (string?)setter.Attribute("Property") == "VerticalContentAlignment" &&
+            (string?)setter.Attribute("Value") == "Center");
+
+        var minimize = document.Descendants(ns + "Button")
+            .Single(element => (string?)element.Attribute(x + "Name") == "PART_MinimizeButton");
+        var glyph = minimize.Elements(ns + "Path").Single();
+        Assert.Equal("10", (string?)glyph.Attribute("Width"));
+        Assert.Equal("1", (string?)glyph.Attribute("Height"));
+        Assert.Equal("M0,0 H10 V1 H0 Z", (string?)glyph.Attribute("Data"));
     }
 
     [AvaloniaFact]

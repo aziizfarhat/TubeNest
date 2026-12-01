@@ -25,6 +25,12 @@ public partial class MainWindow : Window
     /// <summary>Pointer travel before a press turns into a drag, to avoid accidental moves.</summary>
     private const double DragThreshold = 6;
 
+    /// <summary>
+    /// Below this width the toolbar shows icon-only actions, so the search field keeps its
+    /// minimum width instead of overlapping them.
+    /// </summary>
+    private const double CompactToolbarWidth = 1100;
+
     private readonly SettingsViewModel? _settings;
     private readonly AboutViewModel? _about;
     private readonly CategoryManager? _categoryManager;
@@ -60,6 +66,7 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCategoryPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerMovedEvent, OnCategoryPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, OnCategoryPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        SizeChanged += OnWindowSizeChanged;
     }
 
     public MainWindow(MainWindowViewModel viewModel, SettingsViewModel settings)
@@ -113,6 +120,8 @@ public partial class MainWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        SizeChanged -= OnWindowSizeChanged;
+
         if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
@@ -131,6 +140,9 @@ public partial class MainWindow : Window
         viewModel.DeleteChannelRequested -= OnDeleteChannelRequested;
         viewModel.ConfirmRefreshOverwrite = null;
     }
+
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        Classes.Set("compact", e.NewSize.Width < CompactToolbarWidth);
 
     private async void OnSettingsRequested(object? sender, EventArgs e)
     {
