@@ -7,7 +7,7 @@ namespace TubeNest.Models;
 /// The rank is the user's manual order. A view (All, Favorites, a category) shows the subset of
 /// that single ranking that matches its filter, so switching between views never changes the
 /// underlying order. Sorting by name, handle, date or category is a projection and never rewrites
-/// the rank; only a future drag-and-drop action (Phase 6b) or a new channel changes it.
+/// the rank; only a drag-and-drop action or a new channel changes it.
 /// </remarks>
 public static class ChannelRanking
 {
@@ -47,6 +47,103 @@ public static class ChannelRanking
             .ThenBy(channel => channel.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(channel => channel.Id)
             .ToList();
+
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            ordered[index].SortOrder = index;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reorders one channel relative to another inside the current view. Only the channels in
+    /// <paramref name="visibleIds"/> are permuted; every other channel keeps its slot, so hidden
+    /// channels retain their relative order and the single global ranking stays consistent. The
+    /// resulting order is written as the dense sequence 0..n-1.
+    /// </summary>
+    /// <param name="channels">The whole library.</param>
+    /// <param name="visibleIds">The real channels shown by the active filter.</param>
+    /// <param name="movedId">The dragged channel.</param>
+    /// <param name="targetId">The channel the dragged one is dropped on.</param>
+    /// <param name="placeAfter">Drop below the target; otherwise above it.</param>
+    /// <returns>
+    /// <c>true</c> when the order changed; <c>false</c> for an unknown source or target, or a drop
+    /// that leaves the visible sequence untouched.
+    /// </returns>
+    public static bool Reorder(
+        IReadOnlyList<Channel> channels,
+        IReadOnlyCollection<Guid> visibleIds,
+        Guid movedId,
+        Guid targetId,
+        bool placeAfter)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(visibleIds);
+
+        if (movedId == targetId)
+        {
+            return false;
+        }
+
+        var visibleSet = visibleIds as ISet<Guid> ?? new HashSet<Guid>(visibleIds);
+        var ordered = channels
+            .OrderBy(channel => channel.SortOrder)
+            .ThenBy(channel => channel.Id)
+            .ToList();
+
+        var visibleSlots = new List<int>(visibleSet.Count);
+        var visible = new List<Channel>(visibleSet.Count);
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            if (!visibleSet.Contains(ordered[index].Id))
+            {
+                continue;
+            }
+
+            visibleSlots.Add(index);
+            visible.Add(ordered[index]);
+        }
+
+        var movedIndex = visible.FindIndex(channel => channel.Id == movedId);
+        if (movedIndex < 0 || visible.All(channel => channel.Id != targetId))
+        {
+            return false;
+        }
+
+        var reordered = new List<Channel>(visible);
+        var moved = reordered[movedIndex];
+        reordered.RemoveAt(movedIndex);
+
+        var adjustedTarget = reordered.FindIndex(channel => channel.Id == targetId);
+        if (adjustedTarget < 0)
+        {
+            return false;
+        }
+
+        reordered.Insert(placeAfter ? adjustedTarget + 1 : adjustedTarget, moved);
+
+        var changed = false;
+        for (var index = 0; index < reordered.Count; index++)
+        {
+            if (visible[index].Id != reordered[index].Id)
+            {
+                changed = true;
+                break;
+            }
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        // Put the permuted visible channels back into the slots they occupied, so hidden channels
+        // never move and their relative order is preserved.
+        for (var index = 0; index < visibleSlots.Count; index++)
+        {
+            ordered[visibleSlots[index]] = reordered[index];
+        }
 
         for (var index = 0; index < ordered.Count; index++)
         {

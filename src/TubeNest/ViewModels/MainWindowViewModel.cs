@@ -215,6 +215,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>True when manual channel management is available (always in the real app).</summary>
     public bool CanManageChannels => _channelManager is not null;
 
+    /// <summary>
+    /// True when card-to-card reordering is available: the Personalized order and a live manager.
+    /// Dragging to a sidebar category remains available in every sort.
+    /// </summary>
+    public bool CanReorderChannels => IsSortPersonalized && _channelManager is not null;
+
     public bool IsNotificationSuccess => NotificationLevel == NotificationSeverity.Success;
 
     public bool IsNotificationWarning => NotificationLevel == NotificationSeverity.Warning;
@@ -322,6 +328,46 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Finds a channel by id, using the live library so dialogs always see current values.</summary>
     public Channel? FindChannel(Guid id) => _library.FirstOrDefault(channel => channel.Id == id);
 
+    /// <summary>
+    /// Reorders a real channel relative to a visible neighbour. The visible subset of the current
+    /// filter is permuted inside the one global rank, so hidden channels keep their relative order.
+    /// Any other sort is a read-only projection and rejects the drop.
+    /// </summary>
+    public bool ReorderChannel(Guid movedId, Guid targetId, bool placeAfter)
+    {
+        if (!CanReorderChannels)
+        {
+            return false;
+        }
+
+        var visibleIds = VisibleChannels
+            .Where(item => item.CanModify)
+            .Select(item => item.Channel.Id)
+            .ToHashSet();
+
+        return _channelManager!.Reorder(movedId, targetId, placeAfter, visibleIds).IsSuccess;
+    }
+
+    /// <summary>
+    /// Moves a channel to a sidebar category (<c>null</c> = Uncategorized). Category moves are
+    /// independent of the active sort and do not touch the personalized rank.
+    /// </summary>
+    public bool MoveChannelToCategory(Guid channelId, string? categoryId)
+    {
+        if (_channelManager is null)
+        {
+            return false;
+        }
+
+        var channel = _channelManager.FindChannel(channelId);
+        if (channel is null || string.Equals(channel.CategoryId, categoryId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return _channelManager.ChangeCategory(channelId, categoryId).IsSuccess;
+    }
+
     /// <summary>Category choices shared by the editor and the change-category dialog.</summary>
     public IReadOnlyList<ChannelCategoryOption> CreateCategoryOptions()
     {
@@ -396,6 +442,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         OnPropertyChanged(nameof(IsSortDateAddedNewest));
         OnPropertyChanged(nameof(IsSortDateAddedOldest));
         OnPropertyChanged(nameof(IsSortCategory));
+        OnPropertyChanged(nameof(CanReorderChannels));
     }
 
     private static string SortKey(ChannelSortOption option) => "Sort." + option;
@@ -708,6 +755,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void RefreshVisibleChannels()
     {
+        UpdateChannelReorderState();
+
         IEnumerable<ChannelViewModel> filtered = _selectedNavigation.Kind switch
         {
             NavigationKind.AllChannels => _allChannels,
@@ -742,6 +791,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         UpdateEmptyState();
         UpdateHeader();
+    }
+
+    /// <summary>
+    /// Keeps every card's reorder affordance in sync with the active sort. The grip stays visible
+    /// but dimmed outside the Personalized order, where the localized tooltip explains why.
+    /// </summary>
+    private void UpdateChannelReorderState()
+    {
+        foreach (var channel in _allChannels)
+        {
+            var canReorder = CanReorderChannels && channel.CanModify;
+            channel.CanReorder = canReorder;
+            channel.ReorderTooltip = !channel.CanModify
+                ? _localization.Get("Tooltip.ReorderSample")
+                : canReorder
+                    ? _localization.Get("Tooltip.ReorderChannel")
+                    : _localization.Get("Tooltip.ReorderDisabled");
+        }
     }
 
     /// <summary>

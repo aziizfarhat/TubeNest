@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-11-30 · Version: 0.1.0 · **Current phase: 6a complete, awaiting Phase 6b approval**
+Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 6b complete, awaiting Phase 7 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  672 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  689 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  665 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  682 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -212,7 +212,7 @@ catalogs.
 
 | Capability | State | Phase |
 |---|---|---|
-| Search, filters and sorting; drag-and-drop channel order | Search, filters and sorting are done in 6a; drag-and-drop reordering is Phase 6b | 6a / 6b |
+| Search, filters and sorting; drag-and-drop channel order | Search, filters, sorting and drag-and-drop are done | 6a / 6b |
 | Import/export, publishing profiles | Not present | later |
 
 ## Phase 5b — YouTube Data API integration (DONE)
@@ -292,8 +292,9 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 - [x] Channel schema version 2: duplicate or negative personalized ranks in a version 1 file are
       normalized on load into the order the user sees, distinct ranks and gaps are preserved, and
       the next save writes version 2. Startup never writes a repair by itself
-- [x] Drag-and-drop reordering remains deliberately disabled until Phase 6b; the Personalized menu
-      item carries a tooltip explaining that it arrives in a later update
+- [x] Drag-and-drop reordering was deliberately deferred from 6a and delivered in Phase 6b; the
+      Personalized menu item now points at the drag gesture, and other sorts explain why reordering
+      is unavailable
 - [x] 61 new tests (655 total, 648 Release): every sort option including missing handles, accents,
       case and deterministic ties; rank immutability; search across all fields and filter
       combinations; no-results and clear behavior; category sections and inner ordering; version 1
@@ -326,6 +327,51 @@ Error classification reads both the legacy `errors[].reason` array and the newer
       confirm persistence, shortened values, and a headless dialog test for the change list and both
       close choices.
 
+## Phase 6b — Drag-and-drop ordering (DONE)
+
+- [x] Grid cards and list rows are drag sources and drop targets. A press arms a candidate drag
+      only for a real channel; the drag starts after 6 px of pointer travel, so a single click still
+      selects and a double click still opens. The three-dot menu and the Open button never start a
+      drag.
+- [x] Card-to-card reorder is available only in the Personalized sort. Every other sort rejects the
+      drop and dims the reorder grip, with the localized tooltip "Switch to Personalized sort to
+      reorder. You can still drop the channel on a sidebar category."
+- [x] One global custom rank remains the source of truth. A drop inside a filtered view permutes only
+      the visible real channels and writes them back into their original global slots, so hidden
+      channels keep their relative order; the result is renumbered densely `0..n-1`.
+- [x] Dropping a channel on a sidebar category moves it there in any sort and works for custom,
+      built-in and Uncategorized ("Uncategorized" clears the category). All Channels and Favorites
+      are never drop targets. Sidebar counts update immediately because the manager raises `Changed`.
+- [x] Dropping inside a category view never changes the category; only the sidebar targets do that.
+- [x] Feedback: a 2 px accent line above/below the target card or row, the dragged card/row dimmed to
+      45 % opacity, the hovered category highlighted, and Escape cancels through the `DoDragDropAsync`
+      return so the `finally` block always clears both the dimming and the indicators.
+- [x] Debug sample channels cannot be reordered or moved as source or target; the manager refuses
+      them with `SampleLocked` and their grip tooltip says so.
+- [x] The reorder is persisted through the existing ordered `ChannelLibraryPersistence` queue and is
+      restored after restart. Other sorts never write the rank.
+- [x] All new strings are localized in English and French; every color comes from a theme token.
+- [x] 17 new tests (689 total, 682 Release): pure rank permutation unfiltered and filtered, no-op
+      and invalid drops, manager sample guard and persistence round-trip, view-model filter/sort and
+      category moves, sidebar counts, and headless assertions for drop targets, grips and tooltips.
+
+### Avalonia 12.1.6 drag-and-drop API (verified 2026-12-01)
+
+Verified by compiling and reflecting over a throwaway `net10.0` project that references
+`Avalonia` 12.1.6, before writing the feature:
+
+| Member | Signature / behaviour |
+|---|---|
+| `DragDrop.DoDragDropAsync` | `Task<DragDropEffects> DoDragDropAsync(PointerPressedEventArgs, IDataTransfer, DragDropEffects)` |
+| `DragEventArgs` | Exposes `DataTransfer`, mutable `DragEffects`, `GetPosition(Visual)` |
+| Attached events | `DragDrop.AllowDrop`, `DragDrop.DragOver`, `DragDrop.DragLeave`, `DragDrop.Drop` |
+| `DataTransfer` | `Add(DataTransferItem)`; items are created with `DataTransferItem.Create<T>(DataFormat<T>, T)` |
+| `DataFormat<T>` | Requires a reference type, so the channel payload is a `DataFormat<string>` carrying `Guid.ToString("D")`; `DataFormat.CreateStringApplicationFormat` is used |
+| `DragDropEffects` | Enum includes `None`, `Copy`, `Move`, `Link` |
+
+The cancel path relies on `DoDragDropAsync` returning without a `Drop` event (Escape or a drop
+outside any target), so a `finally` block clears the visual feedback in every case.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -336,7 +382,7 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 | Metadata is a snapshot | An explicit refresh previews the live name, description, handle, channel ID and avatar. Existing non-empty values are replaced only after a confirmation dialog lists each change; identical values, empty-field fills and avatar-only changes apply directly. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
-| Drag-and-drop channel ordering | Search, filters and every sort are functional. Reordering the personalized order by drag-and-drop arrives in Phase 6b; the Personalized menu item's tooltip says so. Until then the personalized order is the stored rank, and other sorts never change it. |
+| Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; hidden channels keep their relative order and the single rank is persisted. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel in any sort. Sample channels cannot be reordered or moved. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
@@ -530,9 +576,33 @@ Error classification reads both the legacy `errors[].reason` array and the newer
    string, parsed with a fallback, so a hand-edited or future value cannot break startup and an
    older settings file remains valid.
 
+## Architecture decisions (Phase 6b)
+
+1. **Reordering is still a pure permutation of the rank.** `ChannelRanking.Reorder` takes the whole
+   library and the visible id set, reads the current order (rank, then id), permutes only the
+   visible entries, writes them back into their original slots and renumbers `0..n-1`. Hidden
+   channels therefore keep their slots and relative order, and the operation remains deterministic.
+2. **The manager owns the guard and the write.** `ChannelManager.Reorder` resolves both channels,
+   rejects samples and unknown ids, calls the pure helper, saves one snapshot and raises `Changed`.
+   The view model never mutates `SortOrder` itself.
+3. **The sort gate lives on the view model and in the drop handler.** `CanReorderChannels` is true
+   only for Personalized with a live manager; the handler checks it, so a drag can never reorder in
+   a projection sort even if the UI state lags.
+4. **One drag gesture serves two destinations.** The channel id travels in a private string format.
+   A card/row target reorders; a sidebar category target moves. The handlers branch on the same
+   `_draggedChannelId`, so category reorder and channel move share the drag start and cancel path.
+5. **The threshold protects clicks and double clicks.** The candidate pointer press is recorded, and
+   `DoDragDropAsync` starts only after 6 px of travel. This preserves single-click selection and
+   double-click opening without a second gesture system.
+6. **Feedback is cleared in `finally`.** Escape returns from `DoDragDropAsync` without a drop, so
+   dimming, the card/row indicator and the category highlight are always reset there, never only in
+   the drop handler.
+7. **Samples are protected at both ends.** They are excluded from the draggable set, rejected as a
+   drop target, and refused by the manager, so a crafted call cannot reorder them either.
+
 ## Next steps
 
-1. Wait for approval to start Phase 6b.
-2. Phase 6b: drag-and-drop reordering of the personalized channel order (grid and list), including
-   the now-functional search and sort as the surrounding context.
+1. Wait for approval to start Phase 7.
+2. Phase 7: visual polish (theme-consistent native title bar and remaining styling), without
+   Windows-only APIs in shared code.
 3. Later: import/export and publishing profiles in the remaining phases.

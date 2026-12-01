@@ -105,6 +105,29 @@ public sealed partial class ChannelViewModel : ViewModelBase
 
     partial void OnIsRefreshingChanged(bool value) => RefreshMetadataCommand.NotifyCanExecuteChanged();
 
+    /// <summary>
+    /// True when this card may be reordered by drag-and-drop: a real channel in the Personalized
+    /// order. Dragging it to a sidebar category is still possible while this is false.
+    /// </summary>
+    [ObservableProperty]
+    private bool _canReorder;
+
+    /// <summary>Localized tooltip explaining why reordering is or is not available.</summary>
+    [ObservableProperty]
+    private string _reorderTooltip = string.Empty;
+
+    /// <summary>True while this card or row is being dragged; it is dimmed for feedback.</summary>
+    [ObservableProperty]
+    private bool _isDragging;
+
+    /// <summary>True when a drop would insert the dragged channel above this one.</summary>
+    [ObservableProperty]
+    private bool _showDropBefore;
+
+    /// <summary>True when a drop would insert the dragged channel below this one.</summary>
+    [ObservableProperty]
+    private bool _showDropAfter;
+
     public IRelayCommand OpenCommand { get; }
 
     public IRelayCommand CopyUrlCommand { get; }

@@ -1,0 +1,415 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using TubeNest.Models;
+using TubeNest.Persistence;
+using TubeNest.Services.Categories;
+using TubeNest.Services.Channels;
+using TubeNest.Services.Localization;
+using TubeNest.Services.Themes;
+using TubeNest.ViewModels;
+using TubeNest.Views;
+
+namespace TubeNest.Tests;
+
+/// <summary>
+/// Reordering and sidebar category moves as the shell exposes them. The pure rank permutation is
+/// covered by <see cref="ChannelRankingTests"/>; these tests prove the view model combines it with
+/// the active filter, the sort gate, persistence and the sidebar counts.
+/// </summary>
+public class ChannelDragDropTests
+{
+    private sealed class Sample : IDisposable
+    {
+        public Sample(params Channel[] channels)
+        {
+            Localization = TestData.CreateLocalization();
+            Library = TestData.CreateLibrary(channels);
+            Persistence = new ChannelLibraryPersistence(Library, Store);
+            Persistence.Activate();
+            Avatars = new AvatarCache(Temp.Path);
+            Manager = new ChannelManager(Library, TestData.CreateCatalog(), Persistence, Avatars);
+            Settings = new RecordingSettingsService();
+            ViewModel = TestData.CreateViewModel(
+                Library,
+                localization: Localization,
+                settings: Settings,
+                channelManager: Manager);
+        }
+
+        public TempDirectory Temp { get; } = new();
+
+        public FakeChannelStore Store { get; } = new();
+
+        public LocalizationService Localization { get; }
+
+        public ChannelLibrary Library { get; }
+
+        public ChannelLibraryPersistence Persistence { get; }
+
+        public AvatarCache Avatars { get; }
+
+        public ChannelManager Manager { get; }
+
+        public RecordingSettingsService Settings { get; }
+
+        public MainWindowViewModel ViewModel { get; }
+
+        public void Dispose()
+        {
+            ViewModel.Dispose();
+            Persistence.Dispose();
+            Temp.Dispose();
+        }
+    }
+
+    private static Channel[] CreateChannels() => new[]
+    {
+        TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId, sortOrder: 0, description: "space"),
+        TestData.CreateChannel("Bravo", BuiltInCategories.GamingId, sortOrder: 1, description: "music"),
+        TestData.CreateChannel("Charlie", BuiltInCategories.ScienceId, sortOrder: 2, description: "space"),
+        TestData.CreateChannel("Delta", BuiltInCategories.ScienceId, sortOrder: 3, description: "space"),
+        TestData.CreateChannel("Echo", BuiltInCategories.GamingId, sortOrder: 4, description: "music"),
+    };
+
+    private static string[] GlobalNames(ChannelLibrary library) =>
+        ChannelOrdering.SortPersonalized(library).Select(channel => channel.DisplayName).ToArray();
+
+    private static string[] VisibleNames(MainWindowViewModel viewModel) =>
+        viewModel.VisibleChannels.Select(channel => channel.DisplayName).ToArray();
+
+    private static NavigationItemViewModel Category(MainWindowViewModel viewModel, string? categoryId) =>
+        viewModel.Categories.Single(item => item.CategoryId == categoryId);
+
+    private static void AssertRanks(ChannelLibrary library, IReadOnlyDictionary<Guid, int> ranks)
+    {
+        Assert.All(library, channel => Assert.Equal(ranks[channel.Id], channel.SortOrder));
+    }
+
+    [Fact]
+    public void Reordering_inside_a_category_view_places_the_channel_between_its_visible_neighbours()
+    {
+        using var sample = new Sample(CreateChannels());
+        var viewModel = sample.ViewModel;
+        var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+
+        Category(viewModel, BuiltInCategories.ScienceId).SelectCommand.Execute(null);
+        Assert.Equal(new[] { "Alpha", "Charlie", "Delta" }, VisibleNames(viewModel));
+
+        var changed = viewModel.ReorderChannel(ids["Delta"], ids["Alpha"], placeAfter: false);
+
+        Assert.True(changed);
+        Assert.Equal(
+            new[] { "Delta", "Bravo", "Alpha", "Charlie", "Echo" },
+            GlobalNames(sample.Library));
+
+        viewModel.PrimaryNavigation[0].SelectCommand.Execute(null);
+        Assert.Equal(new[] { "Delta", "Bravo", "Alpha", "Charlie", "Echo" }, VisibleNames(viewModel));
+    }
+
+    [Fact]
+    public void Reordering_inside_favorites_and_a_search_keeps_hidden_channels_in_place()
+    {
+        using var sample = new Sample(
+            TestData.CreateChannel("Alpha", favorite: true, sortOrder: 0, description: "space"),
+            TestData.CreateChannel("Bravo", sortOrder: 1, description: "music"),
+            TestData.CreateChannel("Charlie", favorite: true, sortOrder: 2, description: "space"),
+            TestData.CreateChannel("Delta", sortOrder: 3, description: "other"),
+            TestData.CreateChannel("Echo", favorite: true, sortOrder: 4, description: "space"));
+        var viewModel = sample.ViewModel;
+        var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+
+        viewModel.PrimaryNavigation[1].SelectCommand.Execute(null);
+        Assert.Equal(new[] { "Alpha", "Charlie", "Echo" }, VisibleNames(viewModel));
+        Assert.True(viewModel.ReorderChannel(ids["Echo"], ids["Alpha"], placeAfter: false));
+        Assert.Equal(
+            new[] { "Echo", "Bravo", "Alpha", "Delta", "Charlie" },
+            GlobalNames(sample.Library));
+
+        viewModel.PrimaryNavigation[0].SelectCommand.Execute(null);
+        viewModel.SearchText = "space";
+        Assert.Equal(new[] { "Echo", "Alpha", "Charlie" }, VisibleNames(viewModel));
+
+        Assert.True(viewModel.ReorderChannel(ids["Charlie"], ids["Echo"], placeAfter: false));
+        Assert.Equal(
+            new[] { "Charlie", "Bravo", "Echo", "Delta", "Alpha" },
+            GlobalNames(sample.Library));
+    }
+
+    [Fact]
+    public void Every_other_sort_refuses_reordering_and_never_rewrites_the_rank()
+    {
+        using var sample = new Sample(CreateChannels());
+        var viewModel = sample.ViewModel;
+        var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var ranks = sample.Library.ToDictionary(channel => channel.Id, channel => channel.SortOrder);
+
+        foreach (var sort in new[]
+                 {
+                     ChannelSortOption.NameAscending,
+                     ChannelSortOption.NameDescending,
+                     ChannelSortOption.HandleAscending,
+                     ChannelSortOption.HandleDescending,
+                     ChannelSortOption.DateAddedNewest,
+                     ChannelSortOption.DateAddedOldest,
+                     ChannelSortOption.Category,
+                 })
+        {
+            viewModel.SortOption = sort;
+
+            Assert.False(viewModel.CanReorderChannels);
+            Assert.False(viewModel.ReorderChannel(ids["Delta"], ids["Alpha"], placeAfter: false));
+            Assert.All(viewModel.VisibleChannels, channel => Assert.False(channel.CanReorder));
+            Assert.All(
+                viewModel.VisibleChannels,
+                channel => Assert.Equal(
+                    sample.Localization.Get("Tooltip.ReorderDisabled"),
+                    channel.ReorderTooltip));
+            AssertRanks(sample.Library, ranks);
+        }
+
+        viewModel.SortOption = ChannelSortOption.Personalized;
+
+        Assert.True(viewModel.CanReorderChannels);
+        Assert.All(viewModel.VisibleChannels, channel => Assert.True(channel.CanReorder));
+        Assert.Equal(
+            new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" },
+            VisibleNames(viewModel));
+    }
+
+    [Fact]
+    public void A_sidebar_category_drop_moves_the_channel_in_any_sort_and_updates_counts()
+    {
+        using var sample = new Sample(CreateChannels());
+        var viewModel = sample.ViewModel;
+        var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var ranks = sample.Library.ToDictionary(channel => channel.Id, channel => channel.SortOrder);
+
+        viewModel.SortOption = ChannelSortOption.NameDescending;
+        var science = Category(viewModel, BuiltInCategories.ScienceId);
+        var gaming = Category(viewModel, BuiltInCategories.GamingId);
+        var uncategorized = Category(viewModel, null);
+        Assert.Equal(3, science.Count);
+        Assert.Equal(2, gaming.Count);
+        Assert.Equal(0, uncategorized.Count);
+
+        Assert.True(viewModel.MoveChannelToCategory(ids["Alpha"], BuiltInCategories.GamingId));
+
+        Assert.Equal(BuiltInCategories.GamingId, sample.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.Equal(2, science.Count);
+        Assert.Equal(3, gaming.Count);
+        AssertRanks(sample.Library, ranks);
+
+        Assert.True(viewModel.MoveChannelToCategory(ids["Alpha"], categoryId: null));
+
+        Assert.Null(sample.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.Equal(2, gaming.Count);
+        Assert.Equal(1, uncategorized.Count);
+        AssertRanks(sample.Library, ranks);
+
+        Assert.False(viewModel.MoveChannelToCategory(ids["Alpha"], categoryId: null));
+    }
+
+    [Fact]
+    public void Sample_channels_cannot_be_reordered_or_moved()
+    {
+        var sampleChannel = TestData.CreateChannel("Sample", sortOrder: 0);
+        sampleChannel.IsSample = true;
+        var real = TestData.CreateChannel("Real", sortOrder: 1);
+        using var sample = new Sample(sampleChannel, real);
+        var viewModel = sample.ViewModel;
+        var sampleViewModel = viewModel.VisibleChannels.Single(channel => channel.IsSample);
+
+        Assert.False(sampleViewModel.CanReorder);
+        Assert.Equal(sample.Localization.Get("Tooltip.ReorderSample"), sampleViewModel.ReorderTooltip);
+        Assert.False(viewModel.ReorderChannel(sampleChannel.Id, real.Id, placeAfter: false));
+        Assert.False(viewModel.ReorderChannel(real.Id, sampleChannel.Id, placeAfter: false));
+        Assert.False(viewModel.MoveChannelToCategory(sampleChannel.Id, BuiltInCategories.ScienceId));
+    }
+
+    private sealed class Shell : IDisposable
+    {
+        public Shell(params Channel[] channels)
+        {
+            Localization = TestData.CreateLocalization();
+            LocalizationHost.Initialize(Localization);
+            Library = TestData.CreateLibrary(channels);
+            Persistence = new ChannelLibraryPersistence(Library, Store);
+            Persistence.Activate();
+            Avatars = new AvatarCache(Temp.Path);
+            Manager = new ChannelManager(Library, TestData.CreateCatalog(), Persistence, Avatars);
+            ViewModel = TestData.CreateViewModel(
+                Library,
+                localization: Localization,
+                channelManager: Manager);
+
+            var settings = new SettingsViewModel(
+                Localization,
+                new ThemeService(new RecordingThemeApplier()),
+                new RecordingSettingsService(),
+                new InMemorySecretsStore(),
+                new FakeYouTubeService());
+
+            Window = new MainWindow(
+                ViewModel,
+                settings,
+                categoryManager: null,
+                localization: Localization,
+                channelManager: Manager,
+                avatars: null);
+            Window.Show();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public TempDirectory Temp { get; } = new();
+
+        public FakeChannelStore Store { get; } = new();
+
+        public LocalizationService Localization { get; }
+
+        public ChannelLibrary Library { get; }
+
+        public ChannelLibraryPersistence Persistence { get; }
+
+        public AvatarCache Avatars { get; }
+
+        public ChannelManager Manager { get; }
+
+        public MainWindowViewModel ViewModel { get; }
+
+        public MainWindow Window { get; }
+
+        public void Dispose()
+        {
+            Window.Close();
+            ViewModel.Dispose();
+            Persistence.Dispose();
+            Temp.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Channel_cards_and_rows_are_drop_targets_and_carry_a_reorder_grip()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", sortOrder: 0),
+            TestData.CreateChannel("Beta", sortOrder: 1));
+
+        var cards = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("channelCard"))
+            .ToList();
+        Assert.Equal(2, cards.Count);
+        Assert.All(cards, card => Assert.True(DragDrop.GetAllowDrop(card)));
+        Assert.All(cards, card => Assert.NotNull(ReorderGrip(card)));
+        Assert.All(
+            cards,
+            card => Assert.Equal(
+                shell.Localization.Get("Tooltip.ReorderChannel"),
+                ToolTip.GetTip(ReorderGrip(card)!)));
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var rows = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("channelRow"))
+            .ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.True(DragDrop.GetAllowDrop(row)));
+        Assert.All(rows, row => Assert.NotNull(ReorderGrip(row)));
+    }
+
+    [AvaloniaFact]
+    public void Sidebar_categories_accept_channel_drops_but_all_and_favorites_do_not()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId, sortOrder: 0));
+
+        var categories = shell.Window.FindControl<ItemsControl>("CategoriesItems");
+        Assert.NotNull(categories);
+
+        var categoryRows = categories!.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("categoryRow"))
+            .ToList();
+        Assert.NotEmpty(categoryRows);
+        Assert.All(categoryRows, row => Assert.True(DragDrop.GetAllowDrop(row)));
+
+        var primary = shell.Window.GetVisualDescendants()
+            .OfType<Button>()
+            .Where(button => button.Classes.Contains("nav") &&
+                             button.DataContext is NavigationItemViewModel
+                             {
+                                 Kind: NavigationKind.AllChannels or NavigationKind.Favorites,
+                             })
+            .ToList();
+        Assert.Equal(2, primary.Count);
+        Assert.All(primary, button => Assert.False(DragDrop.GetAllowDrop(button)));
+    }
+
+    [AvaloniaFact]
+    public void A_non_personalized_sort_dims_the_grip_and_explains_why()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", sortOrder: 0),
+            TestData.CreateChannel("Beta", sortOrder: 1));
+
+        shell.ViewModel.SortByNameAscendingCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var grips = shell.Window.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .Where(icon => icon.Classes.Contains("reorderGrip"))
+            .ToList();
+        Assert.Equal(2, grips.Count);
+        Assert.All(grips, grip => Assert.Contains("disabled", grip.Classes));
+        Assert.All(
+            grips,
+            grip => Assert.Equal(
+                shell.Localization.Get("Tooltip.ReorderDisabled"),
+                ToolTip.GetTip(grip)));
+    }
+
+    [AvaloniaFact]
+    public void The_shell_drop_seams_reorder_and_move_channels()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", BuiltInCategories.ScienceId, sortOrder: 0),
+            TestData.CreateChannel("Bravo", BuiltInCategories.GamingId, sortOrder: 1),
+            TestData.CreateChannel("Charlie", BuiltInCategories.ScienceId, sortOrder: 2));
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+
+        Assert.True(shell.Window.ApplyChannelReorderDrop(ids["Charlie"], ids["Alpha"], placeAfter: false));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new[] { "Charlie", "Alpha", "Bravo" }, VisibleNames(shell.ViewModel));
+
+        var science = Category(shell.ViewModel, BuiltInCategories.ScienceId);
+        var gaming = Category(shell.ViewModel, BuiltInCategories.GamingId);
+        Assert.True(shell.Window.ApplyChannelCategoryDrop(ids["Alpha"], gaming));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(BuiltInCategories.GamingId, shell.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.Equal(1, science.Count);
+        Assert.Equal(2, gaming.Count);
+
+        var uncategorized = Category(shell.ViewModel, null);
+        Assert.True(shell.Window.ApplyChannelCategoryDrop(ids["Alpha"], uncategorized));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(shell.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.Equal(1, gaming.Count);
+        Assert.Equal(1, uncategorized.Count);
+
+        shell.ViewModel.SortByNameAscendingCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(shell.Window.ApplyChannelReorderDrop(ids["Charlie"], ids["Alpha"], placeAfter: true));
+    }
+
+    private static PathIcon? ReorderGrip(Border card) =>
+        card.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .FirstOrDefault(icon => icon.Classes.Contains("reorderGrip"));
+}

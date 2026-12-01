@@ -403,6 +403,51 @@ public sealed class ChannelManager
         return ChannelSaveResult.Success(channel);
     }
 
+    /// <summary>
+    /// Reorders a real channel relative to another channel in the current view. The visible subset
+    /// is permuted inside the global ranking, so channels hidden by a filter keep their relative
+    /// order. Only the Personalized order exposes this operation; the caller checks that.
+    /// </summary>
+    public ChannelSaveResult Reorder(
+        Guid movedId,
+        Guid targetId,
+        bool placeAfter,
+        IReadOnlyCollection<Guid> visibleIds)
+    {
+        ArgumentNullException.ThrowIfNull(visibleIds);
+
+        var moved = FindChannel(movedId);
+        if (moved is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (moved.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        var target = FindChannel(targetId);
+        if (target is null)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (target.IsSample)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (!ChannelRanking.Reorder(_library, visibleIds, movedId, targetId, placeAfter))
+        {
+            return ChannelSaveResult.Success(moved);
+        }
+
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(moved);
+    }
+
     /// <summary>Waits for every queued channel write.</summary>
     public Task FlushAsync(CancellationToken cancellationToken = default) =>
         _persistence.FlushAsync(cancellationToken);

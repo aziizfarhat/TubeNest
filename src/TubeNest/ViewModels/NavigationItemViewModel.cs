@@ -93,6 +93,10 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
     [ObservableProperty]
     private bool _canReorder;
 
+    /// <summary>True while a channel is dragged over this category as a move target.</summary>
+    [ObservableProperty]
+    private bool _isDropTarget;
+
     [ObservableProperty]
     private bool _showDropBefore;
 

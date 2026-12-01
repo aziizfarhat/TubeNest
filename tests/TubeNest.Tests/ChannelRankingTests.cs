@@ -99,6 +99,107 @@ public class ChannelRankingTests
         Assert.Equal(6, ChannelRanking.NextRank(new[] { Ranked("Alpha", 2), Ranked("Beta", 5) }));
     }
 
+    [Fact]
+    public void Reorder_moves_a_channel_down_in_the_full_list()
+    {
+        var channels = new[] { Ranked("Alpha", 0), Ranked("Bravo", 1), Ranked("Charlie", 2) };
+        var visible = channels.Select(channel => channel.Id).ToArray();
+
+        var changed = ChannelRanking.Reorder(
+            channels,
+            visible,
+            channels[0].Id,
+            channels[2].Id,
+            placeAfter: true);
+
+        Assert.True(changed);
+        Assert.Equal(new[] { "Bravo", "Charlie", "Alpha" }, OrderedNames(channels));
+        Assert.Equal(new[] { 0, 1, 2 }, channels.OrderBy(c => c.SortOrder).Select(c => c.SortOrder));
+    }
+
+    [Fact]
+    public void Reorder_in_a_filtered_view_keeps_hidden_channels_in_their_slots()
+    {
+        var alpha = Ranked("Alpha", 0);
+        var bravo = Ranked("Bravo", 1);
+        var charlie = Ranked("Charlie", 2);
+        var delta = Ranked("Delta", 3);
+        var echo = Ranked("Echo", 4);
+        var channels = new[] { alpha, bravo, charlie, delta, echo };
+        var visible = new[] { alpha.Id, charlie.Id, echo.Id };
+
+        var changed = ChannelRanking.Reorder(channels, visible, echo.Id, alpha.Id, placeAfter: false);
+
+        Assert.True(changed);
+        Assert.Equal(
+            new[] { "Echo", "Bravo", "Alpha", "Delta", "Charlie" },
+            OrderedNames(channels));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, channels.OrderBy(c => c.SortOrder).Select(c => c.SortOrder));
+    }
+
+    [Fact]
+    public void Reorder_in_a_filtered_view_can_move_a_channel_the_other_way()
+    {
+        var alpha = Ranked("Alpha", 0);
+        var bravo = Ranked("Bravo", 1);
+        var charlie = Ranked("Charlie", 2);
+        var delta = Ranked("Delta", 3);
+        var echo = Ranked("Echo", 4);
+        var channels = new[] { alpha, bravo, charlie, delta, echo };
+        var visible = new[] { alpha.Id, charlie.Id, echo.Id };
+
+        var changed = ChannelRanking.Reorder(channels, visible, alpha.Id, charlie.Id, placeAfter: true);
+
+        Assert.True(changed);
+        Assert.Equal(
+            new[] { "Charlie", "Bravo", "Alpha", "Delta", "Echo" },
+            OrderedNames(channels));
+    }
+
+    [Fact]
+    public void A_drop_that_does_not_change_the_visible_order_is_a_no_op()
+    {
+        var alpha = Ranked("Alpha", 0);
+        var bravo = Ranked("Bravo", 1);
+        var charlie = Ranked("Charlie", 2);
+        var channels = new[] { alpha, bravo, charlie };
+
+        var changed = ChannelRanking.Reorder(
+            channels,
+            channels.Select(channel => channel.Id).ToArray(),
+            alpha.Id,
+            bravo.Id,
+            placeAfter: false);
+
+        Assert.False(changed);
+        Assert.Equal(new[] { 0, 1, 2 }, channels.Select(channel => channel.SortOrder));
+        Assert.Equal(new[] { "Alpha", "Bravo", "Charlie" }, OrderedNames(channels));
+    }
+
+    [Fact]
+    public void Reorder_rejects_the_same_channel_an_unknown_channel_or_a_hidden_target()
+    {
+        var alpha = Ranked("Alpha", 0);
+        var bravo = Ranked("Bravo", 1);
+        var charlie = Ranked("Charlie", 2);
+        var channels = new[] { alpha, bravo, charlie };
+
+        Assert.False(ChannelRanking.Reorder(
+            channels, channels.Select(channel => channel.Id).ToArray(), alpha.Id, alpha.Id, placeAfter: true));
+        Assert.False(ChannelRanking.Reorder(
+            channels, channels.Select(channel => channel.Id).ToArray(), Guid.NewGuid(), alpha.Id, placeAfter: true));
+        Assert.False(ChannelRanking.Reorder(
+            channels, new[] { alpha.Id, charlie.Id }, alpha.Id, bravo.Id, placeAfter: true));
+
+        Assert.Equal(new[] { 0, 1, 2 }, channels.Select(channel => channel.SortOrder));
+    }
+
+    private static string[] OrderedNames(IEnumerable<Channel> channels) =>
+        channels
+            .OrderBy(channel => channel.SortOrder)
+            .Select(channel => channel.DisplayName)
+            .ToArray();
+
     private static string[] ChannelOrderingNames(IEnumerable<Channel> channels) =>
         channels
             .OrderBy(channel => channel.SortOrder)

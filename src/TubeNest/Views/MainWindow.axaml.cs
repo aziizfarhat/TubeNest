@@ -18,6 +18,10 @@ public partial class MainWindow : Window
     private static readonly DataFormat<string> CategoryIdFormat =
         DataFormat.CreateStringApplicationFormat("tubenest.category-id");
 
+    /// <summary>Private drag format carrying the stable channel ID.</summary>
+    private static readonly DataFormat<string> ChannelIdFormat =
+        DataFormat.CreateStringApplicationFormat("tubenest.channel-id");
+
     /// <summary>Pointer travel before a press turns into a drag, to avoid accidental moves.</summary>
     private const double DragThreshold = 6;
 
@@ -36,8 +40,15 @@ public partial class MainWindow : Window
     private PointerPressedEventArgs? _pressedEvent;
     private Point _pressedPosition;
 
+    private ChannelViewModel? _pressedChannel;
+    private PointerPressedEventArgs? _pressedChannelEvent;
+    private Point _pressedChannelPosition;
+
     private string? _draggedCategoryId;
     private NavigationItemViewModel? _dropTarget;
+
+    private Guid? _draggedChannelId;
+    private ChannelViewModel? _dropTargetChannel;
 
     public MainWindow()
     {
@@ -407,11 +418,13 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Single click selects a channel. Clicks on the open or menu buttons never change the
-    /// selection, and a double click opens the channel in the default browser.
+    /// Single click selects a channel and arms a possible drag. Clicks on the open or menu buttons
+    /// never select or drag, and a double click opens the channel in the default browser.
     /// </summary>
     private void OnChannelPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        ClearPendingChannelDrag();
+
         if (IsInsideButton(e.Source))
         {
             return;
@@ -421,7 +434,180 @@ public partial class MainWindow : Window
             sender is Control { DataContext: ChannelViewModel channel })
         {
             viewModel.SelectedChannel = channel;
+
+            var point = e.GetCurrentPoint(this);
+            if (point.Properties.IsLeftButtonPressed && channel.CanModify && _channelManager is not null)
+            {
+                _pressedChannel = channel;
+                _pressedChannelEvent = e;
+                _pressedChannelPosition = e.GetPosition(this);
+            }
         }
+    }
+
+    /// <summary>
+    /// Turns a pressed channel into a drag only after the pointer has travelled far enough, so a
+    /// single click or a double click never starts one. Dropping on a card reorders; dropping on a
+    /// sidebar category moves the channel there.
+    /// </summary>
+    private async void OnChannelPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressedChannel is null || _pressedChannelEvent is null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            ClearPendingChannelDrag();
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        if (Math.Abs(position.X - _pressedChannelPosition.X) < DragThreshold &&
+            Math.Abs(position.Y - _pressedChannelPosition.Y) < DragThreshold)
+        {
+            return;
+        }
+
+        var channel = _pressedChannel;
+        var pressedEvent = _pressedChannelEvent;
+        ClearPendingChannelDrag();
+
+        if (!channel.CanModify || _channelManager is null)
+        {
+            return;
+        }
+
+        _draggedChannelId = channel.Channel.Id;
+        channel.IsDragging = true;
+
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(ChannelIdFormat, channel.Channel.Id.ToString("D")));
+
+        try
+        {
+            await DragDrop.DoDragDropAsync(pressedEvent, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            // Escape cancels the operation without a Drop event; always clear the feedback here.
+            channel.IsDragging = false;
+            _draggedChannelId = null;
+            ClearChannelDropIndicators();
+            ClearCategoryDropIndicators();
+        }
+    }
+
+    private void OnChannelPointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        ClearPendingChannelDrag();
+
+    private void OnChannelDragOver(object? sender, DragEventArgs e)
+    {
+        if (!CanDropChannelOn(sender, e, out var target, out var before))
+        {
+            ClearChannelDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        ClearCategoryDropIndicators();
+        ShowChannelDropIndicator(target, before);
+        e.DragEffects = DragDropEffects.Move;
+        e.Handled = true;
+    }
+
+    private void OnChannelDragLeave(object? sender, DragEventArgs e)
+    {
+        if (sender is Control { DataContext: ChannelViewModel target } &&
+            ReferenceEquals(target, _dropTargetChannel))
+        {
+            ClearChannelDropIndicators();
+        }
+    }
+
+    private void OnChannelDrop(object? sender, DragEventArgs e)
+    {
+        if (!CanDropChannelOn(sender, e, out var target, out var before) ||
+            _draggedChannelId is not Guid movedId)
+        {
+            ClearChannelDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        ClearChannelDropIndicators();
+        ClearCategoryDropIndicators();
+
+        var reordered = ApplyChannelReorderDrop(movedId, target.Channel.Id, placeAfter: !before);
+        e.DragEffects = reordered ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Applies a card-to-card drop through the shell; exposed to headless tests.</summary>
+    internal bool ApplyChannelReorderDrop(Guid movedId, Guid targetId, bool placeAfter) =>
+        DataContext is MainWindowViewModel viewModel &&
+        viewModel.ReorderChannel(movedId, targetId, placeAfter);
+
+    /// <summary>Applies a sidebar category drop through the shell; exposed to headless tests.</summary>
+    internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target) =>
+        target.Kind == NavigationKind.Category &&
+        DataContext is MainWindowViewModel viewModel &&
+        viewModel.MoveChannelToCategory(channelId, target.CategoryId);
+
+    private bool CanDropChannelOn(
+        object? sender,
+        DragEventArgs e,
+        out ChannelViewModel target,
+        out bool before)
+    {
+        target = null!;
+        before = false;
+
+        if (_draggedChannelId is null ||
+            DataContext is not MainWindowViewModel viewModel ||
+            !viewModel.IsSortPersonalized ||
+            sender is not Control control ||
+            control.DataContext is not ChannelViewModel candidate ||
+            !candidate.CanReorder ||
+            candidate.Channel.Id == _draggedChannelId.Value)
+        {
+            return false;
+        }
+
+        target = candidate;
+        before = e.GetPosition(control).Y < control.Bounds.Height / 2;
+        return true;
+    }
+
+    private void ShowChannelDropIndicator(ChannelViewModel target, bool before)
+    {
+        if (!ReferenceEquals(target, _dropTargetChannel))
+        {
+            ClearChannelDropIndicators();
+            _dropTargetChannel = target;
+        }
+
+        target.ShowDropBefore = before;
+        target.ShowDropAfter = !before;
+    }
+
+    private void ClearChannelDropIndicators()
+    {
+        if (_dropTargetChannel is null)
+        {
+            return;
+        }
+
+        _dropTargetChannel.ShowDropBefore = false;
+        _dropTargetChannel.ShowDropAfter = false;
+        _dropTargetChannel = null;
+    }
+
+    private void ClearPendingChannelDrag()
+    {
+        _pressedChannel = null;
+        _pressedChannelEvent = null;
     }
 
     private void OnChannelDoubleTapped(object? sender, TappedEventArgs e)
@@ -519,7 +705,7 @@ public partial class MainWindow : Window
         finally
         {
             _draggedCategoryId = null;
-            ClearDropIndicators();
+            ClearCategoryDropIndicators();
         }
     }
 
@@ -528,19 +714,32 @@ public partial class MainWindow : Window
     private void OnCategoryDragOver(object? sender, DragEventArgs e)
     {
         if (sender is not Control control ||
-            control.DataContext is not NavigationItemViewModel target ||
-            _draggedCategoryId is null ||
+            control.DataContext is not NavigationItemViewModel target)
+        {
+            ClearCategoryDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        // A channel dragged over the sidebar asks for a category move, not a category reorder.
+        if (_draggedChannelId is not null)
+        {
+            ShowChannelCategoryDropFeedback(target, e);
+            return;
+        }
+
+        if (_draggedCategoryId is null ||
             !target.CanReorder ||
             target.CategoryId is null ||
             string.Equals(target.CategoryId, _draggedCategoryId, StringComparison.Ordinal))
         {
-            ClearDropIndicators();
+            ClearCategoryDropIndicators();
             e.DragEffects = DragDropEffects.None;
             return;
         }
 
         var before = e.GetPosition(control).Y < control.Bounds.Height / 2;
-        ShowDropIndicator(target, before);
+        ShowCategoryDropIndicator(target, before);
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
     }
@@ -550,29 +749,71 @@ public partial class MainWindow : Window
         if (sender is Control { DataContext: NavigationItemViewModel target } &&
             ReferenceEquals(target, _dropTarget))
         {
-            ClearDropIndicators();
+            ClearCategoryDropIndicators();
         }
     }
 
     private void OnCategoryDrop(object? sender, DragEventArgs e)
     {
         if (sender is not Control control ||
-            control.DataContext is not NavigationItemViewModel target ||
-            _draggedCategoryId is null ||
+            control.DataContext is not NavigationItemViewModel target)
+        {
+            ClearCategoryDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        if (_draggedChannelId is Guid channelId)
+        {
+            ClearCategoryDropIndicators();
+            var moved = ApplyChannelCategoryDrop(channelId, target);
+            e.DragEffects = moved ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        if (_draggedCategoryId is null ||
             _categoryManager is null ||
             !target.CanReorder ||
             target.CategoryId is null)
         {
-            ClearDropIndicators();
+            ClearCategoryDropIndicators();
             e.DragEffects = DragDropEffects.None;
             return;
         }
 
         var sourceId = _draggedCategoryId;
         var before = e.GetPosition(control).Y < control.Bounds.Height / 2;
-        ClearDropIndicators();
+        ClearCategoryDropIndicators();
 
         MoveCategory(sourceId, target.CategoryId, before);
+        e.DragEffects = DragDropEffects.Move;
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Highlights a sidebar category while a channel hovers over it. The active category is skipped
+    /// so a drop only ever shows feedback when it would actually move the channel.
+    /// </summary>
+    private void ShowChannelCategoryDropFeedback(NavigationItemViewModel target, DragEventArgs e)
+    {
+        ClearChannelDropIndicators();
+
+        var dragged = _draggedChannelId is Guid channelId
+            ? _channelManager?.FindChannel(channelId)
+            : null;
+
+        if (dragged is null ||
+            dragged.IsSample ||
+            target.Kind != NavigationKind.Category ||
+            string.Equals(dragged.CategoryId, target.CategoryId, StringComparison.Ordinal))
+        {
+            ClearCategoryDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        ShowCategoryDropTarget(target);
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
     }
@@ -626,26 +867,43 @@ public partial class MainWindow : Window
         return -1;
     }
 
-    private void ShowDropIndicator(NavigationItemViewModel target, bool before)
+    private void ShowCategoryDropIndicator(NavigationItemViewModel target, bool before)
     {
         if (!ReferenceEquals(target, _dropTarget))
         {
-            ClearDropIndicators();
+            ClearCategoryDropIndicators();
             _dropTarget = target;
         }
 
+        target.IsDropTarget = false;
         target.ShowDropBefore = before;
         target.ShowDropAfter = !before;
     }
 
-    private void ClearDropIndicators()
+    private void ShowCategoryDropTarget(NavigationItemViewModel target)
     {
-        if (_dropTarget is not null)
+        if (!ReferenceEquals(target, _dropTarget))
         {
-            _dropTarget.ShowDropBefore = false;
-            _dropTarget.ShowDropAfter = false;
-            _dropTarget = null;
+            ClearCategoryDropIndicators();
+            _dropTarget = target;
         }
+
+        target.ShowDropBefore = false;
+        target.ShowDropAfter = false;
+        target.IsDropTarget = true;
+    }
+
+    private void ClearCategoryDropIndicators()
+    {
+        if (_dropTarget is null)
+        {
+            return;
+        }
+
+        _dropTarget.ShowDropBefore = false;
+        _dropTarget.ShowDropAfter = false;
+        _dropTarget.IsDropTarget = false;
+        _dropTarget = null;
     }
 
     private void ClearPendingDrag()

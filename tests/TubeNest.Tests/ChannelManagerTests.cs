@@ -504,4 +504,91 @@ public class ChannelManagerTests
         Assert.True(File.Exists(avatars.Resolve(channel.ThumbnailPath)));
         Assert.Null(channel.Metadata);
     }
+
+    [Fact]
+    public async Task Reorder_updates_the_global_rank_and_persists_one_snapshot()
+    {
+        var alpha = TestData.CreateChannel("Alpha", sortOrder: 0);
+        var bravo = TestData.CreateChannel("Bravo", sortOrder: 1);
+        var charlie = TestData.CreateChannel("Charlie", sortOrder: 2);
+        using var context = new ManagerContext(alpha, bravo, charlie);
+
+        var result = context.Manager.Reorder(
+            charlie.Id,
+            alpha.Id,
+            placeAfter: false,
+            new[] { alpha.Id, bravo.Id, charlie.Id });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            new[] { "Charlie", "Alpha", "Bravo" },
+            ChannelOrdering.SortPersonalized(context.Library).Select(channel => channel.DisplayName));
+
+        await context.Manager.FlushAsync(TestContext.Current.CancellationToken);
+
+        var saved = Assert.Single(context.Store.Saved);
+        Assert.Equal(
+            new[] { "Charlie", "Alpha", "Bravo" },
+            saved.OrderBy(channel => channel.SortOrder).Select(channel => channel.DisplayName));
+    }
+
+    [Fact]
+    public void Reorder_refuses_sample_channels_as_source_or_target()
+    {
+        var sample = TestData.CreateChannel("Sample", sortOrder: 1);
+        sample.IsSample = true;
+        var real = TestData.CreateChannel("Real", sortOrder: 0);
+        using var context = new ManagerContext(real, sample);
+
+        var asSource = context.Manager.Reorder(
+            sample.Id, real.Id, placeAfter: false, new[] { real.Id, sample.Id });
+        Assert.False(asSource.IsSuccess);
+        Assert.Equal(ChannelValidationError.SampleLocked, asSource.Error);
+
+        var asTarget = context.Manager.Reorder(
+            real.Id, sample.Id, placeAfter: true, new[] { real.Id, sample.Id });
+        Assert.False(asTarget.IsSuccess);
+        Assert.Equal(ChannelValidationError.SampleLocked, asTarget.Error);
+    }
+
+    [Fact]
+    public async Task Reorder_survives_a_real_store_round_trip()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("channels.json");
+        var alpha = TestData.CreateChannel("Alpha", sortOrder: 0);
+        var bravo = TestData.CreateChannel("Bravo", sortOrder: 1);
+        var charlie = TestData.CreateChannel("Charlie", sortOrder: 2);
+        var library = TestData.CreateLibrary(alpha, bravo, charlie);
+        var persistence = new ChannelLibraryPersistence(library, new ChannelStore(path));
+        persistence.Activate();
+
+        try
+        {
+            var manager = new ChannelManager(
+                library,
+                TestData.CreateCatalog(),
+                persistence,
+                new AvatarCache(temp.Path));
+
+            var result = manager.Reorder(
+                charlie.Id,
+                alpha.Id,
+                placeAfter: false,
+                new[] { alpha.Id, bravo.Id, charlie.Id });
+
+            Assert.True(result.IsSuccess);
+            await manager.FlushAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            persistence.Dispose();
+        }
+
+        var reloaded = new ChannelStore(path).Load();
+        Assert.NotNull(reloaded);
+        Assert.Equal(
+            new[] { "Charlie", "Alpha", "Bravo" },
+            ChannelOrdering.SortPersonalized(reloaded!).Select(channel => channel.DisplayName));
+    }
 }
