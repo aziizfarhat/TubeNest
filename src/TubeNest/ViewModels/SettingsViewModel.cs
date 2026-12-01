@@ -4,6 +4,7 @@ using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 
@@ -82,7 +83,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         IAccentService accent,
         ISettingsService settings,
         ISecretsStore secrets,
-        IYouTubeService youtube)
+        IYouTubeService youtube,
+        LibraryTransferService? libraryTransfer = null)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _theme = theme ?? throw new ArgumentNullException(nameof(theme));
@@ -121,6 +123,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         Version = AppInfo.Version;
 
+        Library = new LibraryTransferViewModel(libraryTransfer, localization);
+
         _hasApiKey = !string.IsNullOrWhiteSpace(_secrets.Load().YoutubeApiKey);
         _apiStatus = _hasApiKey ? YouTubeApiStatus.Configured : YouTubeApiStatus.NotConfigured;
 
@@ -132,6 +136,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public IReadOnlyList<ThemeOption> Themes { get; }
 
     public IReadOnlyList<AccentOption> AccentPresets { get; }
+
+    /// <summary>Export, import and backup state shown in the Library section.</summary>
+    public LibraryTransferViewModel Library { get; }
 
     public string Version { get; }
 

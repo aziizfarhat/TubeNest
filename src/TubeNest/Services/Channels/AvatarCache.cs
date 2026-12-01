@@ -280,6 +280,46 @@ public sealed class AvatarCache
         return FolderName + "/" + fileName;
     }
 
+    /// <summary>
+    /// Stores validated image bytes that came from a library archive under a newly generated,
+    /// safe file name. The archive path is never reused, so an imported name cannot escape the
+    /// avatar folder or collide with an existing file.
+    /// </summary>
+    internal string? StoreImported(ReadOnlySpan<byte> content)
+    {
+        if (content.Length == 0 || content.Length > MaxBytes)
+        {
+            return null;
+        }
+
+        var extension = DetectExtension(content);
+        if (extension is null)
+        {
+            return null;
+        }
+
+        var fileName = Guid.NewGuid().ToString("N") + extension;
+        var destination = Path.Combine(AvatarDirectory, fileName);
+
+        try
+        {
+            Directory.CreateDirectory(AvatarDirectory);
+            using var stream = new FileStream(
+                destination,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None);
+            stream.Write(content);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            TryDelete(destination);
+            return null;
+        }
+
+        return FolderName + "/" + fileName;
+    }
+
     private static async Task<string?> DetectExtensionAsync(string path, CancellationToken cancellationToken)
     {
         var header = new byte[HeaderLength];

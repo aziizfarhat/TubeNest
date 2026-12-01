@@ -3,6 +3,7 @@ using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Notifications;
 using TubeNest.Services.Platform;
@@ -156,6 +157,33 @@ public static class CompositionRoot
         services.AddSingleton<IAvatarDownloader>(provider => new RemoteAvatarDownloader(
             provider.GetRequiredService<AvatarCache>(),
             provider.GetRequiredService<Func<HttpClient>>()));
+
+        // Library archive: export, validated import, automatic backups and rollback.
+        services.AddSingleton<LibraryArchiveReader>();
+        services.AddSingleton(provider => new LibraryArchiveExporter(
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<AvatarCache>(),
+            provider.GetRequiredService<ISettingsService>()));
+        services.AddSingleton(provider => new LibraryImportPlanner(
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<ISettingsService>()));
+        services.AddSingleton(provider => new LibraryBackupService(
+            provider.GetRequiredService<PersistencePaths>(),
+            provider.GetRequiredService<LibraryArchiveExporter>()));
+        services.AddSingleton(provider => new LibraryImportApplier(
+            provider.GetRequiredService<ChannelLibrary>(),
+            provider.GetRequiredService<CategoryCatalog>(),
+            provider.GetRequiredService<IChannelStore>(),
+            provider.GetRequiredService<ICategoryStore>(),
+            provider.GetRequiredService<ISettingsService>(),
+            provider.GetRequiredService<IThemeService>(),
+            provider.GetRequiredService<IAccentService>(),
+            provider.GetRequiredService<AvatarCache>(),
+            provider.GetRequiredService<LibraryBackupService>(),
+            provider.GetRequiredService<ChannelLibraryPersistence>()));
+        services.AddSingleton<LibraryTransferService>();
 
         services.AddSingleton(paths);
         services.AddSingleton<AboutViewModel>();

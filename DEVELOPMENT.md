@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 7 complete (with three polish passes), awaiting Phase 8 approval**
+Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 8 complete, awaiting Phase 9 approval**
 
 ## Environment
 
@@ -547,6 +547,85 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-AppIcon.ps1
 The script only reads `src/TubeNest/Assets/logo.png` and overwrites
 `src/TubeNest/Assets/logo.ico`. Commit both the artwork change and the regenerated ICO.
 
+## Phase 8 — ZIP library export / import (DONE)
+
+Recorded before implementation, as required.
+
+**Archive layout (format `tubenest-library`, format version 1).** `manifest.json` (format,
+format version, document schema versions, app version, UTC export date and counts), `channels.json`
+(the existing schema-2 channel document, sample channels filtered out), `categories.json` (the
+existing category document: full display order plus custom categories), `settings.json` (theme,
+accent, default view, card size and sort only — never the language or any credential) and
+`avatars/<generated-name>.<ext>` with forward-slash entry names. Exported channel thumbnail paths
+are rewritten to those generated relative names. The export writes to a temporary file beside the
+destination and moves it into place only after the ZIP is complete.
+
+**Import pipeline.** `LibraryArchiveReader` opens the ZIP once and enforces: a manifest with a
+supported format version (older documents are accepted, a newer format is rejected with a clear
+message), an entry-count limit, a total uncompressed-size limit, per-entry and compression-ratio
+limits, case-insensitive duplicate names, and strict entry-name validation (no backslash, drive
+letter, absolute path, `.`/`..` segment or empty segment). Unknown entries reject the archive;
+`secrets.json` is ignored and never imported. JSON documents are read with the existing persistence
+options, then repaired through `ChannelDocument.ToChannels()` / `CategoryCatalogFactory`; rejected
+records are reported. Avatars are validated with the existing magic-byte detector, size-limited and
+staged in a temporary folder owned by the package.
+
+**Planning (no mutation).** `LibraryImportPlanner` produces a plan: channels to append, duplicates
+matched by channel ID then normalized URL, category remapping (built-in by stable ID, custom by ID
+then normalized base name), unknown built-in IDs mapped to Uncategorized with a warning, and new
+channels appended after the current global rank in archive order. Modes are Merge (default) and
+Replace; the duplicate strategy is Keep existing (default) or Replace with imported. Appearance is
+opt-in in both modes through "Also import appearance settings"; in Merge nothing else from
+`settings.json` is used, while Replace also restores the view/sort preferences.
+
+**Apply, backup and recovery.** Before any mutation the applier writes a normal library ZIP to
+`<data folder>/backups/`, keeping the five most recent files. Categories are written first, then
+channels, then settings, all through the existing stores (`ICategoryStore`, `IChannelStore`,
+`ISettingsService`); in-memory state is updated only after each write succeeds. Any failure restores
+the captured pre-import snapshot through the same stores and reports the backup path. The YouTube
+key in `secrets.json` is never read, written or included. A result report lists imported, skipped,
+replaced, conflicting and failed counts with readable skipped/failed entries.
+
+**UI.** The Settings dialog gains a Library section: Export (StorageProvider save picker), Import
+(open picker → `ImportPreviewDialog` → apply → `ImportReportDialog`), a backup list with
+"Restore selected backup" (previewed in Replace mode), and "Open backups folder". Export/import run
+asynchronously with an inline progress bar and a Cancel button. Every new string lives in en/fr and
+every surface uses the existing modal styles and theme tokens.
+
+### Implementation result
+
+The design above is implemented in `src/TubeNest/Services/Library/`:
+
+- `LibraryArchiveFormat` / `LibraryArchiveModels` / `LibraryArchivePackage` — archive contract,
+  manifest and settings documents, typed errors, warnings and progress.
+- `LibraryArchiveReader` — one-pass validation (manifest and schema versions, entry count, total
+  and per-entry size, compression ratio, duplicate and unsafe names, unknown entries), JSON repair
+  through the existing persistence paths, avatar magic-byte validation and staging.
+- `LibraryArchiveExporter` — temporary-file-then-move export, generated relative avatar names,
+  sample and secret exclusion.
+- `LibraryImportPlanner` — side-effect-free Merge/Replace plan, duplicate and category matching,
+  rank append, avatar mapping and warnings.
+- `LibraryImportApplier` — flush, backup, avatar copy, category/channel/settings writes, in-memory
+  catalog/library update and rollback on failure.
+- `LibraryBackupService` — ordinary export ZIPs in `<data>/backups`, newest five retained.
+- `LibraryTransferService` — the single façade used by the UI.
+
+Supporting additions are `AvatarCache.StoreImported` (new safe names for archive avatars),
+`CategoryCatalog.Replace` and the DI registrations in `CompositionRoot`. The Settings dialog now
+has a Library section, and two modal dialogs (`ImportPreviewDialog`, `ImportReportDialog`) show the
+preview/report. Restoring an automatic backup reuses the normal import flow with Replace forced and
+appearance import enabled, so it receives the same validation and backup guarantees. All new text
+exists in English and French, and every surface uses the shared dialog styles and theme tokens.
+
+**Verification (2026-12-01).** Debug build: 0 warnings, 0 errors. Release build: 0 warnings,
+0 errors. `dotnet test` (Debug): **837 passed**. `dotnet test -c Release`: **830 passed**.
+Phase 8 adds 64 tests covering export contents and secret exclusion, round-trip restore, merge
+duplicate strategies, Replace, category ID/BaseName mapping, unknown categories, rank order,
+non-mutating previews, backup creation and retention, rollback and backup failure, future and
+corrupted archives, traversal, duplicate/unknown entries, size and compression limits, invalid and
+missing avatars, cross-platform entry names, progress reporting, the transfer view model and the
+headless preview/report dialogs. The localization and color audits remain green.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -820,6 +899,5 @@ The script only reads `src/TubeNest/Assets/logo.png` and overwrites
 
 ## Next steps
 
-1. Wait for approval to start Phase 8.
-2. Phase 8: ZIP import/export, followed by the remaining phases (including publish profiles in
-   Phase 10).
+1. Wait for approval to start Phase 9.
+2. Phase 9, followed by the remaining phase (including publish profiles in Phase 10).

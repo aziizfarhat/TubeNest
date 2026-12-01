@@ -1,0 +1,180 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.ImportPreviewDialog"
+        x:DataType="vm:ImportPreviewViewModel"
+        Icon="/Assets/logo.png"
+        Classes="dialog"
+        Title="{Binding Title}"
+        Width="640"
+        Height="760"
+        MinWidth="560"
+        MinHeight="520"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,*,Auto">
+
+        <StackPanel Spacing="4">
+            <TextBlock Classes="h1"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding Title}" />
+            <TextBlock Classes="caption"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding ManifestText}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1"
+                      Margin="0,20,0,0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="16">
+
+                <Border Classes="card" Padding="18">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="caption" Text="{loc:Tr Library.Count.Channels}" />
+                            <TextBlock Classes="h2" Text="{Binding Package.Manifest.ChannelCount}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Classes="caption" Text="{loc:Tr Library.Count.Categories}" />
+                            <TextBlock Classes="h2" Text="{Binding Package.Manifest.CategoryCount}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="caption" Text="{loc:Tr Library.Count.Avatars}" />
+                            <TextBlock Classes="h2" Text="{Binding Package.Manifest.AvatarCount}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="h2" Text="{loc:Tr Library.Preview.Mode}" />
+                    <ComboBox x:Name="ModePicker"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanChooseMode}"
+                              ItemsSource="{Binding Modes}"
+                              SelectedItem="{Binding SelectedMode, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ImportModeOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="h2" Text="{loc:Tr Library.Preview.Duplicates}" />
+                    <TextBlock Classes="caption"
+                               TextTrimming="None"
+                               TextWrapping="Wrap"
+                               Text="{loc:Tr Library.Preview.DuplicatesHint}" />
+                    <ComboBox x:Name="DuplicatePicker"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Strategies}"
+                              SelectedItem="{Binding SelectedStrategy, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DuplicateStrategyOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <CheckBox x:Name="AppearanceCheckBox"
+                          IsChecked="{Binding ImportAppearance, Mode=TwoWay}"
+                          Content="{loc:Tr Library.ImportAppearance}" />
+
+                <Border x:Name="ReplaceWarningPanel"
+                        Classes="card"
+                        Padding="16"
+                        IsVisible="{Binding IsReplaceMode}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="h2" Text="{loc:Tr Library.Replace.Title}" />
+                        <TextBlock Classes="body"
+                                   TextTrimming="None"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Tr Library.Replace.Warning}" />
+                        <CheckBox x:Name="ReplaceConfirmCheckBox"
+                                  IsChecked="{Binding ReplaceConfirmed, Mode=TwoWay}"
+                                  Content="{loc:Tr Library.Replace.Confirm}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="18">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                        <TextBlock Classes="caption" Text="{loc:Tr Library.Summary.ImportedChannels}" />
+                        <TextBlock Grid.Column="1" Classes="body" Text="{Binding Plan.ImportedChannels}" />
+
+                        <TextBlock Grid.Row="1" Classes="caption" Text="{loc:Tr Library.Summary.Skipped}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="body" Text="{Binding Plan.SkippedDuplicates}" />
+
+                        <TextBlock Grid.Row="2" Classes="caption" Text="{loc:Tr Library.Summary.Replaced}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="body" Text="{Binding Plan.ReplacedDuplicates}" />
+
+                        <TextBlock Grid.Row="3" Classes="caption" Text="{loc:Tr Library.Summary.Conflicting}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="body" Text="{Binding Plan.ConflictingChannels}" />
+
+                        <TextBlock Grid.Row="4" Classes="caption" Text="{loc:Tr Library.Summary.Failed}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Classes="body" Text="{Binding Plan.FailedChannels}" />
+
+                        <TextBlock Grid.Row="5" Classes="caption" Text="{loc:Tr Library.Summary.Categories}" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Classes="body" Text="{Binding Plan.ImportedCustomCategories}" />
+
+                        <TextBlock Grid.Row="6" Classes="caption" Text="{loc:Tr Library.Summary.MappedCategories}" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Classes="body" Text="{Binding Plan.MappedCategories}" />
+
+                        <TextBlock Grid.Row="7" Classes="caption" Text="{loc:Tr Library.Summary.UnknownCategories}" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Classes="body" Text="{Binding Plan.UnknownCategoryReferences}" />
+
+                        <TextBlock Grid.Row="8" Classes="caption" Text="{loc:Tr Library.Summary.Avatars}" />
+                        <TextBlock Grid.Row="8" Grid.Column="1" Classes="body" Text="{Binding Plan.AvatarsImported}" />
+
+                        <TextBlock Grid.Row="9" Classes="caption" Text="{loc:Tr Library.Summary.AvatarsSkipped}" />
+                        <TextBlock Grid.Row="9" Grid.Column="1" Classes="body" Text="{Binding Plan.AvatarsSkipped}" />
+                    </Grid>
+                </Border>
+
+                <StackPanel x:Name="WarningsPanel"
+                            Spacing="8"
+                            IsVisible="{Binding HasWarnings}">
+                    <TextBlock Classes="h2" Text="{loc:Tr Library.Warnings.Title}" />
+                    <ItemsControl ItemsSource="{Binding WarningLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TextLine">
+                                <TextBlock Classes="caption"
+                                           Margin="0,0,0,4"
+                                           TextTrimming="None"
+                                           TextWrapping="Wrap"
+                                           Text="{Binding Text}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,20,0,0">
+            <Button Classes="secondary"
+                    Content="{loc:Tr Library.Cancel}"
+                    IsCancel="True"
+                    Command="{Binding CancelCommand}" />
+            <Button x:Name="ImportButton"
+                    Classes="primary"
+                    Content="{loc:Tr Library.Import.Confirm}"
+                    IsDefault="True"
+                    IsEnabled="{Binding CanImport}"
+                    Command="{Binding ConfirmCommand}" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

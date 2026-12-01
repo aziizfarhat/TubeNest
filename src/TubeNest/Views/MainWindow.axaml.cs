@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Platform;
 using TubeNest.ViewModels;
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
     private readonly IYouTubeService? _youtube;
+    private readonly LibraryTransferService? _libraryTransfer;
 
     private bool _isSettingsOpen;
     private bool _isAboutOpen;
@@ -91,7 +93,8 @@ public partial class MainWindow : Window
         ChannelManager? channelManager,
         IAvatarImageProvider? avatars,
         IYouTubeService? youtube = null,
-        AboutViewModel? about = null)
+        AboutViewModel? about = null,
+        LibraryTransferService? libraryTransfer = null)
         : this()
     {
         _settings = settings;
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
         _channelManager = channelManager;
         _avatars = avatars;
         _youtube = youtube;
+        _libraryTransfer = libraryTransfer;
         DataContext = viewModel;
 
         viewModel.SettingsRequested += OnSettingsRequested;
@@ -154,7 +158,7 @@ public partial class MainWindow : Window
         _isSettingsOpen = true;
         try
         {
-            await new SettingsDialog(_settings).ShowDialog(this);
+            await new SettingsDialog(_settings, _libraryTransfer).ShowDialog(this);
         }
         finally
         {

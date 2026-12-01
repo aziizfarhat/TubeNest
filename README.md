@@ -17,7 +17,7 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 
-> **Status: Phase 7 of 10 complete.** This build contains the application shell,
+> **Status: Phase 8 of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
 > persistence with autosave and corruption recovery, full category management, manual channel
@@ -33,14 +33,16 @@ and keep everything on your own machine.
 > favorite star, and a subtle top-edge grip on grid cards. A third polish pass raises the grid star
 > for optical alignment, tightens the drag-grip spacing, centres the minimize glyph, removes the
 > toolbar refresh button (refresh lives in every channel menu), and makes the toolbar reflow down to
-> a 900 px minimum window width. ZIP import/export and publishing profiles
-> arrive in later phases. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
+> a 900 px minimum window width. Phase 8 adds portable ZIP export/import of the whole library,
+> with a validation preview, merge or replace modes, duplicate handling, automatic pre-import
+> backups and a restore path. Publish profiles arrive in Phase 10. See
+> [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
-## What works today (0.1.0, Phase 7)
+## What works today (0.1.0, Phase 8)
 
 | Capability | State |
 |---|---|
@@ -89,8 +91,16 @@ and keep everything on your own machine.
 | Settings dialog (language, appearance, accent) | Working |
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
+| Export the whole library to a portable ZIP (channels, categories, avatars, appearance) | Working |
+| Import with a validation preview before anything changes | Working |
+| Merge (default) or Replace, with a warning and explicit confirmation for Replace | Working |
+| Duplicate channels matched by channel ID then normalized URL; keep or replace | Working |
+| Custom categories matched by ID then base name; unknown references become Uncategorized | Working |
+| Automatic backup before every import; the five most recent are kept | Working |
+| Restore an automatic backup through the same preview flow | Working |
+| Import report with imported/skipped/replaced/conflicting/failed counts and names | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 768 tests |
+| Automated test suite (unit + headless UI) | Working, 837 tests (Debug) / 830 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
@@ -102,7 +112,7 @@ with an empty library.
 
 ## Planned features
 
-ZIP import/export · publish profiles for Windows, Linux and macOS.
+Publish profiles for Windows, Linux and macOS.
 
 ## Platforms
 
@@ -179,6 +189,7 @@ src/TubeNest/
   Views/                  MainWindow, AboutWindow, SettingsDialog, category and channel dialogs
   Services/Categories/    built-in categories, validation, catalog, manager
   Services/Channels/      library, URL parser, manager, avatar cache, YouTube API, load-or-seed factory
+  Services/Library/       archive format/reader/exporter, import planner/applier, backups, transfer façade
   Services/Localization/  catalogs, observable strings, {loc:Tr}
   Services/Themes/        theme mapping, accent palette/service/applier
   Services/Platform/      title-bar abstraction and the shared URL/folder launcher
@@ -204,7 +215,7 @@ TubeNest stores its data in the OS application-data directory:
 
 | Build | Folder | Contents |
 |---|---|---|
-| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `categories.json`, `secrets.json`, `avatars/` |
+| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `categories.json`, `secrets.json`, `avatars/`, `backups/` |
 | Debug | `%APPDATA%\TubeNest-Dev` | the same files, never shared with a release install |
 
 Each file carries a `schemaVersion`. Writes go to a temporary file first and replace the target,
@@ -218,6 +229,12 @@ No telemetry is sent anywhere. When the YouTube Data API is used, it is with **y
 key, stored in a separate `secrets.json` that is never committed, exported or included in
 backups. A desktop API key cannot be fully secret; restrict the key in Google Cloud and monitor
 its quota.
+
+Library export writes a portable ZIP containing `manifest.json`, `channels.json`,
+`categories.json`, a restricted `settings.json` (theme, accent, view, card size and sort only) and
+validated avatars under `avatars/`. The API key and `secrets.json` are never read or included, and
+Debug sample channels are never exported. Every import first writes an ordinary library ZIP to
+`backups/`; the five most recent are kept. The backup also never contains credentials.
 
 The About window's **Copy diagnostic info** action copies only the version, build configuration,
 .NET/Avalonia versions, operating system and data-folder path. It never reads `secrets.json` or

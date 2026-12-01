@@ -24,6 +24,29 @@ public sealed class CategoryCatalog
     /// <summary>Raised after the catalog content or order changed.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Replaces the whole catalog, for example after an import. The incoming order is preserved;
+    /// sort orders are rewritten as the dense sequence 0..n-1.
+    /// </summary>
+    public void Replace(IEnumerable<Category> categories)
+    {
+        ArgumentNullException.ThrowIfNull(categories);
+
+        var ordered = categories
+            .OrderBy(category => category.SortOrder)
+            .ThenBy(category => category.Id, StringComparer.Ordinal)
+            .ToList();
+
+        _categories.Clear();
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            ordered[index].SortOrder = index;
+            _categories.Add(ordered[index]);
+        }
+
+        RaiseChanged();
+    }
+
     /// <summary>Categories in display order.</summary>
     public IReadOnlyList<Category> Categories => _categories;
 
