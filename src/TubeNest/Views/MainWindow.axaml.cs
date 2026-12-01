@@ -91,6 +91,7 @@ public partial class MainWindow : Window
         viewModel.EditChannelRequested += OnEditChannelRequested;
         viewModel.ChangeChannelCategoryRequested += OnChangeChannelCategoryRequested;
         viewModel.DeleteChannelRequested += OnDeleteChannelRequested;
+        viewModel.ConfirmRefreshOverwrite = ConfirmRefreshOverwriteAsync;
         Closed += OnWindowClosed;
     }
 
@@ -111,6 +112,7 @@ public partial class MainWindow : Window
         viewModel.EditChannelRequested -= OnEditChannelRequested;
         viewModel.ChangeChannelCategoryRequested -= OnChangeChannelCategoryRequested;
         viewModel.DeleteChannelRequested -= OnDeleteChannelRequested;
+        viewModel.ConfirmRefreshOverwrite = null;
     }
 
     private async void OnSettingsRequested(object? sender, EventArgs e)
@@ -373,6 +375,35 @@ public partial class MainWindow : Window
         {
             _isChannelDialogOpen = false;
         }
+    }
+
+    /// <summary>
+    /// Shows a channel dialog that reports a value when it closes. Closing through the window
+    /// chrome returns the fallback, so an accidental close never confirms anything.
+    /// </summary>
+    private async Task<T> ShowChannelDialogAsync<T>(Window dialog, T fallback)
+    {
+        _isChannelDialogOpen = true;
+        try
+        {
+            var result = await dialog.ShowDialog<object?>(this);
+            return result is T value ? value : fallback;
+        }
+        finally
+        {
+            _isChannelDialogOpen = false;
+        }
+    }
+
+    private async Task<bool> ConfirmRefreshOverwriteAsync(ChannelRefreshPreview preview)
+    {
+        if (_localization is null || _isChannelDialogOpen)
+        {
+            return false;
+        }
+
+        var viewModel = new ChannelRefreshViewModel(_localization, preview);
+        return await ShowChannelDialogAsync(new ChannelRefreshDialog(viewModel), fallback: false);
     }
 
     /// <summary>

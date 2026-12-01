@@ -31,20 +31,22 @@ public class ChannelRefreshTests
         public Context(
             ChannelMetadata metadata,
             IAvatarDownloader? downloader = null,
-            Func<string, ChannelMetadata>? resolve = null)
+            Func<string, ChannelMetadata>? resolve = null,
+            Channel? channel = null)
         {
             Temp = new TempDirectory();
-            Library = TestData.CreateLibrary(TestData.CreateChannel("Old Name"));
+            Library = TestData.CreateLibrary(channel ?? TestData.CreateChannel("Old Name"));
             Persistence = new ChannelLibraryPersistence(Library, Store);
             Persistence.Activate();
             Youtube = new FakeYouTubeService(resolve ?? (_ => metadata));
+            Downloader = downloader ?? new FakeAvatarDownloader();
             Manager = new ChannelManager(
                 Library,
                 TestData.CreateCatalog(),
                 Persistence,
                 new AvatarCache(Temp.Path),
                 Youtube,
-                downloader ?? new FakeAvatarDownloader());
+                Downloader);
             Scheduler = new FakeNotificationScheduler();
             Avatars = new RecordingAvatarProvider();
             ViewModel = TestData.CreateViewModel(
@@ -52,6 +54,11 @@ public class ChannelRefreshTests
                 channelManager: Manager,
                 avatars: Avatars,
                 notificationScheduler: Scheduler);
+            ViewModel.ConfirmRefreshOverwrite = preview =>
+            {
+                Confirmations.Add(preview);
+                return Task.FromResult(ConfirmResult);
+            };
         }
 
         public TempDirectory Temp { get; }
@@ -64,6 +71,10 @@ public class ChannelRefreshTests
 
         public FakeYouTubeService Youtube { get; }
 
+        public IAvatarDownloader Downloader { get; }
+
+        public int DownloadCount => Downloader is FakeAvatarDownloader fake ? fake.DownloadCount : -1;
+
         public ChannelManager Manager { get; }
 
         public FakeNotificationScheduler Scheduler { get; }
@@ -71,6 +82,10 @@ public class ChannelRefreshTests
         public RecordingAvatarProvider Avatars { get; }
 
         public MainWindowViewModel ViewModel { get; }
+
+        public List<ChannelRefreshPreview> Confirmations { get; } = new();
+
+        public bool ConfirmResult { get; set; } = true;
 
         public void SelectOnlyChannel() =>
             ViewModel.SelectedChannel = Assert.Single(ViewModel.VisibleChannels);
@@ -120,6 +135,8 @@ public class ChannelRefreshTests
         Assert.False(context.ViewModel.IsNotificationError);
         Assert.Equal("Channel metadata refreshed.", context.ViewModel.NotificationMessage);
         Assert.Equal(1, context.Youtube.ResolveCount);
+        Assert.Single(context.Confirmations);
+        Assert.Single(context.Store.Saved);
 
         var expiry = context.ViewModel.PendingNotificationExpiry;
         Assert.NotNull(expiry);
@@ -131,6 +148,110 @@ public class ChannelRefreshTests
 
         Assert.False(context.ViewModel.HasNotification);
         Assert.Empty(context.ViewModel.NotificationMessage);
+    }
+
+    [Fact]
+    public void Long_preview_values_are_shortened_with_an_ellipsis()
+    {
+        var longText = new string('a', 240);
+        var preview = new ChannelRefreshPreview(
+            Guid.NewGuid(),
+            "Deep Field",
+            new ChannelMetadata(),
+            new[]
+            {
+                new ChannelRefreshFieldChange(ChannelRefreshField.Description, longText, "Short"),
+            });
+
+        var viewModel = new ChannelRefreshViewModel(TestData.CreateLocalization(), preview);
+
+        Assert.Equal(ChannelRefreshViewModel.MaxValueLength, viewModel.Changes[0].CurrentValue.Length);
+        Assert.EndsWith("…", viewModel.Changes[0].CurrentValue);
+        Assert.Equal("Short", viewModel.Changes[0].NewValue);
+    }
+
+    [Fact]
+    public async Task Refresh_without_overwrites_skips_the_confirmation_and_applies_directly()
+    {
+        var channel = TestData.CreateChannel(
+            "API Name",
+            handle: "@apihandle",
+            description: "API description");
+        channel.ChannelId = RealChannelId;
+        channel.Url = "https://www.youtube.com/@apihandle";
+        using var context = new Context(Metadata(), channel: channel);
+        context.SelectOnlyChannel();
+
+        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+
+        Assert.Empty(context.Confirmations);
+        Assert.Equal(1, context.Youtube.ResolveCount);
+        Assert.Equal("API Name", channel.Name);
+        Assert.Equal("@apihandle", channel.Handle);
+        Assert.Equal(RealChannelId, channel.ChannelId);
+        Assert.Equal("avatars/remote-test.png", channel.ThumbnailPath);
+        Assert.Single(context.Store.Saved);
+        Assert.True(context.ViewModel.IsNotificationSuccess);
+    }
+
+    [Fact]
+    public async Task Refresh_that_only_fills_empty_fields_skips_the_confirmation()
+    {
+        var channel = TestData.CreateChannel("API Name", handle: null);
+        channel.Handle = null;
+        channel.Description = null;
+        channel.ChannelId = null;
+        using var context = new Context(Metadata(), channel: channel);
+        context.SelectOnlyChannel();
+
+        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+
+        Assert.Empty(context.Confirmations);
+        Assert.Equal(1, context.Youtube.ResolveCount);
+        Assert.Equal("@apihandle", channel.Handle);
+        Assert.Equal("API description", channel.Description);
+        Assert.Equal(RealChannelId, channel.ChannelId);
+        Assert.True(context.ViewModel.IsNotificationSuccess);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_confirmation_leaves_data_files_and_notifications_untouched()
+    {
+        using var context = new Context(Metadata());
+        var channel = Assert.Single(context.Library);
+        context.ConfirmResult = false;
+        context.SelectOnlyChannel();
+
+        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+
+        Assert.Single(context.Confirmations);
+        Assert.Equal(1, context.Youtube.ResolveCount);
+        Assert.Equal("Old Name", channel.Name);
+        Assert.Null(channel.Metadata);
+        Assert.Null(channel.ThumbnailPath);
+        Assert.Null(channel.ChannelId);
+        Assert.Empty(context.Store.Saved);
+        Assert.Equal(0, context.DownloadCount);
+        Assert.False(context.ViewModel.HasNotification);
+        Assert.Null(context.ViewModel.PendingNotificationExpiry);
+    }
+
+    [Fact]
+    public async Task Refresh_without_a_confirmation_handler_cancels_instead_of_overwriting()
+    {
+        using var context = new Context(Metadata());
+        var channel = Assert.Single(context.Library);
+        context.ViewModel.ConfirmRefreshOverwrite = null;
+        context.SelectOnlyChannel();
+
+        await context.ViewModel.RefreshSelectedChannelCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, context.Youtube.ResolveCount);
+        Assert.Equal("Old Name", channel.Name);
+        Assert.Null(channel.Metadata);
+        Assert.Empty(context.Store.Saved);
+        Assert.Equal(0, context.DownloadCount);
+        Assert.False(context.ViewModel.HasNotification);
     }
 
     [Fact]

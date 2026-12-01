@@ -266,6 +266,55 @@ public class ChannelDialogTests
     }
 
     [AvaloniaFact]
+    public void The_refresh_dialog_lists_exactly_the_changing_fields_and_closes_with_the_choice()
+    {
+        var localization = PrepareLocalization();
+        var preview = new ChannelRefreshPreview(
+            Guid.NewGuid(),
+            "Deep Field",
+            new ChannelMetadata { Name = "New name" },
+            new[]
+            {
+                new ChannelRefreshFieldChange(ChannelRefreshField.Name, "Old name", "New name"),
+                new ChannelRefreshFieldChange(ChannelRefreshField.ChannelId, "UCold", "UCnew"),
+            });
+        var viewModel = new ChannelRefreshViewModel(localization, preview);
+        var dialog = new ChannelRefreshDialog(viewModel);
+        bool? choice = null;
+        viewModel.CloseRequested += (_, confirmed) => choice = confirmed;
+
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(viewModel, dialog.DataContext);
+        Assert.Equal("Replace existing details for \"Deep Field\"?", dialog.Title);
+        var list = dialog.FindControl<ItemsControl>("RefreshChanges");
+        Assert.NotNull(list);
+        Assert.Same(viewModel.Changes, list!.ItemsSource);
+        Assert.Equal(2, viewModel.Changes.Count);
+        Assert.Equal("Name", viewModel.Changes[0].FieldLabel);
+        Assert.Equal("Old name", viewModel.Changes[0].CurrentValue);
+        Assert.Equal("New name", viewModel.Changes[0].NewValue);
+        Assert.Equal("Channel ID", viewModel.Changes[1].FieldLabel);
+
+        viewModel.ConfirmCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(choice);
+        Assert.False(dialog.IsVisible);
+
+        choice = null;
+        var second = new ChannelRefreshDialog(viewModel);
+        second.Show();
+        Dispatcher.UIThread.RunJobs();
+        viewModel.CancelCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(choice);
+        Assert.False(second.IsVisible);
+    }
+
+    [AvaloniaFact]
     public void Closing_the_editor_dialog_detaches_the_close_listener()
     {
         var localization = PrepareLocalization();

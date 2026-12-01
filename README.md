@@ -70,7 +70,7 @@ and keep everything on your own machine.
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 662 tests |
+| Automated test suite (unit + headless UI) | Working, 672 tests |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional; drag-and-drop reordering of the personalized order arrives in Phase 6b and

@@ -27,6 +27,7 @@ public class ChannelManagerYouTubeTests
             Persistence = new ChannelLibraryPersistence(Library, Store);
             Persistence.Activate();
             Avatars = new AvatarCache(Temp.Path);
+            Youtube = youtube as FakeYouTubeService;
             Manager = new ChannelManager(Library, Catalog, Persistence, Avatars, youtube, downloader);
         }
 
@@ -43,6 +44,10 @@ public class ChannelManagerYouTubeTests
         public AvatarCache Avatars { get; }
 
         public ChannelManager Manager { get; }
+
+        public FakeYouTubeService? Youtube { get; }
+
+        public int ResolveCount => Youtube?.ResolveCount ?? 0;
 
         public void Dispose()
         {
@@ -189,6 +194,80 @@ public class ChannelManagerYouTubeTests
         Assert.Single(context.Library);
     }
 
+    private static async Task<ChannelSaveResult> RefreshAsync(Context context, Guid id)
+    {
+        var prepared = await context.Manager.PrepareRefreshAsync(id);
+        Assert.True(prepared.IsSuccess, prepared.Error.ToString());
+        Assert.NotNull(prepared.Preview);
+        return await context.Manager.ApplyRefreshAsync(prepared.Preview!);
+    }
+
+    [Fact]
+    public async Task Prepare_refresh_resolves_once_without_writing_or_downloading()
+    {
+        var existing = ExistingChannel("My Name", "https://www.youtube.com/user/legacy");
+        var downloader = new FakeAvatarDownloader();
+        using var context = new Context(YoutubeWith(Metadata()), downloader, existing);
+
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
+
+        Assert.True(prepared.IsSuccess);
+        Assert.NotNull(prepared.Preview);
+        Assert.True(prepared.Preview!.HasChanges);
+        Assert.Equal(1, context.ResolveCount);
+        Assert.Equal(0, downloader.DownloadCount);
+        Assert.Empty(context.Store.Saved);
+        Assert.Equal("My Name", existing.Name);
+        Assert.Null(existing.Metadata);
+        Assert.Null(existing.ThumbnailPath);
+    }
+
+    [Fact]
+    public async Task Prepare_refresh_lists_exactly_the_existing_values_that_change()
+    {
+        var existing = ExistingChannel("My Name", "https://www.youtube.com/user/legacy", "UColdchannelid0000000");
+        existing.Description = "My description";
+        existing.Handle = "@oldhandle";
+        using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), existing);
+
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
+
+        Assert.True(prepared.IsSuccess);
+        var changes = prepared.Preview!.Changes;
+        Assert.Equal(
+            new[]
+            {
+                ChannelRefreshField.Name,
+                ChannelRefreshField.Description,
+                ChannelRefreshField.Handle,
+                ChannelRefreshField.ChannelId,
+            },
+            changes.Select(change => change.Field));
+        Assert.Equal("My Name", changes[0].CurrentValue);
+        Assert.Equal("API Name", changes[0].NewValue);
+        Assert.Equal("My description", changes[1].CurrentValue);
+        Assert.Equal("API description", changes[1].NewValue);
+        Assert.Equal("@oldhandle", changes[2].CurrentValue);
+        Assert.Equal("@apihandle", changes[2].NewValue);
+        Assert.Equal("UColdchannelid0000000", changes[3].CurrentValue);
+    }
+
+    [Fact]
+    public async Task Prepare_refresh_ignores_identical_values_and_fills_of_empty_fields()
+    {
+        var existing = ExistingChannel("API Name", "https://www.youtube.com/@apihandle");
+        existing.Description = null;
+        existing.Handle = null;
+        existing.ChannelId = null;
+        using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), existing);
+
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
+
+        Assert.True(prepared.IsSuccess);
+        Assert.False(prepared.Preview!.HasChanges);
+        Assert.Empty(prepared.Preview.Changes);
+    }
+
     [Fact]
     public async Task Refresh_imports_api_values_and_preserves_user_owned_fields()
     {
@@ -201,7 +280,7 @@ public class ChannelManagerYouTubeTests
         var downloader = new FakeAvatarDownloader();
         using var context = new Context(YoutubeWith(metadata), downloader, existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.False(result.IsPartial);
@@ -217,6 +296,21 @@ public class ChannelManagerYouTubeTests
         Assert.Equal("@apihandle", existing.Handle);
         Assert.Equal("avatars/remote-test.png", existing.ThumbnailPath);
         Assert.True(existing.IsAvatarAutomatic);
+        Assert.Equal(1, context.ResolveCount);
+    }
+
+    [Fact]
+    public async Task Apply_refresh_reuses_the_prepared_metadata_without_a_second_api_call()
+    {
+        var existing = ExistingChannel();
+        using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), existing);
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
+
+        var result = await context.Manager.ApplyRefreshAsync(prepared.Preview!);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, context.ResolveCount);
+        Assert.Equal("API Name", existing.Name);
     }
 
     [Fact]
@@ -225,7 +319,7 @@ public class ChannelManagerYouTubeTests
         var existing = ExistingChannel();
         using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         var saved = Assert.Single(context.Store.Saved);
@@ -248,7 +342,7 @@ public class ChannelManagerYouTubeTests
         };
         using var context = new Context(YoutubeWith(metadata), new FakeAvatarDownloader(), existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.IsPartial);
@@ -268,7 +362,7 @@ public class ChannelManagerYouTubeTests
         };
         using var context = new Context(YoutubeWith(Metadata()), downloader, existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.IsPartial);
@@ -285,7 +379,7 @@ public class ChannelManagerYouTubeTests
         var downloader = new FakeAvatarDownloader();
         using var context = new Context(YoutubeWith(Metadata()), downloader, existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.False(result.IsPartial);
@@ -303,7 +397,7 @@ public class ChannelManagerYouTubeTests
         using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), existing);
         WritePng(context.Avatars.Resolve(existing.ThumbnailPath)!);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("avatars/remote-test.png", existing.ThumbnailPath);
@@ -323,7 +417,7 @@ public class ChannelManagerYouTubeTests
         };
         using var context = new Context(YoutubeWith(Metadata()), downloader, existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var result = await RefreshAsync(context, existing.Id);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.IsPartial);
@@ -347,13 +441,15 @@ public class ChannelManagerYouTubeTests
         existing.Metadata = before;
         using var context = new Context(Failing(failure), new FakeAvatarDownloader(), existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ChannelValidationError.MetadataFailed, result.Error);
-        Assert.Equal(failure, result.YouTubeFailure);
+        Assert.False(prepared.IsSuccess);
+        Assert.Equal(ChannelValidationError.MetadataFailed, prepared.Error);
+        Assert.Equal(failure, prepared.YouTubeFailure);
         Assert.Same(before, existing.Metadata);
         Assert.Equal("My Name", existing.Name);
+        Assert.Equal(1, context.ResolveCount);
+        Assert.Empty(context.Store.Saved);
     }
 
     [Fact]
@@ -362,11 +458,11 @@ public class ChannelManagerYouTubeTests
         var existing = ExistingChannel();
         using var context = new Context(youtube: null, downloader: null, existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ChannelValidationError.MetadataFailed, result.Error);
-        Assert.Equal(YouTubeApiFailure.NotConfigured, result.YouTubeFailure);
+        Assert.False(prepared.IsSuccess);
+        Assert.Equal(ChannelValidationError.MetadataFailed, prepared.Error);
+        Assert.Equal(YouTubeApiFailure.NotConfigured, prepared.YouTubeFailure);
     }
 
     [Fact]
@@ -376,10 +472,10 @@ public class ChannelManagerYouTubeTests
         var youtube = new FakeYouTubeService(isConfigured: false);
         using var context = new Context(youtube, new FakeAvatarDownloader(), existing);
 
-        var result = await context.Manager.RefreshMetadataAsync(existing.Id);
+        var prepared = await context.Manager.PrepareRefreshAsync(existing.Id);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(YouTubeApiFailure.NotConfigured, result.YouTubeFailure);
+        Assert.False(prepared.IsSuccess);
+        Assert.Equal(YouTubeApiFailure.NotConfigured, prepared.YouTubeFailure);
         Assert.Equal(0, youtube.ResolveCount);
     }
 
@@ -390,11 +486,12 @@ public class ChannelManagerYouTubeTests
         sample.IsSample = true;
         using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader(), sample);
 
-        var result = await context.Manager.RefreshMetadataAsync(sample.Id);
+        var prepared = await context.Manager.PrepareRefreshAsync(sample.Id);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ChannelValidationError.SampleLocked, result.Error);
+        Assert.False(prepared.IsSuccess);
+        Assert.Equal(ChannelValidationError.SampleLocked, prepared.Error);
         Assert.Null(sample.Metadata);
+        Assert.Equal(0, context.ResolveCount);
     }
 
     [Fact]
@@ -402,9 +499,10 @@ public class ChannelManagerYouTubeTests
     {
         using var context = new Context(YoutubeWith(Metadata()), new FakeAvatarDownloader());
 
-        var result = await context.Manager.RefreshMetadataAsync(Guid.NewGuid());
+        var prepared = await context.Manager.PrepareRefreshAsync(Guid.NewGuid());
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ChannelValidationError.NotFound, result.Error);
+        Assert.False(prepared.IsSuccess);
+        Assert.Equal(ChannelValidationError.NotFound, prepared.Error);
+        Assert.Equal(0, context.ResolveCount);
     }
 }

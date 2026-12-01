@@ -255,16 +255,58 @@ public sealed class ChannelManager
     }
 
     /// <summary>
-    /// Fetches the live metadata for a channel and imports its name, description, handle and channel
-    /// ID. Notes, category, favorite flag, sort order, URL and user-chosen avatars are preserved. An
-    /// avatar downloaded by a previous refresh may be replaced. Returns a partial result when the API
-    /// omits a field or the avatar cannot be downloaded.
+    /// Resolves the live metadata for a channel without changing anything. The result lists every
+    /// existing, non-empty value that a later apply would replace, so the shell can ask first.
     /// </summary>
-    public async Task<ChannelSaveResult> RefreshMetadataAsync(
+    public async Task<ChannelRefreshPreviewResult> PrepareRefreshAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var channel = FindChannel(id);
+        if (channel is null)
+        {
+            return ChannelRefreshPreviewResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (channel.IsSample)
+        {
+            return ChannelRefreshPreviewResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (_youtube is null || !_youtube.IsConfigured)
+        {
+            return ChannelRefreshPreviewResult.FailMetadata(YouTubeApiFailure.NotConfigured);
+        }
+
+        ChannelMetadata metadata;
+        try
+        {
+            metadata = await _youtube.ResolveChannelAsync(channel.Url, cancellationToken).ConfigureAwait(true);
+        }
+        catch (YouTubeApiException exception)
+        {
+            return ChannelRefreshPreviewResult.FailMetadata(exception.Failure);
+        }
+
+        return ChannelRefreshPreviewResult.Success(new ChannelRefreshPreview(
+            channel.Id,
+            channel.DisplayName,
+            metadata,
+            ComputeChanges(channel, metadata)));
+    }
+
+    /// <summary>
+    /// Applies a prepared refresh: imports the live name, description, handle and channel ID,
+    /// downloads a replaceable avatar, persists one snapshot and announces the change. Notes,
+    /// category, favorite, sort order, URL and user-chosen avatars are preserved.
+    /// </summary>
+    public async Task<ChannelSaveResult> ApplyRefreshAsync(
+        ChannelRefreshPreview preview,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+
+        var channel = FindChannel(preview.ChannelId);
         if (channel is null)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
@@ -275,24 +317,9 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
         }
 
-        if (_youtube is null || !_youtube.IsConfigured)
-        {
-            return ChannelSaveResult.FailMetadata(YouTubeApiFailure.NotConfigured);
-        }
-
-        ChannelMetadata metadata;
-        try
-        {
-            metadata = await _youtube.ResolveChannelAsync(channel.Url, cancellationToken).ConfigureAwait(true);
-        }
-        catch (YouTubeApiException exception)
-        {
-            return ChannelSaveResult.FailMetadata(exception.Failure);
-        }
-
         var complete = await ApplyMetadataAsync(
                 channel,
-                metadata,
+                preview.Metadata,
                 overwriteUserValues: true,
                 cancellationToken)
             .ConfigureAwait(true);
@@ -465,6 +492,38 @@ public sealed class ChannelManager
         return parsed.IsSuccess
             ? parsed.Channel!.NormalizedUrl
             : channel.Url.Trim().TrimEnd('/').ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Lists the existing, non-empty values that fresh metadata would replace with a different
+    /// non-empty value. Empty current values are fills, not overwrites, so they never prompt.
+    /// </summary>
+    private static IReadOnlyList<ChannelRefreshFieldChange> ComputeChanges(
+        Channel channel,
+        ChannelMetadata metadata)
+    {
+        var changes = new List<ChannelRefreshFieldChange>(4);
+        AddChange(changes, ChannelRefreshField.Name, channel.Name, metadata.Name);
+        AddChange(changes, ChannelRefreshField.Description, channel.Description, metadata.Description);
+        AddChange(changes, ChannelRefreshField.Handle, channel.Handle, metadata.Handle);
+        AddChange(changes, ChannelRefreshField.ChannelId, channel.ChannelId, metadata.ChannelId);
+        return changes;
+    }
+
+    private static void AddChange(
+        List<ChannelRefreshFieldChange> changes,
+        ChannelRefreshField field,
+        string? currentValue,
+        string? newValue)
+    {
+        if (string.IsNullOrWhiteSpace(currentValue) ||
+            string.IsNullOrWhiteSpace(newValue) ||
+            string.Equals(currentValue, newValue, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        changes.Add(new ChannelRefreshFieldChange(field, currentValue, newValue));
     }
 
     /// <summary>

@@ -158,6 +158,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Raised when a custom category asks to be deleted.</summary>
     public event EventHandler<CategoryRequestedEventArgs>? DeleteCategoryRequested;
 
+    /// <summary>
+    /// Asks the user to confirm replacing existing channel values with fresh API values. Refreshes
+    /// that would overwrite nothing apply without calling this. When it is null, an overwrite is
+    /// cancelled rather than applied silently.
+    /// </summary>
+    public Func<ChannelRefreshPreview, Task<bool>>? ConfirmRefreshOverwrite { get; set; }
+
     /// <summary>All Channels and Favorites, in display order.</summary>
     public IReadOnlyList<NavigationItemViewModel> PrimaryNavigation { get; }
 
@@ -464,8 +471,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _ = RefreshMetadataAsync(channel);
 
     /// <summary>
-    /// Refreshes API metadata for one channel. A full success is announced only after the manager
-    /// completes; missing fields or an avatar failure produce a warning instead.
+    /// Refreshes API metadata for one channel. The first call only resolves and diffs the values;
+    /// existing non-empty values are replaced only after the user confirms. Nothing is written,
+    /// downloaded or announced when the confirmation is cancelled.
     /// </summary>
     private async Task RefreshMetadataAsync(ChannelViewModel item)
     {
@@ -477,8 +485,28 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         item.IsRefreshing = true;
         try
         {
+            var prepared = await _channelManager
+                .PrepareRefreshAsync(item.Channel.Id)
+                .ConfigureAwait(true);
+
+            if (!prepared.IsSuccess || prepared.Preview is null)
+            {
+                ShowRefreshError(prepared.Error, prepared.YouTubeFailure);
+                return;
+            }
+
+            var preview = prepared.Preview;
+            if (preview.HasChanges)
+            {
+                var confirm = ConfirmRefreshOverwrite;
+                if (confirm is null || !await confirm(preview).ConfigureAwait(true))
+                {
+                    return;
+                }
+            }
+
             var result = await _channelManager
-                .RefreshMetadataAsync(item.Channel.Id)
+                .ApplyRefreshAsync(preview)
                 .ConfigureAwait(true);
 
             if (result.IsSuccess)
@@ -491,21 +519,26 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
                 return;
             }
 
-            var key = result.Error switch
-            {
-                ChannelValidationError.MetadataFailed => YouTubeFailureText.Key(
-                    result.YouTubeFailure ?? YouTubeApiFailure.UnexpectedResponse),
-                ChannelValidationError.SampleLocked => "Channel.Error.SampleLocked",
-                ChannelValidationError.NotFound => "Channel.Error.NotFound",
-                _ => "Channel.Error.SaveFailed",
-            };
-
-            ShowNotification(_localization.Get(key), NotificationSeverity.Error);
+            ShowRefreshError(result.Error, result.YouTubeFailure);
         }
         finally
         {
             item.IsRefreshing = false;
         }
+    }
+
+    private void ShowRefreshError(ChannelValidationError error, YouTubeApiFailure? failure)
+    {
+        var key = error switch
+        {
+            ChannelValidationError.MetadataFailed => YouTubeFailureText.Key(
+                failure ?? YouTubeApiFailure.UnexpectedResponse),
+            ChannelValidationError.SampleLocked => "Channel.Error.SampleLocked",
+            ChannelValidationError.NotFound => "Channel.Error.NotFound",
+            _ => "Channel.Error.SaveFailed",
+        };
+
+        ShowNotification(_localization.Get(key), NotificationSeverity.Error);
     }
 
     private void ShowNotification(string message, NotificationSeverity severity)

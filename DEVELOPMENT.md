@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  662 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  672 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  655 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  665 passed (the 7 seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -300,18 +300,31 @@ Error classification reads both the legacy `errors[].reason` array and the newer
       rank migration and schema 2 save; sort persistence and restore; headless search, sort menu and
       section-header tests in both presentations
 
-## Metadata refresh fix (DONE)
+## Metadata refresh with confirmed overwrite (DONE)
 
-- [x] An explicit refresh now imports the live channel name, description, handle, channel ID and
-      avatar instead of updating only the avatar; notes, category, favorite, sort order, URL and a
-      user-chosen avatar stay untouched
-- [x] The updated values are persisted in the same refresh snapshot and the shell rebuilds its
-      channel view models, so the main page shows the new name, handle and avatar immediately
-- [x] Success is announced only after the manager completes and dismisses itself after four seconds
-      through an injectable scheduler; a partial API result or a failed avatar download shows a
-      persistent localized warning, and API failures keep their existing localized errors
-- [x] 7 new tests (662 total, 655 Release): imported values and preserved user fields, persistence,
-      missing metadata, avatar failure, UI refresh, success auto-dismiss and warning/error behaviour
+- [x] An explicit refresh makes exactly one API call first and computes, in memory, which of the
+      name, description, handle and channel ID would change. Nothing is written, downloaded or
+      announced during this preview step.
+- [x] When an existing non-empty value would be replaced with a different value, a localized
+      dialog lists each affected field as current value → new value, shortens long descriptions at
+      a word boundary, and offers Confirm and Cancel. Cancel changes nothing: no write, no avatar
+      download, no success message. With no confirmation handler wired, the refresh is cancelled
+      rather than applied silently.
+- [x] When nothing would be overwritten — identical values, only empty fields being filled, or an
+      avatar-only change — the refresh applies directly without a dialog.
+- [x] On Confirm, the apply step reuses the preview metadata (no second API call), imports the live
+      values and a replaceable avatar, persists one snapshot, rebuilds the channel view models and
+      only then announces success. Success auto-dismisses after four seconds; a partial API result
+      or a failed avatar download keeps the persistent localized warning, and API failures keep
+      their localized errors.
+- [x] Notes, category, favorite, sort order, URL and a user-chosen avatar stay untouched. Debug
+      sample channels are still rejected before any API call.
+- [x] A "Don't ask again" option was deliberately skipped: it would need a new persisted setting and
+      a Settings reset path, which is beyond this change.
+- [x] 10 new tests (672 total, 665 Release): preview without writes/downloads, exact changed-field
+      list, identical and empty-field cases, one API call per path, confirmation cancel/absent and
+      confirm persistence, shortened values, and a headless dialog test for the change list and both
+      close choices.
 
 ## Known issues and limitations
 
@@ -320,7 +333,7 @@ Error classification reads both the legacy `errors[].reason` array and the newer
 | A desktop API key cannot be fully secret | The key is used directly by the app, so anyone with access to the machine and profile can read `secrets.json`. Restrict the key to the YouTube Data API v3 in Google Cloud and monitor its quota; do not reuse a key from a server project. |
 | API quota is per key, per day | 10,000 units/day for `channels.list` (1 unit each); `search.list` is limited to 100 calls/day in its own bucket. `/c/…` lookups consume that search quota, which is why the add dialog warns before using them. |
 | `/c/…` lookups are best-effort | There is no lookup path that avoids `search.list` for legacy custom URLs, and search can return an unrelated channel for ambiguous names. Prefer `@handle`, `/channel/UC…` or `/user/…` URLs. |
-| Metadata is a snapshot | An explicit refresh imports the live name, description, handle, channel ID and avatar. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
+| Metadata is a snapshot | An explicit refresh previews the live name, description, handle, channel ID and avatar. Existing non-empty values are replaced only after a confirmation dialog lists each change; identical values, empty-field fills and avatar-only changes apply directly. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
 | Drag-and-drop channel ordering | Search, filters and every sort are functional. Reordering the personalized order by drag-and-drop arrives in Phase 6b; the Personalized menu item's tooltip says so. Until then the personalized order is the stored rank, and other sorts never change it. |

@@ -54,8 +54,10 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 - Every persisted file carries a `schemaVersion` for future migrations.
 - Writes are serialized, written to a temp file, then atomically replaced. Corrupted JSON must be
   recovered gracefully with a backup preserved.
-- API-provided metadata and user overrides are stored **separately**, so a metadata refresh never
-  destroys manual edits.
+- API-provided metadata and user-owned fields are stored **separately**. An explicit metadata
+  refresh may replace the name, description, handle and channel ID only after the user confirms a
+  dialog listing each change; notes, category, favorite, order, URL and a user-chosen avatar are
+  never touched.
 - `ChannelId` is the primary key when available; otherwise a normalized URL.
 - Categories are referenced by stable `Id` only. Built-in category IDs never change.
 - `Uncategorized` is virtual (`CategoryId = null`): not stored, not deletable, not reorderable.
