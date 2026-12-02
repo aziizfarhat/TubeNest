@@ -31,6 +31,8 @@
             </Border>
             <TextBlock Classes="error"
                        IsVisible="{Binding HasError}"
+                       AutomationProperties.LiveSetting="Assertive"
+                       AutomationProperties.Name="{Binding ErrorMessage}"
                        Text="{Binding ErrorMessage}" />
         </StackPanel>
 
@@ -40,12 +42,13 @@
                     Spacing="10"
                     Margin="0,20,0,0">
             <Button Classes="secondary"
+                    x:Name="InitialFocus"
                     Content="{loc:Tr Channel.Cancel}"
                     IsCancel="True"
+                    IsDefault="True"
                     Command="{Binding CancelCommand}" />
             <Button Classes="danger"
                     Content="{Binding ConfirmLabel}"
-                    IsDefault="True"
                     IsEnabled="{Binding !IsDeleting}"
                     Command="{Binding DeleteCommand}" />
         </StackPanel>

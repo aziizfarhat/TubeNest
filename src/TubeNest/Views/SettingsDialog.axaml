@@ -137,7 +137,9 @@
                                    TextTrimming="None"
                                    TextWrapping="Wrap"
                                    Text="{Binding AccentError}"
-                                   IsVisible="{Binding HasAccentError}" />
+                                   IsVisible="{Binding HasAccentError}"
+                                   AutomationProperties.LiveSetting="Assertive"
+                                   AutomationProperties.Name="{Binding AccentError}" />
                     </StackPanel>
 
                     <Border Classes="divider" />

@@ -40,6 +40,7 @@
                     <TextBox x:Name="CategorySearchBox"
                              Text="{Binding FilterText, Mode=TwoWay}"
                              PlaceholderText="{loc:Tr Channel.CategorySearchPlaceholder}"
+                             AutomationProperties.Name="{loc:Tr Channel.CategorySearchPlaceholder}"
                              KeyDown="OnSearchKeyDown" />
                     <ListBox x:Name="CategoryOptionsList"
                              ItemsSource="{Binding FilteredOptions}"

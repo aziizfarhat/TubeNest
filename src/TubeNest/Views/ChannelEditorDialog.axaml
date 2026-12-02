@@ -33,7 +33,9 @@
                 Margin="0,16,0,0"
                 BorderBrush="{DynamicResource DangerBrush}"
                 BorderThickness="1"
-                IsVisible="{Binding HasError}">
+                IsVisible="{Binding HasError}"
+                AutomationProperties.LiveSetting="Assertive"
+                AutomationProperties.Name="{Binding ErrorMessage}">
             <TextBlock x:Name="ValidationBannerText"
                        Classes="error"
                        Text="{Binding ErrorMessage}" />
@@ -51,10 +53,13 @@
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldName}" />
                     <TextBox x:Name="ChannelNameBox"
                              Text="{Binding Name, Mode=TwoWay}"
-                             PlaceholderText="{loc:Tr Channel.NamePlaceholder}" />
+                             PlaceholderText="{loc:Tr Channel.NamePlaceholder}"
+                             AutomationProperties.Name="{loc:Tr Channel.FieldName}" />
                     <TextBlock x:Name="ChannelNameError"
                                Classes="error"
                                IsVisible="{Binding HasNameError}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.Name="{Binding NameError}"
                                Text="{Binding NameError}" />
                 </StackPanel>
 
@@ -66,10 +71,13 @@
                                Text="{loc:Tr Channel.UrlHint}" />
                     <TextBox x:Name="ChannelUrlBox"
                              Text="{Binding Url, Mode=TwoWay}"
-                             PlaceholderText="{loc:Tr Channel.UrlPlaceholder}" />
+                             PlaceholderText="{loc:Tr Channel.UrlPlaceholder}"
+                             AutomationProperties.Name="{loc:Tr Channel.FieldUrl}" />
                     <TextBlock x:Name="ChannelUrlError"
                                Classes="error"
                                IsVisible="{Binding HasUrlError}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.Name="{Binding UrlError}"
                                Text="{Binding UrlError}" />
                 </StackPanel>
 
@@ -132,10 +140,13 @@
                                Text="{loc:Tr Channel.HandleHint}" />
                     <TextBox x:Name="ChannelHandleBox"
                              Text="{Binding Handle, Mode=TwoWay}"
-                             PlaceholderText="{loc:Tr Channel.HandlePlaceholder}" />
+                             PlaceholderText="{loc:Tr Channel.HandlePlaceholder}"
+                             AutomationProperties.Name="{loc:Tr Channel.FieldHandle}" />
                     <TextBlock x:Name="ChannelHandleError"
                                Classes="error"
                                IsVisible="{Binding HasHandleError}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.Name="{Binding HandleError}"
                                Text="{Binding HandleError}" />
                 </StackPanel>
 
@@ -143,10 +154,13 @@
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldCategory}" />
                     <views:CategoryPicker x:Name="ChannelCategoryPicker"
                                           Options="{Binding Categories}"
-                                          SelectedOption="{Binding SelectedCategory, Mode=TwoWay}" />
+                                          SelectedOption="{Binding SelectedCategory, Mode=TwoWay}"
+                                          AutomationProperties.Name="{loc:Tr Channel.FieldCategory}" />
                     <TextBlock x:Name="ChannelCategoryError"
                                Classes="error"
                                IsVisible="{Binding HasCategoryError}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.Name="{Binding CategoryError}"
                                Text="{Binding CategoryError}" />
                 </StackPanel>
 
@@ -156,6 +170,7 @@
                              TextWrapping="Wrap"
                              Height="72"
                              VerticalContentAlignment="Top"
+                             AutomationProperties.Name="{loc:Tr Channel.FieldDescription}"
                              Text="{Binding Description, Mode=TwoWay}" />
                 </StackPanel>
 
@@ -165,6 +180,7 @@
                              TextWrapping="Wrap"
                              Height="72"
                              VerticalContentAlignment="Top"
+                             AutomationProperties.Name="{loc:Tr Channel.FieldNotes}"
                              Text="{Binding Notes, Mode=TwoWay}" />
                 </StackPanel>
 

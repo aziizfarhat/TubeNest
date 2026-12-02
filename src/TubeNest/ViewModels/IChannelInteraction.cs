@@ -19,4 +19,8 @@ public interface IChannelInteraction
     void Delete(ChannelViewModel channel);
 
     void RefreshMetadata(ChannelViewModel channel);
+
+    void MoveUp(ChannelViewModel channel);
+
+    void MoveDown(ChannelViewModel channel);
 }

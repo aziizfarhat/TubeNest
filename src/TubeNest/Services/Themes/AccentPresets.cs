@@ -21,6 +21,6 @@ public static class AccentPresetCatalog
         new AccentPreset("#D97706", "Accent.Amber"),
         new AccentPreset("#E11D48", "Accent.Raspberry"),
         new AccentPreset("#DB2777", "Accent.Pink"),
-        new AccentPreset("#475569", "Accent.Slate"),
+        new AccentPreset("#64748B", "Accent.Slate"),
     };
 }

@@ -61,6 +61,14 @@ public sealed partial class ChannelViewModel : ViewModelBase
         RefreshMetadataCommand = new RelayCommand(
             () => _interaction?.RefreshMetadata(this),
             () => CanModify && _interaction is not null && !IsRefreshing);
+
+        MoveUpCommand = new RelayCommand(
+            () => _interaction?.MoveUp(this),
+            () => CanModify && _interaction is not null && CanMoveUp);
+
+        MoveDownCommand = new RelayCommand(
+            () => _interaction?.MoveDown(this),
+            () => CanModify && _interaction is not null && CanMoveDown);
     }
 
     public Channel Channel { get; }
@@ -76,8 +84,32 @@ public sealed partial class ChannelViewModel : ViewModelBase
         IsFavorite ? "Channel.RemoveFromFavorites" : "Channel.AddToFavorites")
         ?? string.Empty;
 
+    /// <summary>
+    /// Spoken name of a card or row: channel, category and favorite state. Screen readers get
+    /// the same information the visual card shows without relying on color.
+    /// </summary>
+    public string AccessibleName
+    {
+        get
+        {
+            if (_localization is null)
+            {
+                return DisplayName;
+            }
+
+            var key = IsFavorite ? "Channel.AccessibleName.Favorite" : "Channel.AccessibleName";
+            return LocalizedFormat.Format(_localization, key, DisplayName, CategoryName);
+        }
+    }
+
     /// <summary>Re-reads localized labels after a language change.</summary>
-    public void RefreshLocalizedText() => OnPropertyChanged(nameof(FavoriteActionLabel));
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(FavoriteActionLabel));
+        OnPropertyChanged(nameof(AccessibleName));
+        MoveUpCommand.NotifyCanExecuteChanged();
+        MoveDownCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>True for development sample channels, whose actions are disabled.</summary>
     public bool IsSample => Channel.IsSample;
@@ -113,6 +145,8 @@ public sealed partial class ChannelViewModel : ViewModelBase
     [ObservableProperty]
     private string _categoryName = string.Empty;
 
+    partial void OnCategoryNameChanged(string value) => OnPropertyChanged(nameof(AccessibleName));
+
     /// <summary>True for the single selected channel. Drives the selection visuals in both views.</summary>
     [ObservableProperty]
     private bool _isSelected;
@@ -133,6 +167,18 @@ public sealed partial class ChannelViewModel : ViewModelBase
     /// <summary>Localized tooltip explaining why reordering is or is not available.</summary>
     [ObservableProperty]
     private string _reorderTooltip = string.Empty;
+
+    /// <summary>True when a keyboard or menu action can move this item one place up.</summary>
+    [ObservableProperty]
+    private bool _canMoveUp;
+
+    /// <summary>True when a keyboard or menu action can move this item one place down.</summary>
+    [ObservableProperty]
+    private bool _canMoveDown;
+
+    partial void OnCanMoveUpChanged(bool value) => MoveUpCommand.NotifyCanExecuteChanged();
+
+    partial void OnCanMoveDownChanged(bool value) => MoveDownCommand.NotifyCanExecuteChanged();
 
     /// <summary>True while this card or row is being dragged; it is dimmed for feedback.</summary>
     [ObservableProperty]
@@ -159,6 +205,10 @@ public sealed partial class ChannelViewModel : ViewModelBase
     public IRelayCommand DeleteCommand { get; }
 
     public IRelayCommand RefreshMetadataCommand { get; }
+
+    public IRelayCommand MoveUpCommand { get; }
+
+    public IRelayCommand MoveDownCommand { get; }
 
     private static string ComputeInitial(string value)
     {

@@ -46,16 +46,37 @@ public static class ExternalLauncher
         {
             Directory.CreateDirectory(path);
 
-            if (topLevel?.Launcher is not { } launcher)
+            if (topLevel?.Launcher is { } launcher)
             {
-                return false;
+                return await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
             }
 
-            return await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
+            // Some headless and minimal environments have no Avalonia launcher. Fall back to the
+            // documented shell command of each platform instead of failing silently.
+            var startInfo = new ProcessStartInfo { UseShellExecute = false };
+            if (OperatingSystem.IsWindows())
+            {
+                startInfo.FileName = "explorer.exe";
+                startInfo.ArgumentList.Add(path);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                startInfo.FileName = "open";
+                startInfo.ArgumentList.Add(path);
+            }
+            else
+            {
+                startInfo.FileName = "xdg-open";
+                startInfo.ArgumentList.Add(path);
+            }
+
+            using var process = Process.Start(startInfo);
+            return process is not null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or InvalidOperationException or NotSupportedException
-                                              or ArgumentException)
+                                              or ArgumentException
+                                              or System.ComponentModel.Win32Exception)
         {
             return false;
         }

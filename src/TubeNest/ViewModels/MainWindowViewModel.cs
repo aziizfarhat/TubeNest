@@ -387,6 +387,48 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     }
 
     /// <summary>
+    /// Moves a channel one place through the visible order. It reuses the drag-and-drop reorder
+    /// path, so keyboard moves and drops share rank persistence and validation.
+    /// </summary>
+    public bool MoveChannel(ChannelViewModel channel, int offset)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+
+        if (!CanReorderChannels || !channel.CanModify || offset == 0)
+        {
+            return false;
+        }
+
+        var index = VisibleChannels.IndexOf(channel);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var step = Math.Sign(offset);
+        var neighbourIndex = index + step;
+        while (neighbourIndex >= 0 && neighbourIndex < VisibleChannels.Count)
+        {
+            if (VisibleChannels[neighbourIndex].CanModify)
+            {
+                break;
+            }
+
+            neighbourIndex += step;
+        }
+
+        if (neighbourIndex < 0 || neighbourIndex >= VisibleChannels.Count)
+        {
+            return false;
+        }
+
+        return ReorderChannel(
+            channel.Channel.Id,
+            VisibleChannels[neighbourIndex].Channel.Id,
+            placeAfter: step > 0);
+    }
+
+    /// <summary>
     /// Moves a channel to a sidebar category (<c>null</c> = Uncategorized). Category moves are
     /// independent of the active sort and do not touch the personalized rank.
     /// </summary>
@@ -663,6 +705,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     void IChannelInteraction.RefreshMetadata(ChannelViewModel channel) =>
         _ = RefreshMetadataAsync(channel);
+
+    void IChannelInteraction.MoveUp(ChannelViewModel channel) => MoveChannel(channel, -1);
+
+    void IChannelInteraction.MoveDown(ChannelViewModel channel) => MoveChannel(channel, 1);
 
     /// <summary>
     /// Refreshes API metadata for one channel. The first call only resolves and diffs the values;
@@ -942,6 +988,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         }
 
         BuildGroups(ordered);
+        UpdateChannelMoveState();
 
         if (SelectedChannel is not null && !VisibleChannels.Contains(SelectedChannel))
         {
@@ -950,6 +997,35 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         UpdateEmptyState();
         UpdateHeader();
+    }
+
+    /// <summary>
+    /// Enables the keyboard/menu move actions only where they can actually do something: the
+    /// Personalized order with a modifiable neighbour in that direction.
+    /// </summary>
+    private void UpdateChannelMoveState()
+    {
+        for (var index = 0; index < VisibleChannels.Count; index++)
+        {
+            var channel = VisibleChannels[index];
+            channel.CanMoveUp = CanReorderChannels && channel.CanModify && HasModifiableNeighbour(index, -1);
+            channel.CanMoveDown = CanReorderChannels && channel.CanModify && HasModifiableNeighbour(index, 1);
+        }
+    }
+
+    private bool HasModifiableNeighbour(int index, int step)
+    {
+        for (var neighbour = index + step;
+             neighbour >= 0 && neighbour < VisibleChannels.Count;
+             neighbour += step)
+        {
+            if (VisibleChannels[neighbour].CanModify)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -1105,6 +1181,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             item.Count = _allChannels.Count(channel =>
                 string.Equals(channel.Channel.CategoryId, item.CategoryId, StringComparison.Ordinal));
         }
+
+        UpdateAccessibleNames();
+    }
+
+    /// <summary>
+    /// Adds the live count to every navigation entry for screen readers. Counts are updated in
+    /// place, so the same view-model instances keep selection, commands and handlers.
+    /// </summary>
+    private void UpdateAccessibleNames()
+    {
+        foreach (var item in PrimaryNavigation)
+        {
+            item.AccessibleName = $"{item.DisplayName}, {FormatChannelCount(item.Count)}";
+        }
+
+        foreach (var item in Categories)
+        {
+            item.AccessibleName = $"{item.DisplayName}, {FormatChannelCount(item.Count)}";
+        }
     }
 
     private void UpdateEmptyState()
@@ -1169,6 +1264,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             channel.CategoryName = ResolveCategoryName(channel.Channel.CategoryId);
             channel.RefreshLocalizedText();
         }
+
+        UpdateAccessibleNames();
 
         OnPropertyChanged(nameof(SortLabel));
         OnPropertyChanged(nameof(CategorySortTooltip));

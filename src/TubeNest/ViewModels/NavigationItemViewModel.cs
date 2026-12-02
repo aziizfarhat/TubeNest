@@ -61,6 +61,10 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
     [ObservableProperty]
     private int _count;
 
+    /// <summary>Spoken name combining the label and the live channel count.</summary>
+    [ObservableProperty]
+    private string _accessibleName = string.Empty;
+
     [ObservableProperty]
     private bool _isSelected;
 

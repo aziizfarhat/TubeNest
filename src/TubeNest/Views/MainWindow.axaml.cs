@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
@@ -68,6 +69,9 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCategoryPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerMovedEvent, OnCategoryPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, OnCategoryPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // Tunnelling keeps the global shortcuts working whatever control currently has focus.
+        AddHandler(KeyDownEvent, OnShellKeyDown, RoutingStrategies.Tunnel);
         SizeChanged += OnWindowSizeChanged;
     }
 
@@ -169,6 +173,178 @@ public partial class MainWindow : Window
         viewModel.GridColumns = Math.Clamp((int)Math.Floor(available / cardSlotWidth), 1, 8);
     }
 
+    /// <summary>
+    /// Global keyboard shortcuts. They are deliberately limited to combinations that never
+    /// interfere with typing, and Esc only acts when it has something to clear.
+    /// </summary>
+    private void OnShellKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        switch (e.Key)
+        {
+            case Key.F when control:
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+                break;
+            case Key.N when control:
+                viewModel.AddChannelCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Escape when viewModel.HasSearchText:
+                viewModel.ClearSearchCommand.Execute(null);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Keyboard contract of a channel card or row: Enter opens, Space selects, Delete asks for
+    /// the existing confirmation, Menu or Shift+F10 opens the context menu, and the arrows move
+    /// focus through the visible items.
+    /// </summary>
+    private void OnChannelKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not Border border ||
+            border.DataContext is not ChannelViewModel channel ||
+            DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Enter:
+                if (channel.OpenCommand.CanExecute(null))
+                {
+                    channel.OpenCommand.Execute(null);
+                }
+
+                e.Handled = true;
+                break;
+            case Key.Space:
+                viewModel.SelectedChannel = channel;
+                e.Handled = true;
+                break;
+            case Key.Delete:
+                if (channel.DeleteCommand.CanExecute(null))
+                {
+                    channel.DeleteCommand.Execute(null);
+                }
+
+                e.Handled = true;
+                break;
+            case Key.Apps:
+            case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                border.ContextFlyout?.ShowAt(border);
+                e.Handled = true;
+                break;
+            case Key.Left:
+            case Key.Right:
+            case Key.Up:
+            case Key.Down:
+                MoveChannelFocus(border, viewModel, e.Key);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private static void MoveChannelFocus(Border current, MainWindowViewModel viewModel, Key key)
+    {
+        var isList = current.Classes.Contains("channelRow");
+        var className = isList ? "channelRow" : "channelCard";
+        var root = TopLevel.GetTopLevel(current);
+        var items = root is null
+            ? new List<Border>()
+            : root.GetVisualDescendants()
+                .OfType<Border>()
+                .Where(border => border.IsEffectivelyVisible &&
+                                 border.Classes.Contains(className))
+                .ToList();
+
+        var index = items.IndexOf(current);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var step = key switch
+        {
+            Key.Left or Key.Up => -1,
+            Key.Right or Key.Down => 1,
+            _ => 0,
+        };
+
+        if (key is Key.Up or Key.Down && !isList)
+        {
+            step *= Math.Max(1, viewModel.GridColumns);
+        }
+
+        if (key is Key.Left or Key.Right && isList)
+        {
+            return;
+        }
+
+        var target = index + step;
+        if (target >= 0 && target < items.Count)
+        {
+            items[target].Focus();
+        }
+    }
+
+    /// <summary>
+    /// Shows a modal dialog and returns keyboard focus to the control that opened it, so a
+    /// keyboard user never loses their place in the shell after closing a dialog.
+    /// </summary>
+    public async Task ShowDialogWithFocusRestoreAsync(Window dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+
+        var invoker = FocusManager?.GetFocusedElement() as Control;
+        try
+        {
+            await dialog.ShowDialog(this);
+        }
+        finally
+        {
+            RestoreFocus(invoker);
+        }
+    }
+
+    private async Task<T> ShowDialogWithFocusRestoreAsync<T>(Window dialog, T fallback)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+
+        var invoker = FocusManager?.GetFocusedElement() as Control;
+        try
+        {
+            var result = await dialog.ShowDialog<object?>(this);
+            return result is T value ? value : fallback;
+        }
+        finally
+        {
+            RestoreFocus(invoker);
+        }
+    }
+
+    private static void RestoreFocus(Control? control)
+    {
+        if (control is null ||
+            !control.Focusable ||
+            !control.IsEffectivelyEnabled ||
+            !control.IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => control.Focus(), DispatcherPriority.Input);
+    }
+
     private async void OnSettingsRequested(object? sender, EventArgs e)
     {
         if (_settings is null || _isSettingsOpen)
@@ -179,7 +355,7 @@ public partial class MainWindow : Window
         _isSettingsOpen = true;
         try
         {
-            await new SettingsDialog(_settings, _libraryTransfer).ShowDialog(this);
+            await ShowDialogWithFocusRestoreAsync(new SettingsDialog(_settings, _libraryTransfer));
         }
         finally
         {
@@ -197,7 +373,7 @@ public partial class MainWindow : Window
         _isAboutOpen = true;
         try
         {
-            await new AboutWindow(_about).ShowDialog(this);
+            await ShowDialogWithFocusRestoreAsync(new AboutWindow(_about));
         }
         finally
         {
@@ -269,7 +445,7 @@ public partial class MainWindow : Window
         _isCategoryDialogOpen = true;
         try
         {
-            await dialog.ShowDialog(this);
+            await ShowDialogWithFocusRestoreAsync(dialog);
         }
         finally
         {
@@ -427,7 +603,7 @@ public partial class MainWindow : Window
         _isChannelDialogOpen = true;
         try
         {
-            await dialog.ShowDialog(this);
+            await ShowDialogWithFocusRestoreAsync(dialog);
         }
         finally
         {
@@ -444,8 +620,7 @@ public partial class MainWindow : Window
         _isChannelDialogOpen = true;
         try
         {
-            var result = await dialog.ShowDialog<object?>(this);
-            return result is T value ? value : fallback;
+            return await ShowDialogWithFocusRestoreAsync(dialog, fallback);
         }
         finally
         {

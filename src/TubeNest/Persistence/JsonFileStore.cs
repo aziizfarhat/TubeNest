@@ -179,7 +179,14 @@ public sealed class JsonFileStore<TDocument>
         }
     }
 
-    private string FullPathKey() => OperatingSystem.IsWindows() ? _fullPath.ToUpperInvariant() : _fullPath;
+    /// <summary>
+    /// Normalizes the lock key where the file system is case-insensitive by default: Windows
+    /// and macOS. Linux stays case-sensitive, so two genuinely different files never share a gate.
+    /// </summary>
+    private string FullPathKey() =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? _fullPath.ToUpperInvariant()
+            : _fullPath;
 
     private static void TryDelete(string path)
     {

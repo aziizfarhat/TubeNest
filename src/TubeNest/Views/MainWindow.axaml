@@ -19,6 +19,7 @@
         <DataTemplate x:Key="NavItemTemplate" x:DataType="vm:NavigationItemViewModel">
             <Button Classes="nav"
                     Classes.selected="{Binding IsSelected}"
+                    AutomationProperties.Name="{Binding AccessibleName}"
                     Command="{Binding SelectCommand}">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding DisplayName}"
@@ -47,6 +48,7 @@
                     <Button Grid.Row="1"
                             Classes="nav"
                             Classes.selected="{Binding IsSelected}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
                             ToolTip.Tip="{Binding ReorderTooltip}"
                             Command="{Binding SelectCommand}">
                         <Button.ContextMenu>
@@ -162,7 +164,8 @@
                                 x:Name="AddCategoryButton"
                                 Classes="iconGhost"
                                 Command="{Binding AddCategoryCommand}"
-                                ToolTip.Tip="{loc:Tr Tooltip.AddCategory}">
+                                ToolTip.Tip="{loc:Tr Tooltip.AddCategory}"
+                                AutomationProperties.Name="{loc:Tr Tooltip.AddCategory}">
                             <PathIcon Width="11"
                                       Height="11"
                                       Data="M7,2 H11 V7 H16 V11 H11 V16 H7 V11 H2 V7 H7 Z" />
@@ -248,7 +251,8 @@
                                  Padding="10,8,36,8"
                                  Text="{Binding SearchText, Mode=TwoWay}"
                                  PlaceholderText="{loc:Tr Toolbar.SearchWatermark}"
-                                 ToolTip.Tip="{loc:Tr Tooltip.Search}" />
+                                 ToolTip.Tip="{loc:Tr Tooltip.Search}"
+                                 AutomationProperties.Name="{loc:Tr Toolbar.SearchWatermark}" />
                         <Button x:Name="ClearSearchButton"
                                 Classes="iconGhost"
                                 Width="26"
@@ -258,7 +262,8 @@
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding HasSearchText}"
                                 Command="{Binding ClearSearchCommand}"
-                                ToolTip.Tip="{loc:Tr Search.Clear}">
+                                ToolTip.Tip="{loc:Tr Search.Clear}"
+                                AutomationProperties.Name="{loc:Tr Search.Clear}">
                             <PathIcon Width="9"
                                       Height="9"
                                       Data="M2,2 L10,10 M10,2 L2,10" />
@@ -272,7 +277,8 @@
                             IsEnabled="{Binding CanManageChannels}"
                             Command="{Binding AddChannelCommand}"
                             ToolTip.Tip="{loc:Tr Tooltip.AddChannel}"
-                            ToolTip.ShowOnDisabled="True">
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{loc:Tr Toolbar.AddChannel}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon Width="11"
                                       Height="11"
@@ -290,7 +296,8 @@
                             <Button Classes="segment"
                                     Classes.active="{Binding IsGridView}"
                                     Command="{Binding SetGridViewCommand}"
-                                    ToolTip.Tip="{loc:Tr Toolbar.GridView}">
+                                    ToolTip.Tip="{loc:Tr Toolbar.GridView}"
+                                    AutomationProperties.Name="{loc:Tr Toolbar.GridView}">
                                 <PathIcon Width="14"
                                           Height="14"
                                           Data="M2,2 H8 V8 H2 Z M11,2 H17 V8 H11 Z M2,11 H8 V17 H2 Z M11,11 H17 V17 H11 Z" />
@@ -298,7 +305,8 @@
                             <Button Classes="segment"
                                     Classes.active="{Binding IsListView}"
                                     Command="{Binding SetListViewCommand}"
-                                    ToolTip.Tip="{loc:Tr Toolbar.ListView}">
+                                    ToolTip.Tip="{loc:Tr Toolbar.ListView}"
+                                    AutomationProperties.Name="{loc:Tr Toolbar.ListView}">
                                 <PathIcon Width="14"
                                           Height="14"
                                           Data="M2,3 H17 V6 H2 Z M2,8.5 H17 V11.5 H2 Z M2,14 H17 V17 H2 Z" />
@@ -310,7 +318,8 @@
                             Grid.Column="3"
                             Classes="secondary"
                             VerticalAlignment="Center"
-                            ToolTip.Tip="{loc:Tr Tooltip.Sort}">
+                            ToolTip.Tip="{loc:Tr Tooltip.Sort}"
+                            AutomationProperties.Name="{loc:Tr Tooltip.Sort}">
                         <Button.Flyout>
                             <MenuFlyout x:DataType="vm:MainWindowViewModel">
                                 <MenuItem x:Name="SortPersonalizedItem"
@@ -379,7 +388,7 @@
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsDevelopmentSeed}">
                         <TextBlock Classes="caption"
-                                   Foreground="{DynamicResource AccentBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    Text="{loc:Tr Dev.SampleData}" />
                     </Border>
                 </StackPanel>
@@ -395,31 +404,56 @@
                         BorderThickness="1"
                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                         Background="{DynamicResource SurfaceAltBrush}"
-                        IsVisible="{Binding HasNotification}">
-                    <Grid ColumnDefinitions="*,Auto">
+                        IsVisible="{Binding HasNotification}"
+                        AutomationProperties.LiveSetting="Polite"
+                        AutomationProperties.Name="{Binding NotificationMessage}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <!-- Shape as well as color: success, warning and error are distinguishable
+                             without color perception. -->
+                        <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
+                            <PathIcon Width="14"
+                                      Height="14"
+                                      Foreground="{DynamicResource AccentBrush}"
+                                      IsVisible="{Binding IsNotificationSuccess}"
+                                      Data="M1,7 L5,11 L13,2" />
+                            <PathIcon Width="14"
+                                      Height="14"
+                                      Foreground="{DynamicResource WarningBrush}"
+                                      IsVisible="{Binding IsNotificationWarning}"
+                                      Data="M7,1 L13,13 L1,13 Z" />
+                            <PathIcon Width="14"
+                                      Height="14"
+                                      Foreground="{DynamicResource DangerBrush}"
+                                      IsVisible="{Binding IsNotificationError}"
+                                      Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 M5,5 L11,11 M11,5 L5,11" />
+                        </Panel>
                         <TextBlock x:Name="NotificationText"
+                                   Grid.Column="1"
                                    Text="{Binding NotificationMessage}"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    IsVisible="{Binding IsNotificationSuccess}" />
                         <TextBlock x:Name="NotificationWarningText"
+                                   Grid.Column="1"
                                    Text="{Binding NotificationMessage}"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource WarningBrush}"
                                    IsVisible="{Binding IsNotificationWarning}" />
                         <TextBlock x:Name="NotificationErrorText"
+                                   Grid.Column="1"
                                    Classes="error"
                                    Text="{Binding NotificationMessage}"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding IsNotificationError}" />
-                        <Button Grid.Column="1"
+                        <Button Grid.Column="2"
                                 Classes="iconGhost"
-                                Margin="12,0,0,0"
+                                Margin="2,0,0,0"
                                 Command="{Binding DismissNotificationCommand}"
-                                ToolTip.Tip="{loc:Tr Common.Dismiss}">
+                                ToolTip.Tip="{loc:Tr Common.Dismiss}"
+                                AutomationProperties.Name="{loc:Tr Common.Dismiss}">
                             <PathIcon Width="10"
                                       Height="10"
                                       Data="M2,2 L10,10 M10,2 L2,10" />
@@ -483,6 +517,10 @@
                                                 <Border Classes="channelCard"
                                                         Classes.selected="{Binding IsSelected}"
                                                         Classes.dragging="{Binding IsDragging}"
+                                                        Focusable="True"
+                                                        AutomationProperties.Name="{Binding AccessibleName}"
+                                                        AutomationProperties.HelpText="{Binding ReorderTooltip}"
+                                                        KeyDown="OnChannelKeyDown"
                                                         Width="234"
                                                         Height="152"
                                                         Margin="0,0,16,16"
@@ -519,7 +557,7 @@
                                                                         <TextBlock Text="{Binding Initial}"
                                                                                    FontSize="18"
                                                                                    FontWeight="SemiBold"
-                                                                                   Foreground="{DynamicResource AccentBrush}"
+                                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                                                                    HorizontalAlignment="Center"
                                                                                    VerticalAlignment="Center"
                                                                                    IsVisible="{Binding !HasAvatar}" />
@@ -537,7 +575,8 @@
                                                                     <Button Classes="iconGhost favoriteStar"
                                                                             VerticalAlignment="Center"
                                                                             Command="{Binding ToggleFavoriteCommand}"
-                                                                            ToolTip.Tip="{Binding FavoriteActionLabel}">
+                                                                            ToolTip.Tip="{Binding FavoriteActionLabel}"
+                                                                            AutomationProperties.Name="{Binding FavoriteActionLabel}">
                                                                         <Button.RenderTransform>
                                                                             <TranslateTransform Y="-2" />
                                                                         </Button.RenderTransform>
@@ -562,14 +601,16 @@
                                                                             VerticalAlignment="Center"
                                                                             Command="{Binding OpenCommand}"
                                                                             ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
-                                                                            ToolTip.ShowOnDisabled="True">
+                                                                            ToolTip.ShowOnDisabled="True"
+                                                                            AutomationProperties.Name="{loc:Tr Channel.OpenOnYouTube}">
                                                                         <PathIcon Width="13"
                                                                                   Height="13"
                                                                                   Data="M4,2 L17,10 L4,18 Z" />
                                                                     </Button>
                                                                     <Button Classes="iconGhost channelMenu"
                                                                             VerticalAlignment="Center"
-                                                                            ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                                                            ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}"
+                                                                            AutomationProperties.Name="{loc:Tr Tooltip.ChannelMenu}">
                                                                         <Button.Flyout>
                                                                             <views:ChannelActionsMenu />
                                                                         </Button.Flyout>
@@ -585,8 +626,11 @@
                                                                         Margin="0,12,0,0">
                                                                 <TextBlock Classes="h2"
                                                                            MaxLines="2"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding DisplayName}"
                                                                            Text="{Binding DisplayName}" />
                                                                 <TextBlock Classes="caption"
+                                                                           TextTrimming="CharacterEllipsis"
                                                                            Text="{Binding CategoryName}" />
                                                             </StackPanel>
                                                         </Grid>
@@ -625,6 +669,10 @@
                                                 <Border Classes="channelRow"
                                                         Classes.selected="{Binding IsSelected}"
                                                         Classes.dragging="{Binding IsDragging}"
+                                                        Focusable="True"
+                                                        AutomationProperties.Name="{Binding AccessibleName}"
+                                                        AutomationProperties.HelpText="{Binding ReorderTooltip}"
+                                                        KeyDown="OnChannelKeyDown"
                                                         Margin="0,0,0,8"
                                                         DoubleTapped="OnChannelDoubleTapped"
                                                         PointerPressed="OnChannelPointerPressed"
@@ -654,7 +702,7 @@
                                                                     <TextBlock Text="{Binding Initial}"
                                                                                FontSize="15"
                                                                                FontWeight="SemiBold"
-                                                                               Foreground="{DynamicResource AccentBrush}"
+                                                                               Foreground="{DynamicResource TextPrimaryBrush}"
                                                                                HorizontalAlignment="Center"
                                                                                VerticalAlignment="Center"
                                                                                IsVisible="{Binding !HasAvatar}" />
@@ -664,14 +712,20 @@
                                                                 </Panel>
                                                             </Border>
                                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                                <TextBlock Classes="h2" Text="{Binding DisplayName}" />
-                                                                <TextBlock Classes="caption" Text="{Binding CategoryName}" />
+                                                                <TextBlock Classes="h2"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding DisplayName}"
+                                                                           Text="{Binding DisplayName}" />
+                                                                <TextBlock Classes="caption"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Text="{Binding CategoryName}" />
                                                             </StackPanel>
                                                             <Button Grid.Column="2"
                                                                     Classes="iconGhost favoriteStar"
                                                                     VerticalAlignment="Center"
                                                                     Command="{Binding ToggleFavoriteCommand}"
-                                                                    ToolTip.Tip="{Binding FavoriteActionLabel}">
+                                                                    ToolTip.Tip="{Binding FavoriteActionLabel}"
+                                                                    AutomationProperties.Name="{Binding FavoriteActionLabel}">
                                                                 <Panel Width="15" Height="15">
                                                                     <Path Width="15"
                                                                           Height="15"
@@ -713,7 +767,8 @@
                                                                     VerticalAlignment="Center"
                                                                     Command="{Binding OpenCommand}"
                                                                     ToolTip.Tip="{loc:Tr Channel.OpenOnYouTube}"
-                                                                    ToolTip.ShowOnDisabled="True">
+                                                                    ToolTip.ShowOnDisabled="True"
+                                                                    AutomationProperties.Name="{loc:Tr Channel.OpenOnYouTube}">
                                                                 <PathIcon Width="13"
                                                                           Height="13"
                                                                           Data="M4,2 L17,10 L4,18 Z" />
@@ -721,7 +776,8 @@
                                                             <Button Grid.Column="6"
                                                                     Classes="iconGhost channelMenu"
                                                                     VerticalAlignment="Center"
-                                                                    ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}">
+                                                                    ToolTip.Tip="{loc:Tr Tooltip.ChannelMenu}"
+                                                                    AutomationProperties.Name="{loc:Tr Tooltip.ChannelMenu}">
                                                                 <Button.Flyout>
                                                                     <views:ChannelActionsMenu />
                                                                 </Button.Flyout>

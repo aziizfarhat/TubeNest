@@ -52,6 +52,8 @@
 
             <TextBlock Classes="error"
                        IsVisible="{Binding HasError}"
+                       AutomationProperties.LiveSetting="Assertive"
+                       AutomationProperties.Name="{Binding ErrorMessage}"
                        Text="{Binding ErrorMessage}" />
 
         </StackPanel>
@@ -61,8 +63,10 @@
                     HorizontalAlignment="Right"
                     Spacing="10">
             <Button Classes="secondary"
+                    x:Name="InitialFocus"
                     Content="{loc:Tr Category.Cancel}"
                     IsCancel="True"
+                    IsDefault="True"
                     Command="{Binding CancelCommand}" />
             <Button Classes="danger"
                     Content="{Binding ConfirmLabel}"

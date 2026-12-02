@@ -103,6 +103,10 @@ public class ChannelViewModelTests
         public void Delete(ChannelViewModel channel) => Calls.Add("delete");
 
         public void RefreshMetadata(ChannelViewModel channel) => Calls.Add("refresh");
+
+        public void MoveUp(ChannelViewModel channel) => Calls.Add("move-up");
+
+        public void MoveDown(ChannelViewModel channel) => Calls.Add("move-down");
     }
 
     private sealed class StubAvatarProvider : IAvatarImageProvider

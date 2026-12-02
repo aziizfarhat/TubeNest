@@ -345,10 +345,10 @@ public class ShellTests
         Assert.NotNull(addChannel);
 
         Assert.True(search!.IsEnabled);
-        Assert.Equal("Search by name, handle, description or notes.", ToolTip.GetTip(search));
+        Assert.Equal("Search by name, handle, description or notes (Ctrl+F).", ToolTip.GetTip(search));
 
         Assert.True(addChannel!.IsEnabled);
-        Assert.Equal("Add a channel manually.", ToolTip.GetTip(addChannel));
+        Assert.Equal("Add a channel manually (Ctrl+N).", ToolTip.GetTip(addChannel));
 
         window.Close();
     }
@@ -584,10 +584,15 @@ public class ShellTests
         Dispatcher.UIThread.RunJobs();
 
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(7, items.Count(item => item.Command is not null));
+        Assert.Equal(9, items.Count(item => item.Command is not null));
 
         var open = items.Single(item => Equals(item.Header, "Open on YouTube"));
         Assert.True(open.Command!.CanExecute(null));
+
+        var moveUp = items.Single(item => Equals(item.Header, "Move up"));
+        var moveDown = items.Single(item => Equals(item.Header, "Move down"));
+        Assert.NotNull(moveUp.Command);
+        Assert.NotNull(moveDown.Command);
 
         var refresh = items.Single(item => Equals(item.Header, "Refresh metadata"));
         Assert.NotNull(refresh.Command);

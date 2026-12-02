@@ -6,6 +6,8 @@
 
 **Your Personal YouTube Channel Library** — version **0.1.0**
 
+[![CI](https://github.com/aziizfarhat/TubeNest/actions/workflows/ci.yml/badge.svg)](https://github.com/aziizfarhat/TubeNest/actions/workflows/ci.yml)
+
 TubeNest is a cross-platform desktop application for organising YouTube channels by topic.
 It is a personal library, not a player: add channels, sort them into categories, search them,
 and keep everything on your own machine.
@@ -17,7 +19,7 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 
-> **Status: Phase 9a of 10 complete.** This build contains the application shell,
+> **Status: Phase 9b of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
 > persistence with autosave and corruption recovery, full category management, manual channel
@@ -39,7 +41,10 @@ and keep everything on your own machine.
 > ([docs/QA.md](docs/QA.md)), a bounded rotating log, a global unexpected-error dialog, a
 > cross-platform single-instance guard, virtualized grid and list views for large libraries,
 > lazy avatars with a bounded cache, and integration tests over real temporary profiles.
-> Accessibility and CI (Phase 9b) and publish profiles (Phase 10) remain. See
+> Phase 9b adds full keyboard operation (shortcuts, arrow navigation, context menus and
+> reordering without a mouse), screen-reader names and live regions, WCAG AA contrast checks,
+> non-color state cues, and a cross-platform GitHub Actions pipeline that builds and tests on
+> Windows, Linux and macOS. Phase 10 adds publish profiles. See
 > [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
@@ -48,9 +53,11 @@ and keep everything on your own machine.
 
 > These screenshots show the Phase 8 interface. The sidebar brand now shows the version directly
 > under the "TubeNest" title and no longer repeats the logo; the logo remains the window and
-> executable icon.
+> executable icon. Phase 9b did not refresh them: the headless test host cannot capture a real
+> desktop window, and fabricating a screenshot would misrepresent the UI. Refresh them manually
+> alongside the Phase 10 packaging pass.
 
-## What works today (0.1.0, Phase 9a)
+## What works today (0.1.0, Phase 9b)
 
 | Capability | State |
 |---|---|
@@ -98,6 +105,11 @@ and keep everything on your own machine.
 | Themed client-area title bar on every window, native frame and Snap Layouts kept | Working |
 | Modals: close-only title bar, distinct modal background, framed form panel | Working |
 | Favorite star on cards and rows; drag grip only in the Personalized grid | Working |
+| Keyboard-only operation: Ctrl+F, Ctrl+N, arrows, Enter, Space, Menu/Shift+F10, Delete | Working |
+| Move up / Move down channel actions without a mouse (Personalized sort) | Working |
+| Screen-reader names on every icon-only control, card, row and navigation entry | Working |
+| Accessible dialogs: initial focus, focus restore, Esc to close, safe default action | Working |
+| WCAG AA contrast checks and non-color state cues (selection, favorites, errors) | Working |
 | Settings dialog (language, appearance, accent) | Working |
 | Settings saved and restored across restarts | Working |
 | Channel library saved to JSON on every change | Working |
@@ -133,13 +145,13 @@ Publish profiles for Windows, Linux and macOS.
 
 | Platform | Status |
 |---|---|
-| Windows x64 | **Verified** — built and run on Windows 10/11 |
-| Linux x64 | *Unverified* — expected to work, not yet tested |
-| macOS x64 | *Unverified* — expected to work, not yet tested |
-| macOS ARM64 | *Unverified* — expected to work, not yet tested |
+| Windows x64 | **Runtime verified manually** — built, tested and run on Windows 10/11 |
+| Linux x64 | **CI build/test only** — workflow added, first run pending; runtime not verified |
+| macOS x64 / ARM64 | **CI build/test only** — workflow added, first run pending; runtime not verified |
 
-Publish profiles are added in Phase 10. Until a platform has actually been run, it is
-documented as unverified.
+Publish profiles are added in Phase 10. The CI matrix proves that the solution compiles and the
+headless test suite passes; it does not exercise the real desktop window. See
+[docs/PLATFORMS.md](docs/PLATFORMS.md) for the detailed matrix and known platform risks.
 
 ## Requirements
 
@@ -164,6 +176,39 @@ dotnet test TubeNest.sln
 ```
 
 The suite includes headless Avalonia UI tests, so it needs no display server and no network.
+
+## Keyboard and accessibility
+
+TubeNest can be used without a mouse. Shortcuts never fire while they would conflict with text
+entry, and `Esc` only clears the search when there is something to clear.
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+F` | Focus the search field and select its text |
+| `Ctrl+N` | Add a channel |
+| `Esc` | Clear the search (dialogs close with `Esc` as well) |
+| `Enter` | Open the focused channel on YouTube |
+| `Space` | Select the focused channel |
+| `Menu` or `Shift+F10` | Open the focused channel's action menu |
+| `Delete` | Delete the focused channel, after the usual confirmation |
+| Arrow keys | Move focus between cards (grid) or rows (list) |
+| `Tab` / `Shift+Tab` | Move through controls in logical order |
+
+- **Channel menus** include **Move up** and **Move down**, enabled only in the Personalized sort
+  when a reorderable neighbour exists. They reuse the same reorder path as drag and drop.
+- **Dialogs** focus a sensible field on open (the name field in editors, Cancel in destructive
+  confirmations), keep focus inside the modal, close with `Esc`, and return focus to the control
+  that opened them.
+- **Screen readers** receive a spoken name for every icon-only button, channel card and row
+  (name, category and favorite state) and category entry (name and live count). Notifications and
+  validation errors are exposed as live regions.
+- **Contrast** is checked in both themes and for every accent preset at WCAG AA (4.5:1 for text,
+  3:1 for focus rings and UI boundaries). State is never conveyed by color alone: selection uses a
+  thicker border, favorites switch between filled and outline stars, and notifications add a
+  success/warning/error glyph.
+- **Layout** is tested at the 900×640 minimum window size in English and French, with very long
+  channel names. DPI scaling (100/125/150/200%) is not simulated by the headless tests and remains
+  a manual check; see [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ## Optional: YouTube Data API key
 
@@ -263,5 +308,6 @@ localized dialog with scrubbed details and a pointer to the log folder instead o
 
 - [DEVELOPMENT.md](DEVELOPMENT.md) — phase status, build/test results, known issues
 - [docs/QA.md](docs/QA.md) — coverage matrix, robustness and performance measurements
+- [docs/PLATFORMS.md](docs/PLATFORMS.md) — per-platform verification status and known risks
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — structure and design decisions
 - [AGENTS.md](AGENTS.md) — permanent project rules

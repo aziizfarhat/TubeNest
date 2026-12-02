@@ -27,6 +27,8 @@
                                   SelectedOption="{Binding SelectedCategory, Mode=TwoWay}" />
             <TextBlock Classes="error"
                        IsVisible="{Binding HasError}"
+                       AutomationProperties.LiveSetting="Assertive"
+                       AutomationProperties.Name="{Binding ErrorMessage}"
                        Text="{Binding ErrorMessage}" />
         </StackPanel>
 

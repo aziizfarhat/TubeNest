@@ -81,12 +81,13 @@
                     Spacing="10"
                     Margin="0,20,0,0">
             <Button Classes="secondary"
+                    x:Name="InitialFocus"
                     Content="{loc:Tr Channel.Cancel}"
                     IsCancel="True"
+                    IsDefault="True"
                     Command="{Binding CancelCommand}" />
             <Button Classes="primary"
                     Content="{Binding ConfirmLabel}"
-                    IsDefault="True"
                     Command="{Binding ConfirmCommand}" />
         </StackPanel>
 

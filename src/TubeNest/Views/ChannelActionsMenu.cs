@@ -31,6 +31,36 @@ public static class ChannelActionsMenuDefinition
             "Channel.ChangeCategory",
             nameof(ChannelViewModel.ChangeCategoryCommand)));
 
+        var moveSeparator = new Separator();
+        moveSeparator.Bind(
+            Separator.IsVisibleProperty,
+            new Binding(nameof(ChannelViewModel.CanReorder)));
+        menu.Items.Add(moveSeparator);
+
+        var moveUp = CreateItem("Channel.MoveUp", nameof(ChannelViewModel.MoveUpCommand));
+        moveUp.Bind(
+            MenuItem.IsVisibleProperty,
+            new Binding(nameof(ChannelViewModel.CanReorder)));
+        moveUp.Bind(
+            MenuItem.IsEnabledProperty,
+            new Binding(nameof(ChannelViewModel.CanMoveUp)));
+        menu.Items.Add(moveUp);
+
+        var moveDown = CreateItem("Channel.MoveDown", nameof(ChannelViewModel.MoveDownCommand));
+        moveDown.Bind(
+            MenuItem.IsVisibleProperty,
+            new Binding(nameof(ChannelViewModel.CanReorder)));
+        moveDown.Bind(
+            MenuItem.IsEnabledProperty,
+            new Binding(nameof(ChannelViewModel.CanMoveDown)));
+        menu.Items.Add(moveDown);
+
+        var favoriteSeparator = new Separator();
+        favoriteSeparator.Bind(
+            Separator.IsVisibleProperty,
+            new Binding(nameof(ChannelViewModel.CanReorder)));
+        menu.Items.Add(favoriteSeparator);
+
         var favorite = new MenuItem();
         favorite.Bind(
             MenuItem.HeaderProperty,

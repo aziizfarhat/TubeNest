@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 9a complete (quality pass done), awaiting Phase 9b approval**
+Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 9b complete (accessibility, CI, cross-platform review done), awaiting Phase 10 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  915 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  935 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  908 passed (the seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  928 passed (the seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -776,6 +776,67 @@ adds 22 tests (rotation/redaction, single instance, UI-thread guard and guarded 
 unexpected-error view model, three integration flows, three startup folder cases,
 virtualization/performance and lazy avatars).
 
+## Phase 9b — accessibility, UI refinement and CI (DONE)
+
+Keyboard-first operation, screen-reader metadata, a contrast audit, non-color state cues,
+layout hardening and a cross-platform pipeline. No new features and no token-only color
+regressions; the localization and color audits stay green.
+
+**Keyboard.** Global shortcuts are tunnelled so they work whatever control has focus:
+`Ctrl+F` focuses and selects the search field, `Ctrl+N` adds a channel, and `Esc` clears an
+active search (dialogs already close with `Esc`). Channel cards and rows are focusable and
+handle `Enter` (open), `Space` (select), `Delete` (existing confirmation), `Menu`/`Shift+F10`
+(context menu) and arrow navigation (`Left`/`Right` in the grid, `Up`/`Down` in the list, with
+row stepping in the grid). Shortcuts are shown in tooltips and in `README.md`.
+
+**Reordering without a mouse.** The channel menu gained localized **Move up** / **Move down**
+items. They are visible only when the active sort is Personalized and the channel is modifiable,
+enabled only when a reorderable neighbour exists, and route through
+`MainWindowViewModel.MoveChannel` → `ReorderChannel`, so rank persistence and validation are
+shared with drag and drop.
+
+**Dialogs and focus.** `DialogFocusBehavior` is attached to the `Window.dialog` style. It focuses
+a control named `InitialFocus` first, then the first text field, picker or button. Editors focus
+their name field; destructive confirmations (channel delete, category delete, refresh overwrite,
+import preview) moved `InitialFocus` and `IsDefault` to Cancel, so `Enter` is always the safe
+action. Every dialog launch now goes through `ShowDialogWithFocusRestoreAsync`, which returns
+focus to the invoker when the modal closes.
+
+**Screen readers.** Every icon-only button in the shell and dialogs now carries
+`AutomationProperties.Name`; channel cards/rows expose name, category and favorite state, and
+category entries expose name plus live count. All values come from localized keys, so they follow
+a language change. Notifications and validation errors are live regions (`Polite`/`Assertive`).
+`AccessibilityTests` walks the visual tree of the shell and six dialogs and fails on a visible
+icon-only `Button` with no name.
+
+**Contrast and non-color cues.** `ThemeContrastTests` checks text tokens on every surface in both
+themes (4.5:1), semantic and on-accent pairs, the focus ring and every curated/sample accent
+(3:1). Token fixes: light tertiary text `#8B93A3 → #626A78`, dark tertiary `#717A8C → #8A93A6`,
+light warning `#A86400 → #965900`, Slate preset `#475569 → #64748B`. `BorderSubtleColor` and
+`BorderStrongColor` are the only documented decorative exceptions. Accent-colored text was
+replaced by primary text where the accent could not guarantee AA (selected navigation, active
+segment, avatar initials, sample badge). Selection and drop targets add a 2 px border; favorites
+switch filled/outline stars; notifications add success/warning/error glyphs.
+
+**Layout hardening.** Card and row titles trim with `CharacterEllipsis` and expose the full name
+in a tooltip. `LayoutRefinementTests` checks the 900×640 minimum window in English and French,
+24 px minimum targets and a 300-character name inside the fixed card width. DPI scaling is a
+documented manual check.
+
+**CI and cross-platform review.** `.github/workflows/ci.yml` restores, builds Release and runs
+the headless suite on Windows and Ubuntu for every push and pull request; a macOS job runs on
+main pushes and manual dispatch only. Actions are pinned to major versions, `contents: read` is
+the only permission, NuGet is cached and `.trx` results are uploaded. Cross-platform fixes:
+the JSON write-gate now normalizes case on macOS as well as Windows, and the folder launcher
+falls back to `explorer.exe` / `open` / `xdg-open` when Avalonia has no launcher. `docs/PLATFORMS.md`
+records the honest matrix: Windows is manually verified; Linux and macOS are CI build/test only.
+
+**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **935 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **928 passed**. The phase
+adds 20 tests: keyboard/focus (10), accessible-name and live-region audits (4), contrast matrix
+(4) and layout/long-text checks (2). The workflow YAML was parsed locally; the workflow itself
+cannot be run from this machine and will be exercised on the first push.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -798,7 +859,8 @@ virtualization/performance and lazy avatars).
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. Sidebar search is not implemented yet. |
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
 | Windows executable icon only | `logo.ico` sets the Windows `ApplicationIcon`; Linux icon themes and the macOS `.icns` bundle are deferred to Phase 10. |
-| Linux and macOS untested | Documented as *unverified*. No publish profiles yet (Phase 10). |
+| Linux and macOS untested at runtime | CI builds and runs the headless suite on Ubuntu and macOS; the real desktop window, native menus, DPI scaling and screen-reader bridges remain unverified. See `docs/PLATFORMS.md`. |
+| Accessibility scope | Keyboard, automation names and contrast are covered by headless tests. DPI scaling and actual screen-reader announcements were not verified with a real accessibility bridge. |
 
 ## Architecture decisions (Phase 1)
 
@@ -1050,5 +1112,4 @@ virtualization/performance and lazy avatars).
 
 ## Next steps
 
-1. Wait for approval to start Phase 9b (accessibility and CI).
-2. Phase 10 after Phase 9b (publish profiles and final packaging).
+1. Phase 10 (publish profiles and final packaging) is ready to start on approval.

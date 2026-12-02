@@ -164,13 +164,14 @@
                     Spacing="10"
                     Margin="0,20,0,0">
             <Button Classes="secondary"
+                    x:Name="InitialFocus"
                     Content="{loc:Tr Library.Cancel}"
                     IsCancel="True"
+                    IsDefault="True"
                     Command="{Binding CancelCommand}" />
             <Button x:Name="ImportButton"
                     Classes="primary"
                     Content="{loc:Tr Library.Import.Confirm}"
-                    IsDefault="True"
                     IsEnabled="{Binding CanImport}"
                     Command="{Binding ConfirmCommand}" />
         </StackPanel>

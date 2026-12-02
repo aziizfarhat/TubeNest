@@ -1,19 +1,19 @@
-# TubeNest — Quality assurance (Phase 9a)
+# TubeNest — Quality assurance (Phase 9b)
 
 Last updated: 2026-12-02 · Version: 0.1.0
 
 This document records what is tested, what is deliberately not tested, how the application
 behaves when the environment fails, and the measurements taken on the synthetic large library.
-It is the reference for the Phase 9a audit; Phase 9b (accessibility and CI) is not covered here.
+It covers the Phase 9a audit and the Phase 9b accessibility and CI pass.
 
 ## Test suite
 
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **915 passed, 0 failed, 0 skipped** |
+| `dotnet test TubeNest.sln` (Debug) | **935 passed, 0 failed, 0 skipped** |
 | `dotnet build TubeNest.sln -c Release` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **908 passed, 0 failed, 0 skipped** (seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln -c Release` | **928 passed, 0 failed, 0 skipped** (seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
@@ -120,10 +120,33 @@ separate, testable change, not part of Phase 9a.
 Unused packages, resources and dead strings were reviewed; the localization audit test keeps
 code key references and both catalogs in sync.
 
+## Accessibility and CI (Phase 9b)
+
+| Guarantee | How it is verified |
+|---|---|
+| Keyboard operation of every shell action | `KeyboardAccessibilityTests.cs` drives real headless key events: Ctrl+F, Ctrl+N, Esc, Enter, Space, Delete, Menu/Shift+F10 and arrow navigation in both views. |
+| Move up / Move down without a mouse | Same file: the commands reorder only in the Personalized sort and are disabled when no reorderable neighbour exists. |
+| Dialog focus contract | Editors focus their first field; destructive confirmations focus Cancel with `IsDefault`; closing restores focus to the invoker. |
+| Accessible names | `AccessibilityTests.cs` walks the visual tree of the shell and six dialogs and fails when a visible icon-only `Button` has no `AutomationProperties.Name`. Cards, rows and category entries are checked for channel, category, favorite state and live counts, including after a language change. |
+| Live regions | The notification banner and validation/error texts expose `AutomationProperties.LiveSetting`. |
+| Contrast | `ThemeContrastTests.cs` checks text on every surface in both themes at 4.5:1, semantic and on-accent pairs, the focus ring and every curated/sample accent at 3:1. |
+| Non-color cues | Selection, drop targets and focus use border thickness as well as color; favorites use filled/outline shapes; notifications add success/warning/error glyphs. |
+| Minimum size and long text | `LayoutRefinementTests.cs` checks the 900×640 window in English and French, minimum 24 px targets, and a 300-character channel name trimmed inside the fixed card width. |
+| Cross-platform build and test | `.github/workflows/ci.yml` builds and tests Release on Windows, Ubuntu and (main/manual only) macOS. |
+
+The decorative `BorderSubtleColor` / `BorderStrongColor` tokens are the only documented contrast
+exception: they draw passive separators and never indicate state by themselves. The focus ring and
+all state borders are checked at 3:1.
+
+CI proves compilation and the headless suite only. It does not open a real window, measure DPI
+scaling, or verify screen-reader output through a platform accessibility bridge.
+
 ## Known limitations
 
-- Accessibility (keyboard traversal, automation names, contrast audit) is Phase 9b.
-- CI pipelines are Phase 9b.
-- Linux and macOS are compiled but still **unverified** on real hardware.
+- DPI scaling (100/125/150/200%) is a manual check; headless tests measure logical pixels only.
+- Screen-reader live-region announcements depend on the platform accessibility bridge and were
+  not verified with a real screen reader.
+- Linux and macOS compile and pass the headless suite in CI but remain **runtime-unverified** on
+  real hardware; see [PLATFORMS.md](PLATFORMS.md).
 - The single-instance notice does not focus the first window; focusing would require a
   cross-process message channel that is not justified yet.

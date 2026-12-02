@@ -1,5 +1,6 @@
 ﻿<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:TubeNest.Views"
         xmlns:platform="using:TubeNest.Services.Platform">
 
     <Style Selector="Window">
@@ -20,6 +21,7 @@
         <Setter Property="CanMaximize" Value="False" />
         <Setter Property="ShowInTaskbar" Value="False" />
         <Setter Property="WindowStartupLocation" Value="CenterOwner" />
+        <Setter Property="views:DialogFocusBehavior.IsEnabled" Value="True" />
     </Style>
 
     <!-- The toolbar drops button labels to icons (tooltips stay) before space runs out. -->
@@ -118,7 +120,8 @@
 
     <Style Selector="Button.nav.selected">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <!-- Accent backgrounds can be lighter than accent text; primary text keeps WCAG AA. -->
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
@@ -151,6 +154,8 @@
     <Style Selector="Border.categoryRow.dropTarget">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <!-- Thickness, not only color: the drop target stays visible without color perception. -->
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="Border.dropIndicator">
@@ -272,7 +277,8 @@
 
     <Style Selector="Button.segment.active">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style Selector="Button.segment.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -299,11 +305,14 @@
     <Style Selector="Border.channelCard.selected">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <!-- Selection also changes weight, so it never depends on color alone. -->
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="Border.channelCard.selected:pointerover">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="Border.channelRow">
@@ -322,11 +331,13 @@
     <Style Selector="Border.channelRow.selected">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="Border.channelRow.selected:pointerover">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="Border.channelCard.dragging">
@@ -353,6 +364,21 @@
     <Style Selector="PathIcon.reorderGrip.disabled">
         <Setter Property="Opacity" Value="0.35" />
         <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+
+    <!-- Keyboard focus: accent ring and extra weight, identical in light and dark. -->
+    <Style Selector="Border.channelCard:focus, Border.channelRow:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <Style Selector="Button:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+    </Style>
+
+    <Style Selector="TextBox:focus, ComboBox:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
 
     <!-- Subtle grip at the top edge of a grid card; brighter while the card is hovered. -->
