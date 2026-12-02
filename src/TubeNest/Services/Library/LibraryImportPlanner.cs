@@ -39,7 +39,8 @@ public sealed class LibraryImportPlanner
         var finalSettings = options.ImportAppearance && package.Settings is not null
             ? package.Settings.ApplyTo(
                 _settings.Current,
-                includeViewAndSort: options.Mode == LibraryImportMode.Replace)
+                includeViewAndSort: options.Mode == LibraryImportMode.Replace,
+                warnings: warnings)
             : _settings.Current;
 
         var failed = warnings

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Infrastructure;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 
@@ -131,11 +132,13 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
+            AppLog.Error("library-export", exception);
             ShowError(exception);
             return null;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-export", exception);
             ShowError();
             return null;
         }
@@ -169,11 +172,13 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
+            AppLog.Error("library-read", exception);
             ShowError(exception);
             return null;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-read", exception);
             ShowError();
             return null;
         }
@@ -210,11 +215,13 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
+            AppLog.Error("library-import", exception);
             ShowError(exception);
             return null;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-import", exception);
             ShowError();
             return null;
         }

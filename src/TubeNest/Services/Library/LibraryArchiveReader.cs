@@ -424,7 +424,19 @@ public sealed class LibraryArchiveReader
         }
 
         var bytes = await ReadEntryAsync(entry!, MaxJsonEntryBytes, cancellationToken).ConfigureAwait(false);
-        var document = JsonSerializer.Deserialize<LibraryArchiveSettingsDocument>(bytes, PersistenceJson.Default);
+        LibraryArchiveSettingsDocument? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<LibraryArchiveSettingsDocument>(bytes, PersistenceJson.Default);
+        }
+        catch (JsonException)
+        {
+            throw new LibraryArchiveException(LibraryArchiveError.InvalidJson);
+        }
+        catch (NotSupportedException)
+        {
+            throw new LibraryArchiveException(LibraryArchiveError.InvalidJson);
+        }
 
         if (document is null)
         {

@@ -104,19 +104,16 @@
                 BorderThickness="0,0,1,0">
             <Grid RowDefinitions="Auto,*,Auto">
 
-                <!-- Brand -->
+                <!-- Brand: text only. The logo remains the window and executable icon. -->
                 <StackPanel Grid.Row="0"
-                            Orientation="Horizontal"
-                            Spacing="12"
+                            x:Name="SidebarBrand"
+                            Spacing="2"
                             Margin="24,20,24,20">
-                    <Image Source="/Assets/logo.png"
-                           Width="40"
-                           Height="40"
-                           Stretch="Uniform"
-                           VerticalAlignment="Center" />
                     <TextBlock Classes="h1"
-                               VerticalAlignment="Center"
                                Text="{loc:Tr App.Name}" />
+                    <TextBlock x:Name="SidebarVersion"
+                               Classes="caption"
+                               Text="{x:Static infra:AppInfo.DisplayVersion}" />
                 </StackPanel>
 
                 <!-- Navigation and the independently scrolling category list -->
@@ -195,11 +192,6 @@
                                            Text="{loc:Tr Nav.About}" />
                             </Grid>
                         </Button>
-                        <Border Classes="divider" Margin="10,6,10,4" />
-                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
-                            <TextBlock Classes="caption" Text="{loc:Tr Common.Version}" />
-                            <TextBlock Classes="caption" Text="{x:Static infra:AppInfo.Version}" />
-                        </StackPanel>
                     </StackPanel>
                 </Border>
 

@@ -169,7 +169,11 @@ public class LibraryBackupAndRollbackTests
                 .Select(category => category.Id),
             harness.Catalog.Categories.Select(category => category.Id));
         Assert.Equal(settings, harness.Settings.Current);
-        Assert.Equal(2, store.SaveCount);
+        Assert.Equal(1, store.SaveCount);
+        Assert.Equal("Existing", Assert.Single(new ChannelStore(harness.Paths.ChannelsFile).Load()!).Name);
+        Assert.Equal(
+            settings,
+            new SettingsStore(harness.Paths.SettingsFile).Load());
 
         if (Directory.Exists(harness.Avatars.AvatarDirectory))
         {
@@ -211,6 +215,9 @@ public class LibraryBackupAndRollbackTests
         var existing = LibraryArchiveTestSupport.Channel("Existing", sortOrder: 0);
         var store = new FlakyChannelStore { AlwaysFail = true };
         using var harness = new LibraryTestHarness(new[] { existing }, channelStore: store);
+
+        // A directory where channels.json should be makes the independent recovery store fail too.
+        Directory.CreateDirectory(harness.Paths.ChannelsFile);
 
         var imported = LibraryArchiveTestSupport.Channel("Imported", sortOrder: 0);
         var path = LibraryArchiveTestSupport.WriteArchive(harness.ArchivePath(), new[] { imported });

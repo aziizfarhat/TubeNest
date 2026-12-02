@@ -14,6 +14,9 @@ public static class AppInfo
     /// <summary>Semantic version without build metadata, for example <c>0.1.0</c>.</summary>
     public static string Version { get; } = ReadVersion();
 
+    /// <summary>Version as shown in the sidebar, for example <c>v0.1.0</c>.</summary>
+    public static string DisplayVersion { get; } = "v" + Version;
+
     private static string ReadVersion()
     {
         var assembly = typeof(AppInfo).Assembly;

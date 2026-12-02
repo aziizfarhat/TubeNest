@@ -9,6 +9,9 @@ public sealed record PersistencePaths(string DataDirectory)
     public const string SecretsFileName = "secrets.json";
     public const string BackupsFolderName = "backups";
 
+    /// <summary>Folder used by early builds before the plural name was standardized.</summary>
+    public const string LegacyBackupsFolderName = "backup";
+
     public string SettingsFile => Path.Combine(DataDirectory, SettingsFileName);
 
     public string ChannelsFile => Path.Combine(DataDirectory, ChannelsFileName);

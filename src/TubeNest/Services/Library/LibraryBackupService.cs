@@ -22,9 +22,58 @@ public sealed class LibraryBackupService
     {
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
         _exporter = exporter ?? throw new ArgumentNullException(nameof(exporter));
+        MigrateLegacyBackups();
     }
 
     public string BackupDirectory => _paths.BackupsDirectory;
+
+    /// <summary>
+    /// Moves automatic backups left by builds that used <c>backup</c> into the canonical
+    /// <c>backups</c> folder. The old folder is never removed, and a name collision gets a unique
+    /// suffix instead of overwriting either copy.
+    /// </summary>
+    private void MigrateLegacyBackups()
+    {
+        var legacyDirectory = Path.Combine(_paths.DataDirectory, PersistencePaths.LegacyBackupsFolderName);
+        if (!Directory.Exists(legacyDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(BackupDirectory);
+
+            foreach (var source in Directory.EnumerateFiles(
+                         legacyDirectory,
+                         LibraryArchiveFormat.BackupFileNamePrefix + "-*" + LibraryArchiveFormat.Extension,
+                         SearchOption.TopDirectoryOnly))
+            {
+                var destination = Path.Combine(BackupDirectory, Path.GetFileName(source));
+                if (File.Exists(destination))
+                {
+                    var extension = Path.GetExtension(source);
+                    var stem = Path.GetFileNameWithoutExtension(source);
+                    destination = Path.Combine(
+                        BackupDirectory,
+                        stem + "-legacy-" + Guid.NewGuid().ToString("N")[..8] + extension);
+                }
+
+                try
+                {
+                    File.Move(source, destination, overwrite: false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Keep the source in place; the next startup or List call can retry.
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Migration is best effort. A future backup or listing can still succeed later.
+        }
+    }
 
     public async Task<LibraryBackupInfo> CreateAsync(
         IProgress<LibraryArchiveProgress>? progress = null,

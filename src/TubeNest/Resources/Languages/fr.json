@@ -271,7 +271,9 @@
     "Settings.Library.Title": "Bibliothèque",
     "Settings.Library.Hint": "Exportez vos chaînes, catégories, avatars et préférences dans un fichier ZIP portable, ou importez une archive après un aperçu.",
     "Settings.Library.Export": "Exporter la bibliothèque",
+    "Settings.Library.ExportShort": "Exporter",
     "Settings.Library.Import": "Importer une bibliothèque",
+    "Settings.Library.ImportShort": "Importer",
     "Settings.Library.OpenBackups": "Ouvrir le dossier des sauvegardes",
     "Settings.Library.BackupPlaceholder": "Choisir une sauvegarde automatique",
     "Settings.Library.Restore": "Restaurer la sélection",
@@ -309,11 +311,11 @@
     "Library.Error.InvalidAvatar": "Un avatar de l'archive n'est pas une image valide.",
     "Library.Error.BackupFailed": "La sauvegarde automatique n'a pas pu être créée ; rien n'a été importé.",
     "Library.Error.ApplyFailed": "L'import a échoué et votre bibliothèque a été restaurée depuis la sauvegarde.",
-    "Library.Error.RestoreFailed": "L'import a échoué et la restauration automatique aussi. Restaurez la sauvegarde manuellement.",
+    "Library.Error.RestoreFailed": "L'import a échoué et la restauration automatique n'a pas pu aboutir. Pour récupérer vos données, ouvrez Importer, choisissez le fichier de sauvegarde ci-dessous, choisissez Remplacer et laissez l'option d'apparence décochée.",
     "Library.Error.IoError": "L'archive ou le dossier de données n'a pas pu être lu ou écrit.",
     "Library.Error.Unexpected": "Une erreur est survenue lors du traitement de l'archive.",
     "Library.Error.Entry": "Entrée de l'archive : {0}",
-    "Library.Error.Backup": "Sauvegarde : {0}",
+    "Library.Error.Backup": "Fichier de sauvegarde : {0}",
 
     "Library.Import.Title": "Importer une bibliothèque",
     "Library.Restore.Title": "Restaurer depuis une sauvegarde",
@@ -362,6 +364,8 @@
     "Library.Warning.MissingSettings": "L'archive ne contient pas de paramètres d'apparence ; vos paramètres actuels seront conservés.",
     "Library.Warning.MissingManifest": "L'archive n'a pas de manifeste.",
     "Library.Warning.DuplicateInArchive": "L'archive contient des entrées de chaîne en double.",
+    "Library.Warning.InvalidAppearance": "L'archive contient une valeur d'apparence invalide ({0}) ; votre paramètre actuel a été conservé.",
+    "Library.Warning.AppearanceNotApplied": "La bibliothèque a été importée, mais l'apparence importée n'a pas pu être appliquée. Votre thème et votre accent précédents restent actifs.",
 
     "Dev.SampleData": "Données d'exemple"
   }

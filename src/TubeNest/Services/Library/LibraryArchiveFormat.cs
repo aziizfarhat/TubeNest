@@ -87,16 +87,32 @@ public sealed class LibraryArchiveSettingsDocument
 
     /// <summary>
     /// Applies the archive values on top of <paramref name="current"/>. Invalid or missing values
-    /// keep the current preference. View and sort are only replaced when requested.
+    /// keep the current preference. View and sort are only replaced when requested. Invalid values
+    /// are also recorded as warnings so the preview and final report explain the fallback.
     /// </summary>
-    public AppSettings ApplyTo(AppSettings current, bool includeViewAndSort)
+    public AppSettings ApplyTo(
+        AppSettings current,
+        bool includeViewAndSort,
+        ICollection<LibraryArchiveWarning>? warnings = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        var theme = ParseEnum(Theme, current.Theme);
-        var accent = AccentColorParser.TryParse(AccentColor, out var parsed)
-            ? AccentColorParser.ToHex(parsed)
-            : current.AccentColor;
+        var theme = ReadEnum(Theme, current.Theme, "theme", warnings);
+        var accent = current.AccentColor;
+
+        if (!string.IsNullOrWhiteSpace(AccentColor))
+        {
+            if (AccentColorParser.TryParse(AccentColor, out var parsed))
+            {
+                accent = AccentColorParser.ToHex(parsed);
+            }
+            else
+            {
+                warnings?.Add(new LibraryArchiveWarning(
+                    LibraryArchiveWarningCode.InvalidAppearance,
+                    "accent"));
+            }
+        }
 
         if (!includeViewAndSort)
         {
@@ -107,19 +123,32 @@ public sealed class LibraryArchiveSettingsDocument
         {
             Theme = theme,
             AccentColor = accent,
-            DefaultView = ParseEnum(DefaultView, current.DefaultView),
-            CardSize = ParseEnum(CardSize, current.CardSize),
-            SortOption = ParseEnum(SortOption, current.SortOption),
+            DefaultView = ReadEnum(DefaultView, current.DefaultView, "defaultView", warnings),
+            CardSize = ReadEnum(CardSize, current.CardSize, "cardSize", warnings),
+            SortOption = ReadEnum(SortOption, current.SortOption, "sortOption", warnings),
         };
     }
 
-    private static TEnum ParseEnum<TEnum>(string? value, TEnum fallback)
+    private static TEnum ReadEnum<TEnum>(
+        string? value,
+        TEnum fallback,
+        string fieldName,
+        ICollection<LibraryArchiveWarning>? warnings)
         where TEnum : struct, Enum
     {
-        return !string.IsNullOrWhiteSpace(value) &&
-               Enum.TryParse<TEnum>(value.Trim(), ignoreCase: true, out var parsed) &&
-               Enum.IsDefined(parsed)
-            ? parsed
-            : fallback;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
+
+        if (Enum.TryParse<TEnum>(value.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
+        {
+            return parsed;
+        }
+
+        warnings?.Add(new LibraryArchiveWarning(
+            LibraryArchiveWarningCode.InvalidAppearance,
+            fieldName));
+        return fallback;
     }
 }

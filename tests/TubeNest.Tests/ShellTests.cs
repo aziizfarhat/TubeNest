@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -13,6 +14,7 @@ using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
 using TubeNest.ViewModels;
@@ -377,7 +379,7 @@ public class ShellTests
             foreach (var language in new[] { "en", "fr" })
             {
                 shell.Localization.SetLanguage(language);
-                foreach (var width in new[] { 800d, 900d, 1000d, 1200d, 1400d })
+                foreach (var width in new[] { 800d, 900d, 1000d, 1100d, 1200d, 1400d })
                 {
                     window.Width = width;
                     Dispatcher.UIThread.RunJobs();
@@ -396,8 +398,8 @@ public class ShellTests
 
         // With labels visible, the flexible search column gives up width first.
         Assert.True(
-            searchWidths[1200] < searchWidths[1400],
-            $"Search should shrink before the labels collapse ({searchWidths[1200]} vs {searchWidths[1400]}).");
+            searchWidths[1100] < searchWidths[1400],
+            $"Search should shrink before the labels collapse ({searchWidths[1100]} vs {searchWidths[1400]}).");
     }
 
     [AvaloniaFact]
@@ -1237,6 +1239,196 @@ public class ShellTests
         Assert.False(items[^1].CanReorder);
 
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Sidebar_shows_the_version_under_the_brand_without_a_logo_and_not_in_the_footer()
+    {
+        using var shell = new ShellHost(isDevelopmentSeed: false);
+
+        var brand = shell.Window.FindControl<StackPanel>("SidebarBrand");
+        var version = shell.Window.FindControl<TextBlock>("SidebarVersion");
+        var footer = shell.Window.FindControl<Border>("SidebarFooter");
+        Assert.NotNull(brand);
+        Assert.NotNull(version);
+        Assert.NotNull(footer);
+
+        // One source of truth: the sidebar reads the assembly version through AppInfo.
+        Assert.Equal("v" + AppInfo.Version, AppInfo.DisplayVersion);
+        Assert.Equal("v0.1.0", version!.Text);
+        Assert.Equal(AppInfo.DisplayVersion, version.Text);
+
+        // The logo stays the window and executable icon; it is not repeated in the sidebar.
+        Assert.Empty(brand!.GetVisualDescendants().OfType<Image>());
+
+        // The version appears exactly once, under the brand, not in the pinned footer.
+        var footerTexts = footer!.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Select(text => text.Text)
+            .ToArray();
+        Assert.DoesNotContain(AppInfo.Version, footerTexts);
+        Assert.DoesNotContain(AppInfo.DisplayVersion, footerTexts);
+        Assert.DoesNotContain("Version", footerTexts);
+    }
+
+    [AvaloniaFact]
+    public void Library_actions_fit_one_row_inside_the_settings_card_in_both_languages()
+    {
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
+            new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+        var dialog = new SettingsDialog(settings);
+
+        try
+        {
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var card = dialog.GetVisualDescendants()
+                .OfType<Border>()
+                .Single(border => border.Classes.Contains("card"));
+            var contentRight = card.Bounds.Width - 24 + 0.5;
+
+            foreach (var language in new[] { "en", "fr" })
+            {
+                localization.SetLanguage(language);
+                Dispatcher.UIThread.RunJobs();
+
+                var panel = dialog.FindControl<WrapPanel>("LibraryButtons");
+                var export = dialog.FindControl<Button>("ExportLibraryButton");
+                var import = dialog.FindControl<Button>("ImportLibraryButton");
+                var backups = dialog.FindControl<Button>("OpenBackupsButton");
+                Assert.NotNull(panel);
+                Assert.NotNull(export);
+                Assert.NotNull(import);
+                Assert.NotNull(backups);
+
+                var buttons = new[] { export!, import!, backups! };
+                Assert.All(buttons, button =>
+                    Assert.True(button.Bounds.Width > 0 && button.Bounds.Height > 0));
+
+                // WrapPanel puts every button on one row while the short labels fit.
+                var tops = buttons
+                    .Select(button => button.TranslatePoint(new Point(0, 0), panel)!.Value.Y)
+                    .ToArray();
+                Assert.True(
+                    tops.All(top => Math.Abs(top - tops[0]) <= 0.5),
+                    $"{language}: panel {panel.Bounds.Width:0.0} (desired {panel.DesiredSize.Width:0.0}), " +
+                    $"card {card.Bounds.Width:0.0}; " +
+                    $"widths {string.Join(", ", buttons.Select(button => $"{button.Bounds.Width:0.0}/{button.DesiredSize.Width:0.0}"))}; " +
+                    $"content {string.Join(" | ", buttons.Select(button => button.Content))}; " +
+                    $"tops {string.Join(", ", tops.Select(top => top.ToString("0.0")))}.");
+
+                foreach (var button in buttons)
+                {
+                    var origin = button.TranslatePoint(new Point(0, 0), card);
+                    var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), card);
+                    Assert.NotNull(origin);
+                    Assert.NotNull(right);
+                    Assert.True(
+                        origin!.Value.X >= 24 - 0.5,
+                        $"{button.Name} starts left of the card padding in {language}.");
+                    Assert.True(
+                        right!.Value.X <= contentRight,
+                        $"{button.Name} overflows the card by {right.Value.X - contentRight:0.0} px in {language}.");
+                }
+
+                Assert.Equal(localization.Get("Settings.Library.ExportShort"), export!.Content);
+                Assert.Equal(localization.Get("Settings.Library.ImportShort"), import!.Content);
+                Assert.Equal(localization.Get("Settings.Library.Export"), ToolTip.GetTip(export));
+                Assert.Equal(localization.Get("Settings.Library.Import"), ToolTip.GetTip(import));
+                Assert.Equal(localization.Get("Settings.Library.Export"), AutomationProperties.GetName(export));
+                Assert.Equal(localization.Get("Settings.Library.Import"), AutomationProperties.GetName(import));
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task An_import_with_appearance_keeps_the_main_window_alive_and_shows_the_report()
+    {
+        using var temp = new TempDirectory();
+        using var services = BuildServices(temp);
+        var window = OpenSeededShell(services);
+        var viewModel = services.GetRequiredService<MainWindowViewModel>();
+        var transfer = services.GetRequiredService<LibraryTransferService>();
+        var localization = services.GetRequiredService<ILocalizationService>();
+        var application = Application.Current!;
+
+        var path = Path.Combine(temp.Path, "import.zip");
+        LibraryArchiveTestSupport.WriteArchive(
+            path,
+            new[] { LibraryArchiveTestSupport.Channel("Imported", sortOrder: 0) },
+            settings: new LibraryArchiveSettingsDocument
+            {
+                Theme = nameof(AppTheme.Dark),
+                AccentColor = "#112233",
+                DefaultView = nameof(LibraryViewMode.List),
+                CardSize = nameof(CardSize.Large),
+                SortOption = nameof(ChannelSortOption.NameAscending),
+            });
+
+        try
+        {
+            using var package = await transfer.ReadAsync(
+                path,
+                cancellationToken: TestContext.Current.CancellationToken);
+            var plan = transfer.Plan(
+                package,
+                new LibraryImportOptions(
+                    LibraryImportMode.Merge,
+                    LibraryDuplicateStrategy.KeepExisting,
+                    ImportAppearance: true));
+            var report = await transfer.ApplyAsync(
+                package,
+                plan,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+
+            // The window must survive the import and show the imported channel immediately.
+            Assert.True(window.IsVisible);
+            Assert.Equal(1, report.ImportedChannels);
+            Assert.Contains(viewModel.VisibleChannels, channel => channel.DisplayName == "Imported");
+            Assert.Contains(
+                window.GetVisualDescendants().OfType<Border>(),
+                border => border.Classes.Contains("channelCard"));
+            Assert.Same(ThemeVariant.Dark, application.RequestedThemeVariant);
+
+            // The report renders from the real report view model used by the dialog.
+            var reportDialog = new ImportReportDialog(new ImportReportViewModel(localization, report));
+            try
+            {
+                reportDialog.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(reportDialog.IsVisible);
+                Assert.IsType<ImportReportViewModel>(reportDialog.DataContext);
+                Assert.Contains(
+                    reportDialog.GetVisualDescendants().OfType<TextBlock>(),
+                    text => text.Text == "1");
+            }
+            finally
+            {
+                reportDialog.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            application.RequestedThemeVariant = ThemeVariant.Default;
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+        }
     }
 }
 

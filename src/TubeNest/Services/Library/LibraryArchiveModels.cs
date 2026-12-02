@@ -55,6 +55,8 @@ public enum LibraryArchiveWarningCode
     MissingSettings,
     MissingManifest,
     DuplicateInArchive,
+    InvalidAppearance,
+    AppearanceNotApplied,
 }
 
 /// <summary>One warning, with an optional detail (category ID, channel name, …) and occurrence count.</summary>

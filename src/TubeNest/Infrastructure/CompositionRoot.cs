@@ -105,6 +105,7 @@ public static class CompositionRoot
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IAccentApplier, AvaloniaAccentApplier>();
         services.AddSingleton<IAccentService, AccentService>();
+        services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
 
         services.AddSingleton<ICategoryStore>(_ => categoryStore);
         services.AddSingleton(_ => categoryCatalog);
@@ -178,11 +179,14 @@ public static class CompositionRoot
             provider.GetRequiredService<IChannelStore>(),
             provider.GetRequiredService<ICategoryStore>(),
             provider.GetRequiredService<ISettingsService>(),
+            provider.GetRequiredService<ISettingsStore>(),
             provider.GetRequiredService<IThemeService>(),
             provider.GetRequiredService<IAccentService>(),
             provider.GetRequiredService<AvatarCache>(),
             provider.GetRequiredService<LibraryBackupService>(),
-            provider.GetRequiredService<ChannelLibraryPersistence>()));
+            provider.GetRequiredService<ChannelLibraryPersistence>(),
+            provider.GetRequiredService<IUiDispatcher>(),
+            provider.GetRequiredService<PersistencePaths>()));
         services.AddSingleton<LibraryTransferService>();
 
         services.AddSingleton(paths);

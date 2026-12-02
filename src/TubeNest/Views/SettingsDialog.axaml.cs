@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using TubeNest.Infrastructure;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Platform;
@@ -58,8 +59,9 @@ public partial class SettingsDialog : Window
                 await library.ExportAsync(path);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-dialog", exception);
             ViewModel?.Library.ShowError();
         }
     }
@@ -88,8 +90,9 @@ public partial class SettingsDialog : Window
                 await PreviewAsync(library, path, isRestore: false);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-dialog", exception);
             ViewModel?.Library.ShowError();
         }
     }
@@ -106,8 +109,9 @@ public partial class SettingsDialog : Window
 
             await PreviewAsync(library, backup.Path, isRestore: true);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            AppLog.Error("library-dialog", exception);
             ViewModel?.Library.ShowError();
         }
     }

@@ -42,6 +42,10 @@ and keep everything on your own machine.
 
 ![TubeNest main interface, dark theme, grid view](docs/screenshots/shell-dark-en.png)
 
+> These screenshots show the Phase 8 interface. The sidebar brand now shows the version directly
+> under the "TubeNest" title and no longer repeats the logo; the logo remains the window and
+> executable icon.
+
 ## What works today (0.1.0, Phase 8)
 
 | Capability | State |
@@ -215,7 +219,7 @@ TubeNest stores its data in the OS application-data directory:
 
 | Build | Folder | Contents |
 |---|---|---|
-| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `categories.json`, `secrets.json`, `avatars/`, `backups/` |
+| Release | `%APPDATA%\TubeNest` (or the platform equivalent) | `settings.json`, `channels.json`, `categories.json`, `secrets.json`, `avatars/`, `backups/`, `tubenest.log` |
 | Debug | `%APPDATA%\TubeNest-Dev` | the same files, never shared with a release install |
 
 Each file carries a `schemaVersion`. Writes go to a temporary file first and replace the target,
@@ -238,7 +242,8 @@ Debug sample channels are never exported. Every import first writes an ordinary 
 
 The About window's **Copy diagnostic info** action copies only the version, build configuration,
 .NET/Avalonia versions, operating system and data-folder path. It never reads `secrets.json` or
-the API key.
+the API key. Unhandled exceptions are recorded in `tubenest.log` with the exception type, message
+and stack only; the log never contains the API key or the full library.
 
 ## Documentation
 

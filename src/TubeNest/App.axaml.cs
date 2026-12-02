@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
 using TubeNest.Persistence;
@@ -22,7 +23,12 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Dispatcher.UIThread.UnhandledException += OnDispatcherUnhandledException;
+
             _services = CompositionRoot.Build();
+            AppLog.Initialize(
+                _services.GetRequiredService<PersistencePaths>().DataDirectory,
+                echoToStderr: IsDebugBuild);
             desktop.MainWindow = _services.GetRequiredService<MainWindow>();
             desktop.Exit += OnExit;
         }
@@ -42,6 +48,9 @@ public partial class App : Application
         _services = null;
     }
 
+    private static void OnDispatcherUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e) =>
+        AppLog.Error("ui-thread", e.Exception);
+
     /// <summary>
     /// Waits for the queued preference writes before the process ends. This is shutdown, so
     /// blocking briefly is preferable to losing the last change.
@@ -57,6 +66,14 @@ public partial class App : Application
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The last write failed; there is no UI left to report it to.
+            AppLog.Error("shutdown-flush", exception);
         }
     }
+
+    private static bool IsDebugBuild =>
+#if DEBUG
+        true;
+#else
+        false;
+#endif
 }

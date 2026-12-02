@@ -271,7 +271,9 @@
     "Settings.Library.Title": "Library",
     "Settings.Library.Hint": "Export your channels, categories, avatars and preferences as a portable ZIP, or import an archive after a preview.",
     "Settings.Library.Export": "Export library",
+    "Settings.Library.ExportShort": "Export",
     "Settings.Library.Import": "Import library",
+    "Settings.Library.ImportShort": "Import",
     "Settings.Library.OpenBackups": "Open backups folder",
     "Settings.Library.BackupPlaceholder": "Choose an automatic backup",
     "Settings.Library.Restore": "Restore selected",
@@ -309,11 +311,11 @@
     "Library.Error.InvalidAvatar": "An avatar inside the archive is not a valid image.",
     "Library.Error.BackupFailed": "The automatic backup could not be created, so nothing was imported.",
     "Library.Error.ApplyFailed": "The import failed and your library was restored from the backup.",
-    "Library.Error.RestoreFailed": "The import failed and the automatic restore also failed. Restore the backup manually.",
+    "Library.Error.RestoreFailed": "The import failed and the automatic restore could not complete. To recover, open Import, choose the backup file below, choose Replace, and leave the appearance option unchecked.",
     "Library.Error.IoError": "The archive or the data folder could not be read or written.",
     "Library.Error.Unexpected": "Something went wrong while handling the archive.",
     "Library.Error.Entry": "Archive entry: {0}",
-    "Library.Error.Backup": "Backup: {0}",
+    "Library.Error.Backup": "Backup file: {0}",
 
     "Library.Import.Title": "Import library",
     "Library.Restore.Title": "Restore from backup",
@@ -362,6 +364,8 @@
     "Library.Warning.MissingSettings": "The archive has no appearance settings; your current settings will be kept.",
     "Library.Warning.MissingManifest": "The archive has no manifest.",
     "Library.Warning.DuplicateInArchive": "The archive contains duplicate channel entries.",
+    "Library.Warning.InvalidAppearance": "The archive contains an invalid appearance value ({0}); your current setting was kept.",
+    "Library.Warning.AppearanceNotApplied": "The library was imported, but the imported appearance could not be applied. Your previous theme and accent remain active.",
 
     "Dev.SampleData": "Sample data"
   }

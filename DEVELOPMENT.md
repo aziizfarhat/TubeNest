@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-01 · Version: 0.1.0 · **Current phase: 8 complete, awaiting Phase 9 approval**
+Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 8 complete (fix pass done), awaiting Phase 9 approval**
 
 ## Environment
 
@@ -588,9 +588,10 @@ replaced, conflicting and failed counts with readable skipped/failed entries.
 
 **UI.** The Settings dialog gains a Library section: Export (StorageProvider save picker), Import
 (open picker → `ImportPreviewDialog` → apply → `ImportReportDialog`), a backup list with
-"Restore selected backup" (previewed in Replace mode), and "Open backups folder". Export/import run
-asynchronously with an inline progress bar and a Cancel button. Every new string lives in en/fr and
-every surface uses the existing modal styles and theme tokens.
+"Restore selected backup" (previewed in Replace mode), and "Open backups folder". Export and Import
+use short button labels; the full wording stays available as the tooltip and accessibility name.
+Export/import run asynchronously with an inline progress bar and a Cancel button. Every new string
+lives in en/fr and every surface uses the existing modal styles and theme tokens.
 
 ### Implementation result
 
@@ -626,6 +627,60 @@ corrupted archives, traversal, duplicate/unknown entries, size and compression l
 missing avatars, cross-platform entry names, progress reporting, the transfer view model and the
 headless preview/report dialogs. The localization and color audits remain green.
 
+## Phase 8 fix pass — manual-test defects (DONE)
+
+Root causes were confirmed by code reading and are now pinned by regression tests.
+
+- **The app exited after an import.** `LibraryImportApplier` used `ConfigureAwait(false)` for
+  every await. After disk I/O the continuation ran on a thread-pool thread and mutated UI-bound
+  state (`ChannelLibrary.Replace`, `CategoryCatalog.Replace`, `SettingsService.Update`, and
+  `ThemeService.Apply`/`AccentService.Apply`), which raised Avalonia collection/resource
+  notifications off the UI thread and terminated the process. The applier now snapshots, commits
+  and rolls back through `IUiDispatcher`: `AvaloniaUiDispatcher` posts to `Dispatcher.UIThread`,
+  while unit tests use `InlineUiDispatcher`. Only live appearance application is marshalled
+  separately.
+- **Appearance import failed in both Merge and Replace.** The same off-thread mutation reached
+  `ThemeService.Apply`/`AccentService.Apply`, and the exception surfaced as a failed import.
+  Appearance values are now validated in `LibraryArchiveSettingsDocument.ApplyTo`; invalid values
+  keep the current setting and add `InvalidAppearance` warnings. A live theme/accent failure is
+  non-fatal: the library import succeeds and the report carries an `AppearanceNotApplied`
+  warning.
+- **Rollback was not independent of the failed step.** Rollback used the injected stores, so a
+  store that had just failed could fail again and hide the original state. Rollback now creates
+  fresh `ChannelStore`, `CategoryStore` and `SettingsStore` instances from `PersistencePaths`,
+  retries each write three times, and restores channels, categories and settings consistently.
+  If recovery still cannot complete, the dialog gives the exact steps (Import → choose the backup
+  file → Replace, appearance unchecked) and the backup path; it never claims success.
+- **`backup` versus `backups`.** The canonical folder is `backups`. `LibraryBackupService`
+  migrates ZIPs from a legacy `<data>/backup` folder into `backups` without overwriting a file or
+  deleting the legacy folder.
+- **Crash logging.** A minimal `AppLog` in `Infrastructure` records unhandled exceptions
+  (`AppDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException` and the Avalonia UI
+  thread handler) to `<data>/tubenest.log` with the type, message and stack only; Debug builds
+  also echo to stderr. It is initialized from `Program.Main` and extended by `App`, and caught
+  import errors are logged before the existing report dialog is shown. The design leaves room for
+  the Phase 9a diagnostics work.
+
+**Sidebar brand.** The logo is no longer repeated in the sidebar header. The header shows
+"TubeNest" with `AppInfo.DisplayVersion` (`v0.1.0`) directly below in the muted `caption` style,
+read from the assembly so there is one source of truth. The footer no longer shows a second
+version. The logo remains the window and executable icon and the About window artwork.
+
+**Settings Library section.** The dialog is 720 px wide with `MinWidth` 640, and the three Library
+buttons sit in a `WrapPanel` with `HorizontalAlignment="Left"` as a safety net. Export and Import
+use the short labels "Export"/"Import" (fr "Exporter"/"Importer"); the full wording remains the
+tooltip and automation name. "Open backups folder" keeps its full label. A headless layout test
+checks one row and card containment in both languages.
+
+**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors.
+`dotnet test` (Debug): **854 passed**. `dotnet test -c Release`: **847 passed**. The fix pass adds
+17 tests: appearance import in Merge/Replace (live, persisted and after restart), invalid
+appearance values and invalid settings JSON, fault injection at category/channel/settings writes
+with exact profile restore, non-fatal live appearance failure, view-model catch/log, the recovery
+message, legacy backup migration, the crash log, the headless post-import main window and report,
+the sidebar brand, and the Settings Library layout in en/fr. The localization and color audits
+remain green. Headless tests now register Inter, matching the real app's font metrics.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -641,9 +696,10 @@ headless preview/report dialogs. The localization and color audits remain green.
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
+| Crash log | Unhandled exceptions are appended to `tubenest.log` in the data folder with the type, message and stack only. It never contains `secrets.json`, the API key or the full library. Debug builds also echo to stderr. |
 | Client-area title bar | Every window draws one themed title bar through `WindowDecorationsTheme` while Win32 keeps the native frame, resize borders, Snap Layouts and system menu. Modals hide minimize/maximize and keep only close. On platforms without the extension the reusable theme is not instantiated and the OS decorations remain; Linux and macOS are unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
-| French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row now wraps and is guarded by a French headless test. Other languages with even longer labels use the same styles but have no dedicated layout test. |
+| French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row and the three Library buttons wrap, and both are guarded by French headless layout tests. Other languages with even longer labels use the same styles but have no dedicated layout test. |
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. Sidebar search is not implemented yet. |
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
 | Windows executable icon only | `logo.ico` sets the Windows `ApplicationIcon`; Linux icon themes and the macOS `.icns` bundle are deferred to Phase 10. |

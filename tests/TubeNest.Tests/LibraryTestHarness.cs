@@ -1,3 +1,4 @@
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -21,7 +22,11 @@ internal sealed class LibraryTestHarness : IDisposable
         IEnumerable<Category>? categories = null,
         AppSettings? settings = null,
         IChannelStore? channelStore = null,
-        ICategoryStore? categoryStore = null)
+        ICategoryStore? categoryStore = null,
+        ISettingsStore? settingsStore = null,
+        IUiDispatcher? dispatcher = null,
+        IThemeService? theme = null,
+        IAccentService? accent = null)
     {
         _temp = new TempDirectory();
         DataDirectory = _temp.Path;
@@ -29,13 +34,17 @@ internal sealed class LibraryTestHarness : IDisposable
 
         Library = TestData.CreateLibrary((channels ?? Array.Empty<Channel>()).ToArray());
         Catalog = new CategoryCatalog((categories ?? BuiltInCategories.Create()).ToList());
-        Settings = new SettingsService(new FakeSettingsStore(), settings ?? new AppSettings());
-        Theme = new ThemeService(new RecordingThemeApplier());
-        Accent = new AccentService(new RecordingAccentApplier());
+        var initialSettings = settings ?? new AppSettings();
+        Settings = new SettingsService(new FakeSettingsStore(), initialSettings);
+        Theme = theme ?? new ThemeService(new RecordingThemeApplier());
+        Accent = accent ?? new AccentService(new RecordingAccentApplier());
+        Theme.Apply(initialSettings.Theme);
+        Accent.Apply(initialSettings.AccentColor);
         Avatars = new AvatarCache(DataDirectory);
 
         ChannelStore = channelStore ?? new ChannelStore(Paths.ChannelsFile);
         CategoryStore = categoryStore ?? new CategoryStore(Paths.CategoriesFile);
+        SettingsStore = settingsStore ?? new SettingsStore(Paths.SettingsFile);
 
         Exporter = new LibraryArchiveExporter(Library, Catalog, Avatars, Settings);
         Reader = new LibraryArchiveReader();
@@ -48,11 +57,14 @@ internal sealed class LibraryTestHarness : IDisposable
             ChannelStore,
             CategoryStore,
             Settings,
+            SettingsStore,
             Theme,
             Accent,
             Avatars,
             Backups,
-            Persistence);
+            Persistence,
+            dispatcher ?? new InlineUiDispatcher(),
+            Paths);
         Transfer = new LibraryTransferService(Exporter, Reader, Planner, Applier, Backups);
     }
 
@@ -66,15 +78,17 @@ internal sealed class LibraryTestHarness : IDisposable
 
     public SettingsService Settings { get; }
 
-    public ThemeService Theme { get; }
+    public IThemeService Theme { get; }
 
-    public AccentService Accent { get; }
+    public IAccentService Accent { get; }
 
     public AvatarCache Avatars { get; }
 
     public IChannelStore ChannelStore { get; }
 
     public ICategoryStore CategoryStore { get; }
+
+    public ISettingsStore SettingsStore { get; }
 
     public LibraryArchiveExporter Exporter { get; }
 
