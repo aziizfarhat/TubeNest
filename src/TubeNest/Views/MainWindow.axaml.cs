@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         _youtube = youtube;
         _libraryTransfer = libraryTransfer;
         DataContext = viewModel;
+        UpdateGridColumns(Bounds.Width > 0 ? Bounds.Width : Width);
 
         viewModel.SettingsRequested += OnSettingsRequested;
         viewModel.AboutRequested += OnAboutRequested;
@@ -145,8 +146,28 @@ public partial class MainWindow : Window
         viewModel.ConfirmRefreshOverwrite = null;
     }
 
-    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) =>
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
         Classes.Set("compact", e.NewSize.Width < CompactToolbarWidth);
+        UpdateGridColumns(e.NewSize.Width);
+    }
+
+    /// <summary>
+    /// Chooses how many 234 px cards fit on one virtualized grid row. The sidebar and page margins
+    /// are reserved, and the count is clamped so slicing always stays valid.
+    /// </summary>
+    private void UpdateGridColumns(double windowWidth)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        const double reservedWidth = 300;
+        const double cardSlotWidth = 250;
+        var available = Math.Max(cardSlotWidth, windowWidth - reservedWidth);
+        viewModel.GridColumns = Math.Clamp((int)Math.Floor(available / cardSlotWidth), 1, 8);
+    }
 
     private async void OnSettingsRequested(object? sender, EventArgs e)
     {

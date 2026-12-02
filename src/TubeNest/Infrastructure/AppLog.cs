@@ -16,6 +16,12 @@ public static class AppLog
     /// <summary>Name of the log file inside the data folder.</summary>
     public const string FileName = "tubenest.log";
 
+    /// <summary>Maximum size of the live log file before it is rotated.</summary>
+    public const int MaxFileBytes = 512 * 1024;
+
+    /// <summary>How many rotated files are kept (<c>tubenest.log.1</c> … <c>tubenest.log.3</c>).</summary>
+    public const int MaxRotatedFiles = 3;
+
     private static readonly object Gate = new();
 
     private static string? _filePath;
@@ -73,6 +79,30 @@ public static class AppLog
         Write(source, Format(exception));
     }
 
+    /// <summary>
+    /// Records a failed persistence write. Only the exception type and message are kept: the log
+    /// never receives the library, settings or archive contents.
+    /// </summary>
+    public static void SaveFailed(string source, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        Write(source, $"Save failed ({exception.GetType().Name}): {exception.Message}");
+    }
+
+    /// <summary>
+    /// Records a failed YouTube API call using only the failure reason and HTTP status. Request
+    /// URLs, query strings and the API key are never written.
+    /// </summary>
+    public static void ApiFailed(string source, string reason, int? status = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        Write(
+            source,
+            status is null
+                ? $"API call failed: {reason}."
+                : $"API call failed: {reason} (status {status.Value}).");
+    }
+
     /// <summary>Records a short diagnostic message.</summary>
     public static void Write(string source, string message)
     {
@@ -128,12 +158,47 @@ public static class AppLog
 
             lock (Gate)
             {
+                RotateIfNeeded(path, line.Length + Environment.NewLine.Length);
                 File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // The log is a diagnostic aid, never a reason to fail or crash.
+        }
+    }
+
+    /// <summary>
+    /// Keeps the log bounded: when the next line would exceed <see cref="MaxFileBytes"/>, the live
+    /// file is moved to <c>.1</c>, older files shift down and the last one is discarded. A leftover
+    /// file from a crash is simply overwritten, so no stale-lock handling is needed for the log.
+    /// </summary>
+    private static void RotateIfNeeded(string path, int incomingLength)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length + incomingLength <= MaxFileBytes)
+            {
+                return;
+            }
+
+            for (var index = MaxRotatedFiles; index >= 1; index--)
+            {
+                var source = index == 1 ? path : $"{path}.{index - 1}";
+                var destination = $"{path}.{index}";
+
+                if (!File.Exists(source))
+                {
+                    continue;
+                }
+
+                File.Move(source, destination, overwrite: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Rotation is best effort; the next append still records something useful.
         }
     }
 

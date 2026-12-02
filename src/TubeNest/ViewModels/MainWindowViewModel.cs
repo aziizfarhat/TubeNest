@@ -51,6 +51,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [ObservableProperty]
     private CategorySortOption _categorySort = CategorySortOption.Personalized;
 
+    /// <summary>
+    /// Number of cards per virtualized grid row. The window updates this when its width changes;
+    /// it is clamped so a very wide or very narrow window never produces an invalid slice.
+    /// </summary>
+    [ObservableProperty]
+    private int _gridColumns = 4;
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
@@ -120,6 +127,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         VisibleChannels = new ObservableCollection<ChannelViewModel>();
         VisibleGroups = new ObservableCollection<ChannelGroupViewModel>();
+        GridRows = new ObservableCollection<LibraryRowViewModel>();
+        ListRows = new ObservableCollection<LibraryRowViewModel>();
 
         _library.CollectionChanged += OnLibraryChanged;
         _localization.LanguageChanged += OnLanguageChanged;
@@ -188,6 +197,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// category sort produces several groups, each with a localized header.
     /// </summary>
     public ObservableCollection<ChannelGroupViewModel> VisibleGroups { get; }
+
+    /// <summary>
+    /// Flattened, virtualizable rows for the grid: optional category header followed by slices of
+    /// <see cref="GridColumns"/> cards. The shell creates only the rows currently in view.
+    /// </summary>
+    public ObservableCollection<LibraryRowViewModel> GridRows { get; }
+
+    /// <summary>Flattened, virtualizable rows for the list: one channel per row plus headers.</summary>
+    public ObservableCollection<LibraryRowViewModel> ListRows { get; }
 
     /// <summary>True when the search box contains text (the clear button and no-results state).</summary>
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
@@ -963,6 +981,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         if (SortOption != ChannelSortOption.Category || !IsCategorySortAvailable)
         {
             VisibleGroups.Add(new ChannelGroupViewModel(string.Empty, ordered));
+            RebuildRows();
             return;
         }
 
@@ -1012,6 +1031,57 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             VisibleGroups.Add(new ChannelGroupViewModel(
                 _localization.Get("Nav.Uncategorized"),
                 SortSection(uncategorized)));
+        }
+
+        RebuildRows();
+    }
+
+    partial void OnGridColumnsChanged(int value)
+    {
+        var clamped = Math.Clamp(value, 1, 12);
+        if (clamped != value)
+        {
+            GridColumns = clamped;
+            return;
+        }
+
+        RebuildRows();
+    }
+
+    /// <summary>
+    /// Flattens the presentation groups into rows. Grid rows carry several cards; list rows carry
+    /// one. Both collections drive a virtualizing panel, so only visible rows are realized.
+    /// </summary>
+    private void RebuildRows()
+    {
+        GridRows.Clear();
+        ListRows.Clear();
+
+        var columns = Math.Max(1, GridColumns);
+        foreach (var group in VisibleGroups)
+        {
+            if (group.ShowHeader)
+            {
+                GridRows.Add(LibraryRowViewModel.Header(group.Title));
+                ListRows.Add(LibraryRowViewModel.Header(group.Title));
+            }
+
+            for (var index = 0; index < group.Channels.Count; index += columns)
+            {
+                var count = Math.Min(columns, group.Channels.Count - index);
+                var slice = new ChannelViewModel[count];
+                for (var offset = 0; offset < count; offset++)
+                {
+                    slice[offset] = group.Channels[index + offset];
+                }
+
+                GridRows.Add(LibraryRowViewModel.ChannelsRow(slice));
+            }
+
+            foreach (var channel in group.Channels)
+            {
+                ListRows.Add(LibraryRowViewModel.ChannelsRow(new[] { channel }));
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
 
@@ -92,10 +93,12 @@ public sealed class YouTubeService : IYouTubeService
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && linked.IsCancellationRequested)
         {
+            AppLog.ApiFailed("youtube", "timeout");
             throw new YouTubeApiException(YouTubeApiFailure.Timeout, "The YouTube API request timed out.");
         }
         catch (HttpRequestException)
         {
+            AppLog.ApiFailed("youtube", "network failure");
             throw new YouTubeApiException(
                 YouTubeApiFailure.NetworkFailure,
                 "Could not reach the YouTube API. Check your internet connection.");
@@ -105,6 +108,7 @@ public sealed class YouTubeService : IYouTubeService
         {
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             var failure = YouTubeApiErrors.Classify(response, body);
+            AppLog.ApiFailed("youtube", failure.ToString(), (int)response.StatusCode);
             throw new YouTubeApiException(failure, Describe(failure));
         }
 
@@ -117,6 +121,7 @@ public sealed class YouTubeService : IYouTubeService
             var outcome = YouTubeResponseParser.ParseSearchChannelId(json, out var channelId);
             if (outcome == YouTubeParseOutcome.Malformed)
             {
+                AppLog.ApiFailed("youtube", "unexpected response");
                 throw new YouTubeApiException(
                     YouTubeApiFailure.UnexpectedResponse,
                     "The YouTube API returned an unexpected response.");
@@ -136,6 +141,7 @@ public sealed class YouTubeService : IYouTubeService
             var outcome = YouTubeResponseParser.ParseChannel(json, out metadata);
             if (outcome == YouTubeParseOutcome.Malformed)
             {
+                AppLog.ApiFailed("youtube", "unexpected response");
                 throw new YouTubeApiException(
                     YouTubeApiFailure.UnexpectedResponse,
                     "The YouTube API returned an unexpected response.");
@@ -178,10 +184,12 @@ public sealed class YouTubeService : IYouTubeService
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && linked.IsCancellationRequested)
         {
+            AppLog.ApiFailed("youtube-test", "timeout");
             throw new YouTubeApiException(YouTubeApiFailure.Timeout, "The YouTube API connection test timed out.");
         }
         catch (HttpRequestException)
         {
+            AppLog.ApiFailed("youtube-test", "network failure");
             throw new YouTubeApiException(
                 YouTubeApiFailure.NetworkFailure,
                 "Could not reach the YouTube API. Check your internet connection.");
@@ -191,6 +199,7 @@ public sealed class YouTubeService : IYouTubeService
         {
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             var failure = YouTubeApiErrors.Classify(response, body);
+            AppLog.ApiFailed("youtube-test", failure.ToString(), (int)response.StatusCode);
             throw new YouTubeApiException(failure, Describe(failure));
         }
 
@@ -215,10 +224,12 @@ public sealed class YouTubeService : IYouTubeService
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            AppLog.ApiFailed("youtube", "timeout");
             throw new YouTubeApiException(YouTubeApiFailure.Timeout, "The YouTube API request timed out.");
         }
         catch (HttpRequestException)
         {
+            AppLog.ApiFailed("youtube", "network failure");
             throw new YouTubeApiException(
                 YouTubeApiFailure.NetworkFailure,
                 "Could not reach the YouTube API. Check your internet connection.");
@@ -228,6 +239,7 @@ public sealed class YouTubeService : IYouTubeService
         {
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             var failure = YouTubeApiErrors.Classify(response, body);
+            AppLog.ApiFailed("youtube", failure.ToString(), (int)response.StatusCode);
             throw new YouTubeApiException(failure, Describe(failure));
         }
 
@@ -235,6 +247,7 @@ public sealed class YouTubeService : IYouTubeService
         var outcome = YouTubeResponseParser.ParseChannel(json, out var metadata);
         if (outcome == YouTubeParseOutcome.Malformed)
         {
+            AppLog.ApiFailed("youtube", "unexpected response");
             throw new YouTubeApiException(
                 YouTubeApiFailure.UnexpectedResponse,
                 "The YouTube API returned an unexpected response.");

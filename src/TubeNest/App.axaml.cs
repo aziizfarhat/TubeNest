@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -6,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using TubeNest.Infrastructure;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
+using TubeNest.Services.Localization;
+using TubeNest.ViewModels;
 using TubeNest.Views;
 
 namespace TubeNest;
@@ -13,6 +16,7 @@ namespace TubeNest;
 public partial class App : Application
 {
     private ServiceProvider? _services;
+    private bool _errorDialogVisible;
 
     public override void Initialize()
     {
@@ -23,6 +27,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            if (Program.IsSecondInstance)
+            {
+                // A second process must not touch the profile. It only shows a localized notice.
+                InitializeStartupLocalization();
+                desktop.MainWindow = new SecondInstanceWindow();
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
             Dispatcher.UIThread.UnhandledException += OnDispatcherUnhandledException;
 
             _services = CompositionRoot.Build();
@@ -48,8 +61,79 @@ public partial class App : Application
         _services = null;
     }
 
-    private static void OnDispatcherUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e) =>
+    private void OnDispatcherUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
+    {
         AppLog.Error("ui-thread", e.Exception);
+
+        // The shell can continue after most UI-thread exceptions. Marking the event handled
+        // prevents Avalonia from terminating the process on the spot.
+        e.Handled = true;
+        ShowUnexpectedError(e.Exception);
+    }
+
+    /// <summary>
+    /// Shows one friendly dialog per failure. Repeated exceptions while the dialog is open are
+    /// logged but not stacked, and a failure to build the dialog must never re-enter the handler.
+    /// </summary>
+    private void ShowUnexpectedError(Exception exception)
+    {
+        if (_errorDialogVisible)
+        {
+            return;
+        }
+
+        var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        var owner = desktop?.MainWindow;
+        var localization = _services?.GetService<ILocalizationService>();
+        if (owner is null || localization is null)
+        {
+            return;
+        }
+
+        var dataDirectory = _services?.GetService<PersistencePaths>()?.DataDirectory
+            ?? Path.GetDirectoryName(AppLog.FilePath ?? string.Empty)
+            ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(dataDirectory))
+        {
+            return;
+        }
+
+        _errorDialogVisible = true;
+        try
+        {
+            var viewModel = new UnexpectedErrorViewModel(localization, exception, dataDirectory);
+            var window = new UnexpectedErrorWindow(viewModel);
+            window.Closed += (_, _) => _errorDialogVisible = false;
+            window.Show(owner);
+        }
+        catch (Exception dialogFailure) when (dialogFailure is InvalidOperationException
+                                                   or ArgumentException
+                                                   or IOException)
+        {
+            _errorDialogVisible = false;
+            AppLog.Error("error-dialog", dialogFailure);
+        }
+    }
+
+    /// <summary>
+    /// Builds just enough localization for the second-instance notice. It reads no settings and
+    /// no library, so the second process never touches the profile.
+    /// </summary>
+    private static void InitializeStartupLocalization()
+    {
+        var localization = new LocalizationService(
+            LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly));
+
+        var preferred = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        if (localization.AvailableLanguages.Any(info =>
+                string.Equals(info.Code, preferred, StringComparison.OrdinalIgnoreCase)))
+        {
+            localization.SetLanguage(preferred);
+        }
+
+        LocalizationHost.Initialize(localization);
+    }
 
     /// <summary>
     /// Waits for the queued preference writes before the process ends. This is shutdown, so

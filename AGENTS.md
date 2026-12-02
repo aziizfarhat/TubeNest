@@ -47,6 +47,19 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 - Services are single-responsibility and independently testable.
 - All services that touch disk or network are async and cancellation-aware.
 
+## Threading rules
+
+- Every `await` continuation that touches an `ObservableCollection`, a view model or any Avalonia
+  object must resume through `IUiDispatcher`. Use `ConfigureAwait(false)` only where the
+  continuation touches no UI-bound state.
+- Long file and network work runs off the UI thread; only the final state update is marshalled
+  back. A background task must never mutate `ChannelLibrary`, `CategoryCatalog` or a view model
+  directly.
+- `UiThreadDiagnostics` is the test guard: tests can install a UI-thread probe and the observable
+  models throw on an off-thread mutation. Production keeps the guard disabled.
+- New async code that updates observable state must be covered by a flow test run with the guard
+  enabled (or by a dedicated `UiThreadDiagnosticsTests` case).
+
 ## Data rules
 
 - JSON files only: `channels.json`, `categories.json`, `settings.json`, plus `secrets.json`.

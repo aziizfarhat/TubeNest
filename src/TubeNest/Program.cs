@@ -7,6 +7,12 @@ namespace TubeNest;
 
 internal sealed class Program
 {
+    /// <summary>
+    /// True when another process owns the data folder. The shell then shows a localized notice
+    /// instead of opening a second library window.
+    /// </summary>
+    internal static bool IsSecondInstance { get; private set; }
+
     // Initialization code. Do not use any Avalonia, third-party APIs or
     // SynchronizationContext-reliant code before AppMain is called.
     [STAThread]
@@ -17,7 +23,18 @@ internal sealed class Program
         AppLog.Initialize(paths.DataDirectory, echoToStderr: IsDebugBuild);
         AppLog.InstallGlobalHandlers();
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        if (!SingleInstanceGuard.TryAcquire(paths.DataDirectory, out var guard))
+        {
+            IsSecondInstance = true;
+            AppLog.Write("startup", "Another instance already owns the data folder.");
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return;
+        }
+
+        using (guard)
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
     }
 
     // Avalonia configuration, also used by the visual designer.

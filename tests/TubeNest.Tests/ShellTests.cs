@@ -112,9 +112,14 @@ public class ShellTests
 
         Assert.NotNull(grid);
         Assert.NotNull(list);
-        Assert.Same(shell.ViewModel.VisibleGroups, grid!.ItemsSource);
-        Assert.Same(shell.ViewModel.VisibleGroups, list!.ItemsSource);
+        Assert.Same(shell.ViewModel.GridRows, grid!.ItemsSource);
+        Assert.Same(shell.ViewModel.ListRows, list!.ItemsSource);
         Assert.Equal(2, shell.ViewModel.VisibleChannels.Count);
+        Assert.Equal(
+            new[] { "Alpha", "Beta" },
+            shell.ViewModel.GridRows
+                .SelectMany(row => row.Channels)
+                .Select(item => item.DisplayName));
         Assert.Equal(
             new[] { "Alpha", "Beta" },
             shell.ViewModel.VisibleGroups.SelectMany(group => group.Channels).Select(item => item.DisplayName));

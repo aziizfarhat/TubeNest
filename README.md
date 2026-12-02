@@ -17,7 +17,7 @@ and keep everything on your own machine.
 - **English and French** — switch language instantly, no restart.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 
-> **Status: Phase 8 of 10 complete.** This build contains the application shell,
+> **Status: Phase 9a of 10 complete.** This build contains the application shell,
 > localization and theming infrastructure, the main interface (sidebar navigation, category
 > counts, grid and list views with selection, empty states and a settings dialog), JSON
 > persistence with autosave and corruption recovery, full category management, manual channel
@@ -35,7 +35,11 @@ and keep everything on your own machine.
 > toolbar refresh button (refresh lives in every channel menu), and makes the toolbar reflow down to
 > a 900 px minimum window width. Phase 8 adds portable ZIP export/import of the whole library,
 > with a validation preview, merge or replace modes, duplicate handling, automatic pre-import
-> backups and a restore path. Publish profiles arrive in Phase 10. See
+> backups and a restore path. Phase 9a adds the quality pass: a coverage and robustness audit
+> ([docs/QA.md](docs/QA.md)), a bounded rotating log, a global unexpected-error dialog, a
+> cross-platform single-instance guard, virtualized grid and list views for large libraries,
+> lazy avatars with a bounded cache, and integration tests over real temporary profiles.
+> Accessibility and CI (Phase 9b) and publish profiles (Phase 10) remain. See
 > [DEVELOPMENT.md](DEVELOPMENT.md) for the current state.
 
 ![TubeNest main interface, light theme, grid view](docs/screenshots/shell-light-en.png)
@@ -46,7 +50,7 @@ and keep everything on your own machine.
 > under the "TubeNest" title and no longer repeats the logo; the logo remains the window and
 > executable icon.
 
-## What works today (0.1.0, Phase 8)
+## What works today (0.1.0, Phase 9a)
 
 | Capability | State |
 |---|---|
@@ -106,7 +110,12 @@ and keep everything on your own machine.
 | Restore an automatic backup through the same preview flow | Working |
 | Import report with imported/skipped/replaced/conflicting/failed counts and names | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 893 tests (Debug) / 886 (Release) |
+| Bounded rotating diagnostic log (`tubenest.log`) | Working |
+| Localized global unexpected-error dialog with copyable, redacted details | Working |
+| Cross-platform single-instance guard (second launch shows a notice) | Working |
+| Virtualized grid and list views for large libraries | Working |
+| Lazy avatars decoded at display size with a bounded cache | Working |
+| Automated test suite (unit + headless UI) | Working, 915 tests (Debug) / 908 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
@@ -245,10 +254,14 @@ Debug sample channels are never exported. Every import first writes an ordinary 
 The About window's **Copy diagnostic info** action copies only the version, build configuration,
 .NET/Avalonia versions, operating system and data-folder path. It never reads `secrets.json` or
 the API key. Unhandled exceptions are recorded in `tubenest.log` with the exception type, message
-and stack only; the log never contains the API key or the full library.
+and stack only; the log rotates at 512 KiB and keeps three older files, and it never contains the
+API key, a key-bearing request URL or the full library. Failed saves and failed API calls are
+logged as one-line diagnostics (HTTP status only). An unhandled UI-thread exception shows a
+localized dialog with scrubbed details and a pointer to the log folder instead of closing the app.
 
 ## Documentation
 
 - [DEVELOPMENT.md](DEVELOPMENT.md) — phase status, build/test results, known issues
+- [docs/QA.md](docs/QA.md) — coverage matrix, robustness and performance measurements
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — structure and design decisions
 - [AGENTS.md](AGENTS.md) — permanent project rules

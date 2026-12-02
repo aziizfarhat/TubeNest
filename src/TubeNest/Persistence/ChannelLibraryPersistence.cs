@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
 
@@ -142,6 +143,11 @@ public sealed class ChannelLibraryPersistence : IDisposable
         lock (_gate)
         {
             _lastError = error;
+        }
+
+        if (error is not null)
+        {
+            AppLog.SaveFailed("channel-save", error);
         }
     }
 }

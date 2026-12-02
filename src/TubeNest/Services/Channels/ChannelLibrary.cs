@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 
 namespace TubeNest.Services.Channels;
@@ -43,6 +44,7 @@ public sealed class ChannelLibrary : ObservableCollection<Channel>
             return;
         }
 
+        UiThreadDiagnostics.AssertOnUiThread("ChannelLibrary");
         base.OnCollectionChanged(e);
     }
 }

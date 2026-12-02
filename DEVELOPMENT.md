@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 8 complete (fix pass done), awaiting Phase 9 approval**
+Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 9a complete (quality pass done), awaiting Phase 9b approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  893 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  915 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  886 passed (the seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  908 passed (the seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -726,6 +726,56 @@ picker/sidebar/group parity, language re-sort, drag gating, manual-order preserv
 migration, the headless sort menu, expected-rejection logging, full archive-error localization and
 the no-write rejection guarantee. The localization and color audits remain green.
 
+## Phase 9a — quality pass (DONE)
+
+Coverage, robustness, diagnostics and large-library performance. Accessibility and CI are
+Phase 9b; this phase stops before them.
+
+**Coverage audit.** `docs/QA.md` maps every requested area to its test files and records the gaps
+that were filled: category deletion with channel reassignment across a restart, full
+export → clean-profile import through the composition root, startup with a missing/empty/unwritable
+data folder, reorder → restart, and the global error and single-instance paths. `IntegrationFlowTests`
+runs the three required end-to-end flows with real stores in temporary folders and a mocked API.
+
+**Diagnostics.** `AppLog` now rotates `tubenest.log` at 512 KiB and keeps three older files.
+Failed channel, settings and category saves log one line with the exception type and message; failed
+YouTube calls log the reason and HTTP status only — never a URL, query string, key or library
+content. The existing unhandled-exception hooks remain.
+
+**Global error dialog.** An unhandled UI-thread exception is logged, marked handled and shown in a
+localized, non-modal window with a scrubbed, truncated detail block, a "Copy details" action and a
+pointer to the log folder. Repeated failures while the dialog is open do not stack. Expected
+user-input rejections stay one-line warnings without stack traces.
+
+**Single instance.** `SingleInstanceGuard` takes an exclusive `FileShare.None` handle on
+`<data>/tubenest.lock` using only cross-platform .NET file APIs. A held handle makes the second
+launch show a localized notice without building the composition root or touching the profile. A
+marker left by a crash is reusable, and an unwritable folder starts without a guard rather than
+blocking the app.
+
+**Large library.** The grouped presentation is flattened into `LibraryRowViewModel` rows and bound
+to a `VirtualizingStackPanel`; the grid slices channels into `GridColumns` cards per row and the
+list uses one channel per row. `MainWindow` recomputes `GridColumns` from its width (clamped 1..8).
+Avatars decode lazily at 96 px and use a 256-image LRU cache. `PerformanceTests` builds 2,000
+channels across 44 categories: build ≈49 ms, search ≈4 ms, sort ≈32 ms, 667 grid rows with 12
+realized cards, 9 realized list rows and 12 avatar requests. No speculative rewrite was required.
+
+**Threading.** Every continuation that mutates observable or Avalonia state goes through
+`IUiDispatcher`; `ConfigureAwait(false)` is kept only where no UI-bound state is touched.
+`UiThreadDiagnostics` is an opt-in guard: `ChannelLibrary` and `CategoryCatalog` throw when an
+off-thread mutation happens while a test probe is installed. The rule is documented in `AGENTS.md`
+and pinned by `UiThreadDiagnosticsTests`.
+
+**Dependencies.** `dotnet list package --vulnerable --include-transitive` reports no vulnerable
+packages. Outdated versions are intentionally pinned; upgrading is a separate change. The
+localization audit keeps code keys and both catalogs in sync.
+
+**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **915 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **908 passed**. The phase
+adds 22 tests (rotation/redaction, single instance, UI-thread guard and guarded main flows,
+unexpected-error view model, three integration flows, three startup folder cases,
+virtualization/performance and lazy avatars).
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -739,9 +789,9 @@ the no-write rejection guarantee. The localization and color audits remain green
 | Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; hidden channels keep their relative order and the single rank is persisted. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel in any sort. Sample channels cannot be reordered or moved. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
-| Writes are serialized per process | Concurrent writes from one app instance are ordered. Running two TubeNest instances on the same profile is not supported. |
+| Writes are serialized per process | Concurrent writes from one app instance are ordered. A cross-platform lock file prevents a second instance from opening the same profile: it shows a localized notice and exits. It does not focus the first window. A crash leaves a marker that the next launch reuses. |
 | Backup files accumulate | Each unreadable file is preserved as `<name>.<reason>-<timestamp>-<guid>.bak`; nothing deletes old backups automatically yet. |
-| Crash log | Unhandled exceptions are appended to `tubenest.log` in the data folder with the type, message and stack only. It never contains `secrets.json`, the API key or the full library. Debug builds also echo to stderr. |
+| Crash log | Unhandled exceptions are appended to `tubenest.log` in the data folder with the type, message and stack only. The file rotates at 512 KiB and keeps three older files. It never contains `secrets.json`, the API key, a key-bearing request URL or the full library. Failed saves and failed API calls are logged as one-line diagnostics. Debug builds also echo to stderr. An unhandled UI-thread exception shows a localized dialog with scrubbed details and keeps the app alive. |
 | Client-area title bar | Every window draws one themed title bar through `WindowDecorationsTheme` while Win32 keeps the native frame, resize borders, Snap Layouts and system menu. Modals hide minimize/maximize and keep only close. On platforms without the extension the reusable theme is not instantiated and the OS decorations remain; Linux and macOS are unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row and the three Library buttons wrap, and both are guarded by French headless layout tests. Other languages with even longer labels use the same styles but have no dedicated layout test. |
@@ -1000,5 +1050,5 @@ the no-write rejection guarantee. The localization and color audits remain green
 
 ## Next steps
 
-1. Wait for approval to start Phase 9.
-2. Phase 9, followed by the remaining phase (including publish profiles in Phase 10).
+1. Wait for approval to start Phase 9b (accessibility and CI).
+2. Phase 10 after Phase 9b (publish profiles and final packaging).

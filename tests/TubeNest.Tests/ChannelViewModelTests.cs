@@ -198,8 +198,10 @@ public class ChannelViewModelTests
 
         var viewModel = new ChannelViewModel(channel, avatars: avatars);
 
-        Assert.Equal("avatars/0123456789abcdef0123456789abcdef.png", avatars.RequestedPath);
+        // Constructing a view model is cheap: the image is only resolved when it is displayed.
+        Assert.Null(avatars.RequestedPath);
         Assert.False(viewModel.HasAvatar);
+        Assert.Equal("avatars/0123456789abcdef0123456789abcdef.png", avatars.RequestedPath);
     }
 
     [Fact]

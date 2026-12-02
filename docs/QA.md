@@ -1,0 +1,129 @@
+# TubeNest — Quality assurance (Phase 9a)
+
+Last updated: 2026-12-02 · Version: 0.1.0
+
+This document records what is tested, what is deliberately not tested, how the application
+behaves when the environment fails, and the measurements taken on the synthetic large library.
+It is the reference for the Phase 9a audit; Phase 9b (accessibility and CI) is not covered here.
+
+## Test suite
+
+| Configuration | Result |
+|---|---|
+| `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
+| `dotnet test TubeNest.sln` (Debug) | **915 passed, 0 failed, 0 skipped** |
+| `dotnet build TubeNest.sln -c Release` | 0 warnings, 0 errors |
+| `dotnet test TubeNest.sln -c Release` | **908 passed, 0 failed, 0 skipped** (seed-only tests are compiled out) |
+
+Every test runs against temporary directories. No test reads or writes the real user profile,
+depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
+replaced by deterministic fakes.
+
+## Coverage by area
+
+| Area | Primary test files | Gaps found in the audit | Status |
+|---|---|---|---|
+| YouTube URL parsing | `YouTubeUrlParserTests.cs` | None. Handles, `/c/`, `/user/`, `/channel/`, bad schemes, whitespace and malformed IDs are covered. | Complete |
+| Duplicate detection | `ChannelDuplicateTests.cs`, `ChannelManagerYouTubeTests.cs` | No end-to-end duplicate assertion after a restart. The import flow covers duplicate strategies instead. | Complete for Phase 8 semantics |
+| Category localization fallback | `LocalizationTests.cs`, `LocalizationFormatTests.cs`, `CategoryCatalogTests.cs` | None. Missing translation keys fall back to English, then to the key. | Complete |
+| Category management | `CategoryManagerTests.cs`, `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryStoreTests.cs`, `CategoryDialogViewModelTests.cs` | Deletion with channel reassignment was only unit-tested. Added restart-persisted coverage in `IntegrationFlowTests`. | Complete |
+| JSON serialization / deserialization | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs`, `SettingsStoreTests.cs`, `SecretsStoreTests.cs` | None. Round-trips, enum names, schema versions and defaults are covered. | Complete |
+| JSON corruption recovery | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs` | None. Invalid JSON is copied to a timestamped `.bak` before recovery; partially broken channel documents keep the readable entries. | Complete |
+| Channel persistence | `ChannelLibraryPersistenceTests.cs`, `ChannelStoreTests.cs`, `StartupPersistenceTests.cs`, `IntegrationFlowTests.cs` | Startup with a missing, empty and unwritable data folder was not covered. Added three cases to `StartupPersistenceTests`. | Complete |
+| Import / export | `LibraryArchiveExportTests.cs`, `LibraryArchiveImportTests.cs`, `LibraryArchiveValidationTests.cs`, `LibraryBackupAndRollbackTests.cs`, `LibraryImportSafetyTests.cs`, `LibraryTransferViewModelTests.cs` | A full export → clean-profile import round-trip through the composition root was missing. Added to `IntegrationFlowTests`. | Complete |
+| Image path handling | `AvatarCacheTests.cs`, `AvatarCleanupTests.cs`, `AvatarDownloaderTests.cs` | Corrupted and vanished avatars now fall back to the letter placeholder through the lazy provider; covered indirectly by `PerformanceTests` and `ChannelViewModelTests`. | Complete |
+| Sorting / filtering | `ChannelOrderingTests.cs`, `ChannelRankingTests.cs`, `ChannelSearchTests.cs`, `CategoryFilterTests.cs`, `CategorySortingTests.cs`, `ChannelOrganizationTests.cs` | None. Search normalization, category and favorites filters and contextual category sort are covered. | Complete |
+| Custom order persistence | `ChannelRankingTests.cs`, `ChannelRankMigrationTests.cs`, `ChannelOrganizationTests.cs` | Reorder → restart was missing. Added to `IntegrationFlowTests` (add, edit, reorder, restart). | Complete |
+| Virtualized presentation | `ShellTests.cs`, `PerformanceTests.cs` | Grid and list previously realized the whole library. Replaced by flattened, virtualized rows. | Complete |
+| Single instance | `SingleInstanceGuardTests.cs` | New guard: held lock, stale marker, unavailable folder. | Complete |
+| Global error dialog | `UnexpectedErrorViewModelTests.cs` | New: localization, redaction, copy feedback. | Complete |
+| Log rotation and redaction | `AppLogTests.cs` | New: bounded rotation, save failures, API status only. | Complete |
+| UI-thread guard | `UiThreadDiagnosticsTests.cs` | New: off-thread observable mutations throw when the probe is enabled. | Complete |
+
+### Required integration flows (`IntegrationFlowTests.cs`)
+
+1. Add two channels, edit one, reorder them, restart, export the archive, import it into a clean
+   profile, restart again — names, notes, category and order are identical in both profiles.
+2. Refresh metadata from a mocked API through `MainWindowViewModel.RefreshMetadataAsync`; the
+   confirmation callback runs exactly once, the metadata is applied and survives a restart while
+   user-owned notes are untouched.
+3. Delete a category with channel reassignment; the category is gone and the channel points at
+   the reassignment target after a restart.
+
+## Robustness matrix
+
+| Condition | Behaviour | Verified by |
+|---|---|---|
+| Disk full / quota exceeded | The save task records the failure, writes a one-line `Save failed (IOException)` entry and raises the normal banner; the in-memory library stays usable. | `AppLogTests`, `ChannelLibraryPersistenceTests` |
+| Permission denied / read-only data folder | Startup succeeds read-only. Persistence reports failures without crashing; the single-instance guard starts without a lock. | `StartupPersistenceTests`, `SingleInstanceGuardTests` |
+| Data folder missing | Defaults are used and no file is created until the first real change. | `StartupPersistenceTests` |
+| Data folder empty | Built-in categories and default settings are used; nothing is written at startup. | `StartupPersistenceTests` |
+| Path too long / unsupported path | `AvatarCache.Resolve` returns `null`, so the placeholder is shown; stores surface the failure as a save error. | `AvatarCacheTests`, `JsonFileStoreTests` |
+| Locked file during save | The atomic temp-file replace fails cleanly and is reported; the previous file remains intact. | `JsonFileStoreTests`, `ChannelStoreTests` |
+| Corrupted JSON | Copied to `*.invalid-json-*.bak`, then recovered; readable channel entries survive. | `JsonFileStoreTests`, `ChannelStoreTests` |
+| Vanished / corrupted avatar | Lazy decode catches the I/O/format error and falls back to the initial letter. | `AvaloniaAvatarImageProvider`, `ChannelViewModelTests` |
+| Offline / DNS failure | Typed `NetworkFailure`; a localized message is shown and only `network failure` is logged. | `YouTubeServiceTests`, `AppLogTests` |
+| API quota exceeded | Typed `QuotaExceeded`; localized message; only the status code is logged. | `YouTubeServiceTests`, `AppLogTests` |
+| Second launch | A localized notice is shown; the second process never builds the composition root or touches the profile. | `SingleInstanceGuardTests` |
+| Unexpected UI-thread exception | Logged, marked handled, one non-modal localized dialog with scrubbed details; the app stays alive. | `UnexpectedErrorViewModelTests` |
+
+### Logging rules
+
+- `tubenest.log` rotates at 512 KiB and keeps at most three rotated files.
+- Failed saves log the exception type and message only.
+- Failed API calls log the reason and HTTP status only — never the request URL, query string or key.
+- Expected user-input rejections stay one-line warnings without stack traces.
+- Library, settings and archive contents are never written to the log.
+
+## Performance measurements
+
+Synthetic dataset generated by `SyntheticLibrary` (test assembly only; never shipped):
+
+- 2,000 channels, 44 categories.
+- Measurement machine: Windows, .NET 10 Debug build, headless Avalonia.
+
+| Measurement | Result | Threshold |
+|---|---|---|
+| Build view model + rows | ~49 ms | < 5 s |
+| Search (`Channel 199`) | ~4 ms | < 2 s |
+| Sort by name descending | ~32 ms | < 2 s |
+| Grid rows for 2,000 channels | 667 | — |
+| Realized grid cards | 12 | < 500 |
+| Realized list rows | 9 | < 500 |
+| Avatar decode requests (initial view) | 12 | < 500 |
+
+Conclusions:
+
+- Flattening groups into virtualizable rows fixed the grid/list realization cost; only the
+  visible slice is created.
+- Avatars are decoded lazily at 96 px and kept in a 256-image LRU cache, so a large library does
+  not decode full-resolution images or hold an unbounded number of bitmaps.
+- Build, search and sort are linear and comfortably below the thresholds. No speculative rewrite
+  was needed.
+
+Save behaviour was also reviewed. Library, settings and category writes run off the UI thread on a
+serialized queue; the last snapshot wins and pending writes are flushed on shutdown. A time-based
+debounce was evaluated but not added: the real workload consists of discrete user actions (each
+producing one write), the queue already prevents overlapping I/O, and a debounce would risk losing
+the last change unless every exit path flushed. The main add/edit/reorder/category flows are also
+exercised with the UI-thread guard enabled.
+
+## Dependency audit
+
+`dotnet list package --vulnerable --include-transitive` — **no vulnerable packages**.
+
+`dotnet list package --outdated` — newer versions are available (Avalonia 12.2.1, DI 11.0.0,
+test SDK 18.12.0, xunit 4.0.3, runner 4.0.1). They are intentionally pinned: the current set is
+the verified combination for the headless test host and the window-chrome seam. Upgrading is a
+separate, testable change, not part of Phase 9a.
+
+Unused packages, resources and dead strings were reviewed; the localization audit test keeps
+code key references and both catalogs in sync.
+
+## Known limitations
+
+- Accessibility (keyboard traversal, automation names, contrast audit) is Phase 9b.
+- CI pipelines are Phase 9b.
+- Linux and macOS are compiled but still **unverified** on real hardware.
+- The single-instance notice does not focus the first window; focusing would require a
+  cross-process message channel that is not justified yet.

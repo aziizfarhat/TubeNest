@@ -231,6 +231,55 @@ public class StartupPersistenceTests
     }
 
     [AvaloniaFact]
+    public void A_missing_data_folder_starts_with_defaults_without_creating_files()
+    {
+        using var temp = new TempDirectory();
+        var missing = Path.Combine(temp.Path, "not-created-yet");
+
+        using var services = CompositionRoot.Build(new CompositionRootOptions
+        {
+            DataDirectory = missing,
+            UseDevelopmentSeedData = false,
+        });
+
+        Assert.Empty(services.GetRequiredService<ChannelLibrary>());
+        Assert.Equal(AppSettings.DefaultLanguage, services.GetRequiredService<ISettingsService>().Current.Language);
+
+        services.GetRequiredService<ISettingsService>().FlushAsync().GetAwaiter().GetResult();
+        Assert.False(File.Exists(Path.Combine(missing, "settings.json")));
+        Assert.False(File.Exists(Path.Combine(missing, "channels.json")));
+    }
+
+    [AvaloniaFact]
+    public void An_empty_data_folder_starts_with_defaults()
+    {
+        using var temp = new TempDirectory();
+
+        using var services = CompositionRoot.Build(Options(temp));
+
+        Assert.Empty(services.GetRequiredService<ChannelLibrary>());
+        Assert.Equal(BuiltInCategories.Create().Count, services.GetRequiredService<CategoryCatalog>().Categories.Count);
+        Assert.False(File.Exists(Path.Combine(temp.Path, "channels.json")));
+    }
+
+    [AvaloniaFact]
+    public void A_data_folder_that_cannot_be_written_still_starts_read_only()
+    {
+        using var temp = new TempDirectory();
+        var pathThatIsAFile = Path.Combine(temp.Path, "occupied");
+        File.WriteAllText(pathThatIsAFile, "not a folder");
+
+        using var services = CompositionRoot.Build(new CompositionRootOptions
+        {
+            DataDirectory = pathThatIsAFile,
+            UseDevelopmentSeedData = false,
+        });
+
+        Assert.Empty(services.GetRequiredService<ChannelLibrary>());
+        Assert.Equal(AppSettings.DefaultLanguage, services.GetRequiredService<ISettingsService>().Current.Language);
+    }
+
+    [AvaloniaFact]
     public void Channels_pointing_at_a_missing_category_become_uncategorized_with_a_backup()
     {
         using var temp = new TempDirectory();

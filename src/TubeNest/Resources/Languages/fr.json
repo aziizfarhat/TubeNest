@@ -12,6 +12,18 @@
     "Common.Close": "Fermer",
     "Common.Dismiss": "Fermer",
 
+    "SingleInstance.Title": "TubeNest est déjà ouvert",
+    "SingleInstance.Body": "Une autre fenêtre TubeNest est déjà ouverte. Fermez-la avant d'en lancer une nouvelle.",
+
+    "Error.Unexpected.Title": "Une erreur inattendue est survenue",
+    "Error.Unexpected.Body": "TubeNest a rencontré une erreur inattendue. Vos données enregistrées sont intactes. Les détails techniques sont disponibles ci-dessous et dans le dossier des journaux.",
+    "Error.Unexpected.DetailsLabel": "Détails techniques",
+    "Error.Unexpected.CopyDetails": "Copier les détails",
+    "Error.Unexpected.Copied": "Détails copiés dans le presse-papiers.",
+    "Error.Unexpected.CopyFailed": "Impossible de copier les détails.",
+    "Error.Unexpected.LogFolder": "Dossier des journaux",
+    "Error.Unexpected.OpenLogFolder": "Ouvrir le dossier des journaux",
+
     "Nav.AllChannels": "Toutes les chaînes",
     "Nav.Favorites": "Favoris",
     "Nav.Categories": "CATÉGORIES",

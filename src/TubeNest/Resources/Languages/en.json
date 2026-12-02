@@ -12,6 +12,18 @@
     "Common.Close": "Close",
     "Common.Dismiss": "Dismiss",
 
+    "SingleInstance.Title": "TubeNest is already running",
+    "SingleInstance.Body": "Another TubeNest window is already open. Close it before starting a new one.",
+
+    "Error.Unexpected.Title": "Something went wrong",
+    "Error.Unexpected.Body": "TubeNest hit an unexpected error. Your saved data is safe. Technical details are available below and in the log folder.",
+    "Error.Unexpected.DetailsLabel": "Technical details",
+    "Error.Unexpected.CopyDetails": "Copy details",
+    "Error.Unexpected.Copied": "Details copied to the clipboard.",
+    "Error.Unexpected.CopyFailed": "Could not copy the details.",
+    "Error.Unexpected.LogFolder": "Log folder",
+    "Error.Unexpected.OpenLogFolder": "Open log folder",
+
     "Nav.AllChannels": "All Channels",
     "Nav.Favorites": "Favorites",
     "Nav.Categories": "CATEGORIES",

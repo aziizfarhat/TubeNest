@@ -1,3 +1,4 @@
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 
 namespace TubeNest.Persistence;
@@ -105,6 +106,11 @@ public sealed class SettingsService : ISettingsService
         lock (_gate)
         {
             _lastError = error;
+        }
+
+        if (error is not null)
+        {
+            AppLog.SaveFailed("settings-save", error);
         }
     }
 }

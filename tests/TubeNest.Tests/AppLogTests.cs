@@ -53,4 +53,74 @@ public class AppLogTests
 
         Assert.True(true);
     }
+
+    [Fact]
+    public void The_log_rotates_and_keeps_a_small_bounded_number_of_files()
+    {
+        using var temp = new TempDirectory();
+        AppLog.Initialize(temp.Path);
+
+        try
+        {
+            var payload = new string('x', 120_000);
+            for (var index = 0; index < 12; index++)
+            {
+                AppLog.Write("rotation", payload);
+            }
+
+            var files = Directory.GetFiles(temp.Path, AppLog.FileName + "*");
+            Assert.InRange(files.Length, 2, AppLog.MaxRotatedFiles + 1);
+            Assert.True(File.Exists(Path.Combine(temp.Path, AppLog.FileName + ".1")));
+
+            var live = new FileInfo(Path.Combine(temp.Path, AppLog.FileName));
+            Assert.True(live.Length <= AppLog.MaxFileBytes);
+        }
+        finally
+        {
+            AppLog.Reset();
+        }
+    }
+
+    [Fact]
+    public void A_failed_save_is_recorded_without_dumping_library_content()
+    {
+        using var temp = new TempDirectory();
+        AppLog.Initialize(temp.Path);
+
+        try
+        {
+            AppLog.SaveFailed("channel-save", new IOException("There is not enough space on the disk."));
+
+            var text = File.ReadAllText(Path.Combine(temp.Path, AppLog.FileName));
+            Assert.Contains("channel-save", text, StringComparison.Ordinal);
+            Assert.Contains("Save failed (IOException)", text, StringComparison.Ordinal);
+            Assert.Contains("not enough space", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppLog.Reset();
+        }
+    }
+
+    [Fact]
+    public void An_api_failure_records_only_the_status_and_reason()
+    {
+        using var temp = new TempDirectory();
+        AppLog.Initialize(temp.Path);
+
+        try
+        {
+            AppLog.ApiFailed("youtube", "QuotaExceeded", 403);
+
+            var text = File.ReadAllText(Path.Combine(temp.Path, AppLog.FileName));
+            Assert.Contains("QuotaExceeded", text, StringComparison.Ordinal);
+            Assert.Contains("status 403", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("https://", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("AIza", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppLog.Reset();
+        }
+    }
 }

@@ -1,0 +1,85 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.UnexpectedErrorWindow"
+        x:DataType="vm:UnexpectedErrorViewModel"
+        Icon="/Assets/logo.png"
+        Classes="dialog"
+        Title="{Binding Title}"
+        Width="640"
+        MinHeight="360"
+        MaxHeight="720"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="30" RowDefinitions="Auto,Auto,*,Auto,Auto">
+
+        <StackPanel Spacing="8">
+            <TextBlock Classes="h1" Text="{Binding Title}" />
+            <TextBlock Classes="body"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding Body}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="6" Margin="0,20,0,0">
+            <TextBlock Classes="h2" Text="{Binding DetailsLabel}" />
+            <Border Background="{DynamicResource SurfaceAltBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusSm}"
+                    Padding="12,9">
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           MaxHeight="220"
+                           Text="{Binding Details}" />
+            </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Spacing="6" Margin="0,18,0,0">
+            <TextBlock Classes="h2" Text="{Binding LogFolderLabel}" />
+            <Border Background="{DynamicResource SurfaceAltBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusSm}"
+                    Padding="12,9">
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{Binding LogFolder}" />
+            </Border>
+        </StackPanel>
+
+        <TextBlock Grid.Row="3"
+                   Classes="caption"
+                   Margin="0,12,0,0"
+                   TextTrimming="None"
+                   TextWrapping="Wrap"
+                   Text="{Binding CopyStatus}" />
+
+        <StackPanel Grid.Row="4"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,16,0,0">
+            <Button x:Name="OpenLogFolderButton"
+                    Classes="secondary"
+                    Content="{Binding OpenLogFolderLabel}"
+                    Click="OnOpenLogFolderClick" />
+            <Button x:Name="CopyDetailsButton"
+                    Classes="secondary"
+                    Content="{Binding CopyDetailsLabel}"
+                    Click="OnCopyDetailsClick" />
+            <Button Classes="primary"
+                    Content="{loc:Tr Common.Close}"
+                    IsDefault="True"
+                    IsCancel="True"
+                    Click="OnCloseClick" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

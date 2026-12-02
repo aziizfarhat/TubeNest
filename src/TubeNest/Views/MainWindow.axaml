@@ -458,15 +458,21 @@
                               IsVisible="{Binding ShowGrid}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="GridItems" ItemsSource="{Binding VisibleGroups}">
+                    <ItemsControl x:Name="GridItems" ItemsSource="{Binding GridRows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChannelGroupViewModel">
+                            <DataTemplate x:DataType="vm:LibraryRowViewModel">
                                 <StackPanel>
                                     <TextBlock Classes="eyebrow"
                                                Margin="0,0,0,10"
-                                               Text="{Binding Title}"
-                                               IsVisible="{Binding ShowHeader}" />
-                                    <ItemsControl ItemsSource="{Binding Channels}">
+                                               Text="{Binding HeaderText}"
+                                               IsVisible="{Binding IsHeader}" />
+                                    <ItemsControl ItemsSource="{Binding Channels}"
+                                                  IsVisible="{Binding HasChannels}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel Orientation="Horizontal" />
@@ -599,15 +605,21 @@
                               IsVisible="{Binding ShowList}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding VisibleGroups}">
+                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding ListRows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChannelGroupViewModel">
+                            <DataTemplate x:DataType="vm:LibraryRowViewModel">
                                 <StackPanel>
                                     <TextBlock Classes="eyebrow"
                                                Margin="0,0,0,10"
-                                               Text="{Binding Title}"
-                                               IsVisible="{Binding ShowHeader}" />
-                                    <ItemsControl ItemsSource="{Binding Channels}">
+                                               Text="{Binding HeaderText}"
+                                               IsVisible="{Binding IsHeader}" />
+                                    <ItemsControl ItemsSource="{Binding Channels}"
+                                                  IsVisible="{Binding HasChannels}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ChannelViewModel">
                                                 <Border Classes="channelRow"

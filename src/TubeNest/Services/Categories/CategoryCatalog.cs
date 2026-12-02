@@ -1,3 +1,4 @@
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 
 namespace TubeNest.Services.Categories;
@@ -133,5 +134,9 @@ public sealed class CategoryCatalog
         }
     }
 
-    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private void RaiseChanged()
+    {
+        UiThreadDiagnostics.AssertOnUiThread("CategoryCatalog");
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:TubeNest.Helpers"
+        x:Class="TubeNest.Views.SecondInstanceWindow"
+        Icon="/Assets/logo.png"
+        Classes="dialog"
+        Title="{loc:Tr SingleInstance.Title}"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+
+    <StackPanel Margin="30" Spacing="18">
+        <TextBlock Classes="h1" Text="{loc:Tr SingleInstance.Title}" />
+        <TextBlock Classes="body"
+                   TextTrimming="None"
+                   TextWrapping="Wrap"
+                   Text="{loc:Tr SingleInstance.Body}" />
+        <Button Classes="primary"
+                HorizontalAlignment="Right"
+                Content="{loc:Tr Common.Close}"
+                IsDefault="True"
+                IsCancel="True"
+                Click="OnCloseClick" />
+    </StackPanel>
+
+</Window>

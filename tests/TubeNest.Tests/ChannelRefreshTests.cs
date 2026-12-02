@@ -131,6 +131,9 @@ public class ChannelRefreshTests
         var visible = Assert.Single(context.ViewModel.VisibleChannels);
         Assert.Equal("API Name", visible.DisplayName);
         Assert.Equal("@apihandle", visible.Handle);
+
+        // Avatar decoding stays lazy; it happens when the refreshed item is actually displayed.
+        _ = visible.Avatar;
         Assert.Contains("avatars/remote-test.png", context.Avatars.RequestedPaths);
 
         Assert.True(context.ViewModel.HasNotification);

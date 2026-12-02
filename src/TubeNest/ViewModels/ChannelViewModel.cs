@@ -15,6 +15,10 @@ public sealed partial class ChannelViewModel : ViewModelBase
 {
     private readonly IChannelInteraction? _interaction;
     private readonly ILocalizationService? _localization;
+    private readonly IAvatarImageProvider? _avatars;
+    private readonly string? _thumbnailPath;
+    private bool _avatarResolved;
+    private Bitmap? _avatar;
 
     public ChannelViewModel(
         Channel channel,
@@ -25,9 +29,10 @@ public sealed partial class ChannelViewModel : ViewModelBase
         Channel = channel ?? throw new ArgumentNullException(nameof(channel));
         _interaction = interaction;
         _localization = localization;
+        _avatars = avatars;
+        _thumbnailPath = channel.ThumbnailPath;
 
         CanModify = !channel.IsSample;
-        Avatar = avatars?.Get(channel.ThumbnailPath);
 
         OpenCommand = new RelayCommand(
             () => _interaction?.Open(this),
@@ -83,13 +88,26 @@ public sealed partial class ChannelViewModel : ViewModelBase
     /// <summary>First letter or digit of the display name, used by the avatar placeholder.</summary>
     public string Initial => ComputeInitial(Channel.DisplayName);
 
-    /// <summary>Decoded cached avatar, or <c>null</c> when the channel uses the letter placeholder.</summary>
-    [ObservableProperty]
-    private Bitmap? _avatar;
+    /// <summary>
+    /// Decoded cached avatar, or <c>null</c> when the channel uses the letter placeholder.
+    /// Decoding is lazy: a view model that is never displayed never opens or decodes an image,
+    /// which keeps a 2,000-channel library cheap to build.
+    /// </summary>
+    public Bitmap? Avatar
+    {
+        get
+        {
+            if (!_avatarResolved)
+            {
+                _avatarResolved = true;
+                _avatar = _avatars?.Get(_thumbnailPath);
+            }
+
+            return _avatar;
+        }
+    }
 
     public bool HasAvatar => Avatar is not null;
-
-    partial void OnAvatarChanged(Bitmap? value) => OnPropertyChanged(nameof(HasAvatar));
 
     /// <summary>Localized category name, assigned by the parent view model.</summary>
     [ObservableProperty]
