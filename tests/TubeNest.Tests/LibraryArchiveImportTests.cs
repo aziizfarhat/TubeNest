@@ -5,6 +5,7 @@ using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Library;
 using TubeNest.Services.Themes;
+using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
 
@@ -25,6 +26,7 @@ public class LibraryArchiveImportTests
         DefaultView = nameof(LibraryViewMode.List),
         CardSize = nameof(CardSize.Large),
         SortOption = nameof(ChannelSortOption.NameAscending),
+        CategorySort = nameof(CategorySortOption.NameDescending),
     };
 
     [Fact]
@@ -331,6 +333,7 @@ public class LibraryArchiveImportTests
         Assert.Equal(LibraryViewMode.Grid, mergeWith.FinalSettings.DefaultView);
         Assert.Equal(CardSize.Small, mergeWith.FinalSettings.CardSize);
         Assert.Equal(ChannelSortOption.DateAddedOldest, mergeWith.FinalSettings.SortOption);
+        Assert.Equal(CategorySortOption.Personalized, mergeWith.FinalSettings.CategorySort);
 
         var replaceWithout = harness.Planner.Plan(package, Options(LibraryImportMode.Replace));
         Assert.Equal(current, replaceWithout.FinalSettings);
@@ -343,6 +346,7 @@ public class LibraryArchiveImportTests
         Assert.Equal(LibraryViewMode.List, replaceWith.FinalSettings.DefaultView);
         Assert.Equal(CardSize.Large, replaceWith.FinalSettings.CardSize);
         Assert.Equal(ChannelSortOption.NameAscending, replaceWith.FinalSettings.SortOption);
+        Assert.Equal(CategorySortOption.NameDescending, replaceWith.FinalSettings.CategorySort);
     }
 
     [Fact]
@@ -461,5 +465,37 @@ public class LibraryArchiveImportTests
         Assert.Equal(secretsContent, File.ReadAllText(target.Paths.SecretsFile));
         Assert.True(File.Exists(report.BackupPath));
         Assert.False(LibraryArchiveTestSupport.ArchiveContainsText(report.BackupPath, targetKey));
+    }
+
+    [Fact]
+    public async Task Applying_appearance_updates_an_open_settings_dialog()
+    {
+        using var harness = new LibraryTestHarness();
+        var settings = new SettingsViewModel(
+            TestData.CreateLocalization(),
+            harness.Theme,
+            harness.Accent,
+            harness.Settings,
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+
+        var path = LibraryArchiveTestSupport.WriteArchive(
+            harness.ArchivePath(),
+            new[] { LibraryArchiveTestSupport.Channel("Alpha") },
+            settings: DarkAppearance());
+
+        using var package = await harness.Reader.ReadAsync(
+            path,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var plan = harness.Planner.Plan(package, Options(appearance: true));
+        await harness.Applier.ApplyAsync(
+            package,
+            plan,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(AppTheme.Dark, settings.SelectedTheme?.Theme);
+        Assert.Equal("#112233", settings.AccentHexInput);
+        Assert.True(settings.IsCustomAccentSelected);
+        Assert.All(settings.AccentPresets, option => Assert.False(option.IsSelected));
     }
 }

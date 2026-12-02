@@ -1,4 +1,12 @@
+using TubeNest.Infrastructure;
+
 namespace TubeNest.Services.Channels;
+
+/// <summary>Outcome of an orphan sweep: how many files were removed and how many bytes freed.</summary>
+public readonly record struct AvatarSweepResult(int DeletedCount, long BytesFreed)
+{
+    public static AvatarSweepResult Empty => new(0, 0);
+}
 
 /// <summary>Reason a local avatar could not be imported. Mapped to a localized message by the UI.</summary>
 public enum AvatarImportError
@@ -218,6 +226,102 @@ public sealed class AvatarCache
         {
             TryDelete(path);
         }
+    }
+
+    /// <summary>How recently modified a file must be to be left alone by an orphan sweep.</summary>
+    public static TimeSpan SweepMinimumAge => TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Removes regular files directly inside the avatar folder that no supplied relative path
+    /// references. Only the top directory is scanned, links/reparse points are skipped, and files
+    /// modified after <paramref name="modifiedBeforeUtc"/> are kept so an in-progress write is never
+    /// interrupted. Best effort: failures are ignored and summarized in one log line.
+    /// </summary>
+    public AvatarSweepResult SweepOrphans(
+        IEnumerable<string?> referencedPaths,
+        DateTimeOffset? modifiedBeforeUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(referencedPaths);
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        var referenced = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var relativePath in referencedPaths)
+        {
+            var absolute = Resolve(relativePath);
+            if (absolute is not null)
+            {
+                referenced.Add(absolute);
+            }
+        }
+
+        var cutoff = modifiedBeforeUtc ?? DateTimeOffset.UtcNow - SweepMinimumAge;
+        var deleted = 0;
+        long bytesFreed = 0;
+
+        try
+        {
+            if (!Directory.Exists(AvatarDirectory))
+            {
+                return AvatarSweepResult.Empty;
+            }
+
+            var root = Path.GetFullPath(AvatarDirectory);
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.TopDirectoryOnly))
+            {
+                string fullPath;
+                FileInfo info;
+                try
+                {
+                    fullPath = Path.GetFullPath(file);
+                    if (!string.Equals(Path.GetDirectoryName(fullPath), root, comparison))
+                    {
+                        continue;
+                    }
+
+                    info = new FileInfo(fullPath);
+                    if (!info.Exists ||
+                        info.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                        info.LastWriteTimeUtc > cutoff.UtcDateTime ||
+                        referenced.Contains(fullPath))
+                    {
+                        continue;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    continue;
+                }
+
+                var length = info.Length;
+                try
+                {
+                    info.Delete();
+                    deleted++;
+                    bytesFreed += length;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // A locked file is retried on the next sweep; it is not an application failure.
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return new AvatarSweepResult(deleted, bytesFreed);
+        }
+
+        if (deleted > 0)
+        {
+            AppLog.Write(
+                "avatar-sweep",
+                $"Removed {deleted} orphaned avatar file(s), freed {bytesFreed} byte(s).");
+        }
+
+        return new AvatarSweepResult(deleted, bytesFreed);
     }
 
     /// <summary>

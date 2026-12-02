@@ -37,6 +37,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private CancellationTokenSource? _notificationExpiry;
     private string? _notificationKey;
     private bool _disposed;
+    private bool _syncingSettings;
 
     [ObservableProperty]
     private ChannelViewModel? _selectedChannel;
@@ -46,6 +47,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     [ObservableProperty]
     private ChannelSortOption _sortOption = ChannelSortOption.Personalized;
+
+    [ObservableProperty]
+    private CategorySortOption _categorySort = CategorySortOption.Personalized;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -100,6 +104,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         // Restore the stored presentation without triggering a redundant save.
         _viewMode = settings.Current.DefaultView;
         _sortOption = settings.Current.SortOption;
+        _categorySort = settings.Current.CategorySort;
 
         PrimaryNavigation = new[]
         {
@@ -119,6 +124,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _library.CollectionChanged += OnLibraryChanged;
         _localization.LanguageChanged += OnLanguageChanged;
         _catalog.Changed += OnCategoriesChanged;
+        _settings.Changed += OnSettingsChanged;
         if (_channelManager is not null)
         {
             _channelManager.Changed += OnChannelsChanged;
@@ -212,6 +218,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Localized label of the active order, shown on the Sort button.</summary>
     public string SortLabel => _localization.Get(SortKey(SortOption));
 
+    public bool IsCategorySortPersonalized => CategorySort == CategorySortOption.Personalized;
+
+    public bool IsCategorySortNameAscending => CategorySort == CategorySortOption.NameAscending;
+
+    public bool IsCategorySortNameDescending => CategorySort == CategorySortOption.NameDescending;
+
+    /// <summary>Localized tooltip of the sidebar category sort button.</summary>
+    public string CategorySortTooltip => _localization.Get("Tooltip.SortCategories");
+
     /// <summary>True when the app is running with development sample data (Debug builds only).</summary>
     public bool IsDevelopmentSeed { get; }
 
@@ -260,6 +275,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _library.CollectionChanged -= OnLibraryChanged;
         _localization.LanguageChanged -= OnLanguageChanged;
         _catalog.Changed -= OnCategoriesChanged;
+        _settings.Changed -= OnSettingsChanged;
         if (_channelManager is not null)
         {
             _channelManager.Changed -= OnChannelsChanged;
@@ -298,6 +314,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     [RelayCommand]
     private void SortByCategory() => SelectSort(ChannelSortOption.Category);
+
+    [RelayCommand]
+    private void SortCategoriesPersonalized() => CategorySort = CategorySortOption.Personalized;
+
+    [RelayCommand]
+    private void SortCategoriesNameAscending() => CategorySort = CategorySortOption.NameAscending;
+
+    [RelayCommand]
+    private void SortCategoriesNameDescending() => CategorySort = CategorySortOption.NameDescending;
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -366,15 +391,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Category choices shared by the editor and the change-category dialog.</summary>
     public IReadOnlyList<ChannelCategoryOption> CreateCategoryOptions()
     {
-        var options = new List<ChannelCategoryOption>
-        {
-            new(null, _localization.Get("Nav.Uncategorized")),
-        };
+        var options = OrderedCategories()
+            .Select(category => new ChannelCategoryOption(
+                category.Id,
+                category.GetDisplayName(_localization.CurrentLanguage)))
+            .ToList();
 
-        options.AddRange(_catalog.Categories.Select(category => new ChannelCategoryOption(
-            category.Id,
-            category.GetDisplayName(_localization.CurrentLanguage))));
-
+        // Uncategorized is always the last choice in every sort mode.
+        options.Add(new ChannelCategoryOption(null, _localization.Get("Nav.Uncategorized")));
         return options;
     }
 
@@ -394,7 +418,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     partial void OnViewModeChanged(LibraryViewMode value)
     {
         RaiseViewVisibility();
-        _settings.Update(current => current with { DefaultView = value });
+        if (!_syncingSettings)
+        {
+            _settings.Update(current => current with { DefaultView = value });
+        }
     }
 
     partial void OnIsEmptyChanged(bool value) => RaiseViewVisibility();
@@ -410,8 +437,117 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     {
         RaiseSortSelection();
         OnPropertyChanged(nameof(SortLabel));
-        _settings.Update(current => current with { SortOption = value });
+        if (!_syncingSettings)
+        {
+            _settings.Update(current => current with { SortOption = value });
+        }
+
         RefreshVisibleChannels();
+    }
+
+    partial void OnCategorySortChanged(CategorySortOption value)
+    {
+        RaiseCategorySortSelection();
+        if (!_syncingSettings)
+        {
+            _settings.Update(current => current with { CategorySort = value });
+        }
+
+        ApplyCategorySort();
+        RefreshVisibleChannels();
+    }
+
+    private void RaiseCategorySortSelection()
+    {
+        OnPropertyChanged(nameof(IsCategorySortPersonalized));
+        OnPropertyChanged(nameof(IsCategorySortNameAscending));
+        OnPropertyChanged(nameof(IsCategorySortNameDescending));
+        OnPropertyChanged(nameof(CategorySortTooltip));
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        // An import (or any code path) may change the persisted preferences while this view model
+        // lives. Restore the observable properties without re-saving them.
+        var current = _settings.Current;
+
+        _syncingSettings = true;
+        try
+        {
+            if (ViewMode != current.DefaultView)
+            {
+                ViewMode = current.DefaultView;
+            }
+
+            if (SortOption != current.SortOption && IsCategorySortAvailable)
+            {
+                SortOption = current.SortOption;
+            }
+
+            if (CategorySort != current.CategorySort)
+            {
+                CategorySort = current.CategorySort;
+            }
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+    }
+
+    /// <summary>Categories in the active display order (Uncategorized is appended separately).</summary>
+    public IReadOnlyList<Category> OrderedCategories() =>
+        CategoryOrdering.Order(_catalog.Categories, CategorySort, _localization.CurrentLanguage);
+
+    /// <summary>
+    /// Reorders the existing sidebar entries in place so selection, counts and handlers survive a
+    /// sort or language change. The catalog's manual order is never touched.
+    /// </summary>
+    private void ApplyCategorySort()
+    {
+        var byId = Categories
+            .Where(item => item.CategoryId is not null)
+            .ToDictionary(item => item.CategoryId!, StringComparer.Ordinal);
+
+        var desired = new List<NavigationItemViewModel>(Categories.Count);
+        foreach (var category in OrderedCategories())
+        {
+            if (byId.TryGetValue(category.Id, out var item))
+            {
+                desired.Add(item);
+            }
+        }
+
+        var uncategorized = Categories.FirstOrDefault(item => item.IsUncategorized);
+        if (uncategorized is not null)
+        {
+            desired.Add(uncategorized);
+        }
+
+        for (var index = 0; index < desired.Count; index++)
+        {
+            var currentIndex = Categories.IndexOf(desired[index]);
+            if (currentIndex != index && currentIndex >= 0)
+            {
+                Categories.Move(currentIndex, index);
+            }
+        }
+
+        UpdateCategoryReorderState();
+    }
+
+    private void UpdateCategoryReorderState()
+    {
+        var canReorder = CategorySort == CategorySortOption.Personalized;
+        var tooltip = canReorder
+            ? null
+            : _localization.Get("Tooltip.ReorderCategoryDisabled");
+
+        foreach (var item in Categories)
+        {
+            item.CanReorder = canReorder && !item.IsUncategorized;
+            item.ReorderTooltip = item.IsUncategorized ? null : tooltip;
+        }
     }
 
     private void SelectSort(ChannelSortOption option)
@@ -674,7 +810,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     {
         Categories.Clear();
 
-        foreach (var category in _catalog.Categories)
+        foreach (var category in OrderedCategories())
         {
             var geometry = CategoryVisuals.GetGeometry(category.Icon);
             var brush = CategoryVisuals.GetBrush(category.Color);
@@ -706,6 +842,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             DisplayName = _localization.Get("Nav.Uncategorized"),
             CanReorder = false,
         });
+
+        UpdateCategoryReorderState();
     }
 
     private void RestoreSelection(NavigationKind kind, string? categoryId)
@@ -849,7 +987,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             bucket.Add(item);
         }
 
-        foreach (var category in _catalog.Categories)
+        foreach (var category in OrderedCategories())
         {
             if (!categorized.Remove(category.Id, out var bucket))
             {
@@ -963,6 +1101,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         }
 
         OnPropertyChanged(nameof(SortLabel));
+        OnPropertyChanged(nameof(CategorySortTooltip));
+        ApplyCategorySort();
         RefreshVisibleChannels();
     }
 

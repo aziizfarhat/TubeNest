@@ -140,6 +140,14 @@ public sealed class LibraryImportApplier
             // write is still running when the report is shown or the application exits.
             await _settings.FlushAsync(cancellationToken).ConfigureAwait(false);
 
+            // Replace/restore drops references to the previous library's avatars. Sweep the files
+            // that are now unused, off the UI thread and only after everything was persisted.
+            // Sample channels are included as references so their files are never removed.
+            var finalChannels = plan.FinalChannels.Concat(snapshot.SampleChannels).ToList();
+            await Task.Run(
+                () => AvatarMaintenance.SweepAfterImport(_avatars, finalChannels),
+                CancellationToken.None).ConfigureAwait(false);
+
             progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Done, 1, 1));
 
             return new LibraryImportReport(

@@ -24,6 +24,8 @@ public sealed class SettingsDocument
 
     public string? SortOption { get; set; }
 
+    public string? CategorySort { get; set; }
+
     public static SettingsDocument From(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -37,6 +39,7 @@ public sealed class SettingsDocument
             DefaultView = settings.DefaultView.ToString(),
             CardSize = settings.CardSize.ToString(),
             SortOption = settings.SortOption.ToString(),
+            CategorySort = settings.CategorySort.ToString(),
         };
     }
 
@@ -53,6 +56,7 @@ public sealed class SettingsDocument
             DefaultView = ParseEnum(DefaultView, LibraryViewMode.Grid),
             CardSize = ParseEnum(CardSize, Models.CardSize.Medium),
             SortOption = ParseEnum(SortOption, ChannelSortOption.Personalized),
+            CategorySort = ParseEnum(CategorySort, CategorySortOption.Personalized),
         };
     }
 

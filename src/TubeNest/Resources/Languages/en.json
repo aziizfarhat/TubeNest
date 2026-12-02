@@ -18,6 +18,9 @@
     "Nav.Uncategorized": "Uncategorized",
     "Nav.Settings": "Settings",
     "Nav.About": "About",
+    "Nav.CategorySort.Personalized": "Personalized",
+    "Nav.CategorySort.NameAscending": "Name (A–Z)",
+    "Nav.CategorySort.NameDescending": "Name (Z–A)",
 
     "Toolbar.SearchWatermark": "Search channels",
     "Toolbar.AddChannel": "Add channel",
@@ -135,6 +138,8 @@
 
     "Tooltip.AddChannel": "Add a channel manually.",
     "Tooltip.AddCategory": "Create a new category.",
+    "Tooltip.SortCategories": "Change how categories are ordered.",
+    "Tooltip.ReorderCategoryDisabled": "Switch to Personalized to reorder categories.",
     "Tooltip.Search": "Search by name, handle, description or notes.",
     "Tooltip.Sort": "Change the channel order.",
     "Tooltip.SortPersonalized": "Your custom order. Drag channels to reorder them.",

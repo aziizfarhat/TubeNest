@@ -18,6 +18,9 @@
     "Nav.Uncategorized": "Sans catégorie",
     "Nav.Settings": "Paramètres",
     "Nav.About": "À propos",
+    "Nav.CategorySort.Personalized": "Personnalisé",
+    "Nav.CategorySort.NameAscending": "Nom (A–Z)",
+    "Nav.CategorySort.NameDescending": "Nom (Z–A)",
 
     "Toolbar.SearchWatermark": "Rechercher une chaîne",
     "Toolbar.AddChannel": "Ajouter une chaîne",
@@ -135,6 +138,8 @@
 
     "Tooltip.AddChannel": "Ajouter une chaîne manuellement.",
     "Tooltip.AddCategory": "Créer une nouvelle catégorie.",
+    "Tooltip.SortCategories": "Changer l'ordre des catégories.",
+    "Tooltip.ReorderCategoryDisabled": "Passez au tri Personnalisé pour réordonner les catégories.",
     "Tooltip.Search": "Rechercher par nom, identifiant, description ou notes.",
     "Tooltip.Sort": "Changer l'ordre des chaînes.",
     "Tooltip.SortPersonalized": "Votre ordre personnalisé. Faites glisser les chaînes pour les réordonner.",

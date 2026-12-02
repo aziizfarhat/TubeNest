@@ -65,9 +65,9 @@ public class ChannelDialogViewModelTests
         Assert.Null(viewModel.AvatarPreview);
         Assert.Null(viewModel.AvatarSourcePath);
         Assert.False(viewModel.HasError);
-        Assert.Equal("Uncategorized", viewModel.Categories[0].Name);
-        Assert.Null(viewModel.Categories[0].Id);
-        Assert.Same(viewModel.Categories[0], viewModel.SelectedCategory);
+        Assert.Equal("Uncategorized", viewModel.Categories[^1].Name);
+        Assert.Null(viewModel.Categories[^1].Id);
+        Assert.Same(viewModel.Categories[^1], viewModel.SelectedCategory);
     }
 
     [Fact]

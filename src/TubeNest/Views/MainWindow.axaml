@@ -47,6 +47,7 @@
                     <Button Grid.Row="1"
                             Classes="nav"
                             Classes.selected="{Binding IsSelected}"
+                            ToolTip.Tip="{Binding ReorderTooltip}"
                             Command="{Binding SelectCommand}">
                         <Button.ContextMenu>
                             <ContextMenu x:DataType="vm:NavigationItemViewModel">
@@ -124,11 +125,40 @@
                     <ItemsControl ItemsSource="{Binding PrimaryNavigation}"
                                   ItemTemplate="{StaticResource NavItemTemplate}" />
 
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,18,4,2">
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="12,18,4,2">
                         <TextBlock Classes="eyebrow"
                                    VerticalAlignment="Center"
                                    Text="{loc:Tr Nav.Categories}" />
                         <Button Grid.Column="1"
+                                x:Name="CategorySortButton"
+                                Classes="iconGhost"
+                                Margin="0,0,2,0"
+                                ToolTip.Tip="{Binding CategorySortTooltip}"
+                                AutomationProperties.Name="{Binding CategorySortTooltip}">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem x:Name="CategorySortPersonalizedItem"
+                                              Header="{loc:Tr Nav.CategorySort.Personalized}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsCategorySortPersonalized, Mode=OneWay}"
+                                              Command="{Binding SortCategoriesPersonalizedCommand}" />
+                                    <MenuItem x:Name="CategorySortNameAscendingItem"
+                                              Header="{loc:Tr Nav.CategorySort.NameAscending}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsCategorySortNameAscending, Mode=OneWay}"
+                                              Command="{Binding SortCategoriesNameAscendingCommand}" />
+                                    <MenuItem x:Name="CategorySortNameDescendingItem"
+                                              Header="{loc:Tr Nav.CategorySort.NameDescending}"
+                                              ToggleType="Radio"
+                                              IsChecked="{Binding IsCategorySortNameDescending, Mode=OneWay}"
+                                              Command="{Binding SortCategoriesNameDescendingCommand}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                            <PathIcon Width="12"
+                                      Height="12"
+                                      Data="M3,5 H21 L14,13 V20 L10,18 V13 Z" />
+                        </Button>
+                        <Button Grid.Column="2"
                                 x:Name="AddCategoryButton"
                                 Classes="iconGhost"
                                 Command="{Binding AddCategoryCommand}"

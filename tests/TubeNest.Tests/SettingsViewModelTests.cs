@@ -258,5 +258,79 @@ public class SettingsViewModelTests
         Assert.True(viewModel.AccentPresets.Single(option => option.Hex == "#E11D48").IsSelected);
         Assert.Equal(0, settings.UpdateCount);
     }
+
+    [Fact]
+    public void An_external_accent_change_updates_the_existing_selectors()
+    {
+        var accent = TestData.CreateAccent();
+        var viewModel = CreateWithAccent(new RecordingAccentApplier(), accent: accent);
+
+        accent.Apply("#123456");
+
+        Assert.Equal("#123456", viewModel.AccentHexInput);
+        Assert.True(viewModel.IsCustomAccentSelected);
+        Assert.All(viewModel.AccentPresets, option => Assert.False(option.IsSelected));
+
+        accent.Apply("#0D9488");
+
+        Assert.Equal("#0D9488", viewModel.AccentHexInput);
+        Assert.False(viewModel.IsCustomAccentSelected);
+        Assert.True(viewModel.AccentPresets.Single(option => option.Hex == "#0D9488").IsSelected);
+    }
+
+    [Fact]
+    public void An_external_theme_and_language_change_update_the_existing_selectors()
+    {
+        var localization = TestData.CreateLocalization();
+        var theme = new ThemeService(new RecordingThemeApplier());
+        var viewModel = CreateWithAccent(
+            new RecordingAccentApplier(),
+            localization: localization,
+            theme: theme);
+
+        theme.Apply(AppTheme.Dark);
+        localization.SetLanguage("fr");
+
+        Assert.Equal(AppTheme.Dark, viewModel.SelectedTheme?.Theme);
+        Assert.Equal("fr", viewModel.SelectedLanguage?.Code);
+    }
+
+    [Fact]
+    public void Reopening_settings_shows_the_current_accent_theme_and_language()
+    {
+        var localization = TestData.CreateLocalization();
+        var theme = new ThemeService(new RecordingThemeApplier());
+        var accent = TestData.CreateAccent();
+        var settings = new RecordingSettingsService();
+
+        _ = CreateWithAccent(
+            new RecordingAccentApplier(),
+            settings,
+            localization,
+            theme,
+            accent);
+
+        accent.Apply("#123456");
+        theme.Apply(AppTheme.Dark);
+        localization.SetLanguage("fr");
+        settings.Update(current => current with
+        {
+            AccentColor = "#123456",
+            Theme = AppTheme.Dark,
+            Language = "fr",
+        });
+
+        var reopened = CreateWithAccent(
+            new RecordingAccentApplier(),
+            settings,
+            localization,
+            theme,
+            accent);
+
+        Assert.Equal("#123456", reopened.AccentHexInput);
+        Assert.True(reopened.IsCustomAccentSelected);
+        Assert.Equal(AppTheme.Dark, reopened.SelectedTheme?.Theme);
+        Assert.Equal("fr", reopened.SelectedLanguage?.Code);
+    }
 }
 

@@ -1135,6 +1135,51 @@ public class ShellTests
     }
 
     [AvaloniaFact]
+    public void A_custom_accent_shows_a_filled_indicator_in_the_settings_dialog()
+    {
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var accent = new AccentService(new AvaloniaAccentApplier());
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            accent,
+            new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+        var dialog = new SettingsDialog(settings);
+
+        try
+        {
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var indicator = dialog.FindControl<Border>("CustomAccentIndicator");
+            Assert.NotNull(indicator);
+            Assert.False(indicator!.IsVisible);
+
+            accent.Apply("#112233");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(settings.IsCustomAccentSelected);
+            Assert.True(indicator.IsVisible);
+            Assert.All(settings.AccentPresets, option => Assert.False(option.IsSelected));
+
+            accent.Apply("#2563EB");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(settings.IsCustomAccentSelected);
+            Assert.False(indicator.IsVisible);
+        }
+        finally
+        {
+            dialog.Close();
+            accent.Apply(null);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Theme_selector_applies_the_variant_to_the_application()
     {
         using var temp = new TempDirectory();
@@ -1428,6 +1473,43 @@ public class ShellTests
             application.RequestedThemeVariant = ThemeVariant.Default;
             Dispatcher.UIThread.RunJobs();
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Category_sort_menu_checks_the_current_choice_and_applies_a_click()
+    {
+        using var shell = new ShellHost(isDevelopmentSeed: false);
+
+        var button = shell.Window.FindControl<Button>("CategorySortButton");
+        Assert.NotNull(button);
+        Assert.True(button!.Focusable);
+
+        var flyout = Assert.IsType<MenuFlyout>(button.Flyout);
+        var items = flyout.Items.Cast<MenuItem>().ToList();
+        Assert.Equal(3, items.Count);
+
+        flyout.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            Assert.True(items[0].IsChecked);
+            Assert.False(items[1].IsChecked);
+            Assert.False(items[2].IsChecked);
+
+            items[1].Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(CategorySortOption.NameAscending, shell.ViewModel.CategorySort);
+            Assert.False(items[0].IsChecked);
+            Assert.True(items[1].IsChecked);
+            Assert.False(items[2].IsChecked);
+        }
+        finally
+        {
+            flyout.Hide();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 }

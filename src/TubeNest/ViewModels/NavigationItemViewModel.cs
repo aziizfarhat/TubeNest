@@ -93,6 +93,10 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
     [ObservableProperty]
     private bool _canReorder;
 
+    /// <summary>Localized explanation shown when dragging is unavailable in the active sort.</summary>
+    [ObservableProperty]
+    private string? _reorderTooltip;
+
     /// <summary>True while a channel is dragged over this category as a move target.</summary>
     [ObservableProperty]
     private bool _isDropTarget;

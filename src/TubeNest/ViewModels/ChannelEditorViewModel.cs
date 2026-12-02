@@ -148,7 +148,8 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         Channel? existing,
         Func<ChannelDraft, ChannelMetadata?, Task<ChannelSaveResult>> save,
         IAvatarImageProvider? avatars = null,
-        IYouTubeService? youtube = null)
+        IYouTubeService? youtube = null,
+        CategorySortOption categorySort = CategorySortOption.Personalized)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         ArgumentNullException.ThrowIfNull(categories);
@@ -156,14 +157,15 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         _existing = existing;
         _youtube = youtube;
 
-        var options = new List<ChannelCategoryOption>
-        {
-            new(null, localization.Get("Nav.Uncategorized")),
-        };
-        options.AddRange(categories.Select(category => new ChannelCategoryOption(
-            category.Id,
-            category.GetDisplayName(localization.CurrentLanguage))));
+        var options = CategoryOrdering
+            .Order(categories, categorySort, localization.CurrentLanguage)
+            .Select(category => new ChannelCategoryOption(
+                category.Id,
+                category.GetDisplayName(localization.CurrentLanguage)))
+            .ToList();
 
+        // Uncategorized is always the last choice in every sort mode.
+        options.Add(new ChannelCategoryOption(null, localization.Get("Nav.Uncategorized")));
         Categories = options;
 
         if (existing is not null)
@@ -175,7 +177,7 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
             Notes = existing.CustomNotes ?? string.Empty;
             SelectedCategory = Categories.FirstOrDefault(option =>
                                   string.Equals(option.Id, existing.CategoryId, StringComparison.Ordinal))
-                              ?? Categories[0];
+                              ?? Categories[^1];
 
             if (!string.IsNullOrWhiteSpace(existing.ThumbnailPath))
             {

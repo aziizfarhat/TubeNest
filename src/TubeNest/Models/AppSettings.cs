@@ -28,6 +28,12 @@ public sealed record AppSettings
     /// <summary>Channel order restored when the main window opens.</summary>
     public ChannelSortOption SortOption { get; init; } = ChannelSortOption.Personalized;
 
+    /// <summary>
+    /// Category order restored when the main window opens. Existing profiles without the field
+    /// fall back to the manual drag-and-drop order.
+    /// </summary>
+    public CategorySortOption CategorySort { get; init; } = CategorySortOption.Personalized;
+
     /// <summary>Preferred card size. Stored now; adjustable in Phase 7.</summary>
     public CardSize CardSize { get; init; } = CardSize.Medium;
 }

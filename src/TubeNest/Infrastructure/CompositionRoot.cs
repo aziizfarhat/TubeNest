@@ -69,6 +69,13 @@ public static class CompositionRoot
         // The initial load (including development sample data) is never written by itself.
         provider.GetRequiredService<ChannelLibraryPersistence>().Activate();
 
+        // Remove avatar files that no loaded channel references. The guard refuses to run after a
+        // failed or recovered channels load, and the work stays off the UI thread after startup.
+        var channelStore = provider.GetRequiredService<IChannelStore>();
+        var startupChannels = library.ToList();
+        var avatars = provider.GetRequiredService<AvatarCache>();
+        _ = Task.Run(() => AvatarMaintenance.SweepAtStartup(channelStore, avatars, startupChannels));
+
         return provider;
     }
 

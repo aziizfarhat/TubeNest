@@ -244,11 +244,9 @@ public sealed class ChannelManager
 
         await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
 
-        if (oldThumbnail is not null &&
-            !string.Equals(oldThumbnail, channel.ThumbnailPath, StringComparison.Ordinal))
-        {
-            _avatars.Delete(oldThumbnail);
-        }
+        // Only the final persisted state decides whether the old file is still in use. This keeps
+        // a hash-named remote avatar that another channel still references.
+        DeleteAvatarIfUnreferenced(oldThumbnail);
 
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channel);
@@ -317,6 +315,7 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
         }
 
+        var previousThumbnail = channel.ThumbnailPath;
         var complete = await ApplyMetadataAsync(
                 channel,
                 preview.Metadata,
@@ -325,6 +324,10 @@ public sealed class ChannelManager
             .ConfigureAwait(true);
 
         await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
+
+        // The previous automatic avatar is removed only when the save succeeded and no other
+        // channel still points at the same file.
+        DeleteAvatarIfUnreferenced(previousThumbnail);
 
         Changed?.Invoke(this, EventArgs.Empty);
         return complete
@@ -350,10 +353,9 @@ public sealed class ChannelManager
         _library.Remove(channel);
         await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
 
-        if (thumbnail is not null)
-        {
-            _avatars.Delete(thumbnail);
-        }
+        // A cached remote avatar can be shared by several channels (the file name is a hash), so
+        // the file only disappears once the final persisted state no longer references it.
+        DeleteAvatarIfUnreferenced(thumbnail);
 
         return ChannelSaveResult.Success(channel);
     }
@@ -646,16 +648,9 @@ public sealed class ChannelManager
 
             if (download.IsSuccess && !string.IsNullOrWhiteSpace(download.RelativePath))
             {
-                var previous = channel.ThumbnailPath;
                 channel.ThumbnailPath = download.RelativePath;
                 channel.IsAvatarAutomatic = true;
                 avatarAvailable = true;
-
-                if (!string.IsNullOrWhiteSpace(previous) &&
-                    !string.Equals(previous, download.RelativePath, StringComparison.Ordinal))
-                {
-                    _avatars.Delete(previous);
-                }
             }
             else
             {
@@ -666,6 +661,28 @@ public sealed class ChannelManager
         }
 
         return hasName && hasChannelId && hasDescription && avatarAvailable;
+    }
+
+    /// <summary>Deletes a cached avatar only when no channel in the final state references it.</summary>
+    private void DeleteAvatarIfUnreferenced(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return;
+        }
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        if (_library.Any(channel =>
+                !string.IsNullOrWhiteSpace(channel.ThumbnailPath) &&
+                string.Equals(channel.ThumbnailPath, relativePath, comparison)))
+        {
+            return;
+        }
+
+        _avatars.Delete(relativePath);
     }
 
     private int NextSortOrder() => ChannelRanking.NextRank(_library);

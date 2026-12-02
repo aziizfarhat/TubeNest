@@ -64,7 +64,8 @@ and keep everything on your own machine.
 | Create, rename and delete custom categories | Working |
 | Optional category translations (English / French) with base-name fallback | Working |
 | Category icons and accent colors | Working |
-| Drag-and-drop category ordering, restored across restarts | Working |
+| Drag-and-drop category ordering, restored across restarts (Personalized mode) | Working |
+| Category sort menu (Personalized, Name A–Z, Name Z–A) shared by the sidebar and category pickers | Working |
 | Deleting a category reassigns its channels instead of deleting them | Working |
 | Grid and list views sharing one data source | Working |
 | Single-click channel selection shared by both views | Working |
@@ -85,6 +86,7 @@ and keep everything on your own machine.
 | Metadata lookup and preview while adding a channel | Working with an API key |
 | Refresh name, description, handle, channel ID and avatar from the channel menu | Working with an API key |
 | Remote avatar download and offline cache | Working with an API key |
+| Automatic avatar cache cleanup; shared and recently written files are kept | Working |
 | Localized YouTube errors (key, quota, network, not found, timeout) | Working |
 | Localized empty states | Working |
 | Accent color: eight presets or a custom `#RRGGBB` value, applied instantly | Working |
@@ -104,7 +106,7 @@ and keep everything on your own machine.
 | Restore an automatic backup through the same preview flow | Working |
 | Import report with imported/skipped/replaced/conflicting/failed counts and names | Working |
 | Safe writes, backups and corruption recovery | Working |
-| Automated test suite (unit + headless UI) | Working, 837 tests (Debug) / 830 (Release) |
+| Automated test suite (unit + headless UI) | Working, 893 tests (Debug) / 886 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and

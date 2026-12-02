@@ -730,8 +730,8 @@ public class MainWindowViewModelTests
 
         var options = viewModel.CreateCategoryOptions();
 
-        Assert.Null(options[0].Id);
-        Assert.Equal("Uncategorized", options[0].Name);
+        Assert.Equal("Uncategorized", options[^1].Name);
+        Assert.Null(options[^1].Id);
         Assert.Contains(options, option => option.Id == BuiltInCategories.ScienceId);
     }
 }

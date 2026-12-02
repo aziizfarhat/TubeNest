@@ -132,7 +132,7 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
-            AppLog.Error("library-export", exception);
+            LogExpectedRejection("library-export", exception);
             ShowError(exception);
             return null;
         }
@@ -172,7 +172,7 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
-            AppLog.Error("library-read", exception);
+            LogExpectedRejection("library-read", exception);
             ShowError(exception);
             return null;
         }
@@ -215,7 +215,7 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         }
         catch (LibraryArchiveException exception)
         {
-            AppLog.Error("library-import", exception);
+            LogExpectedRejection("library-import", exception);
             ShowError(exception);
             return null;
         }
@@ -265,6 +265,13 @@ public sealed partial class LibraryTransferViewModel : ViewModelBase
         HasError = true;
         ErrorMessage = _localization.Get("Library.Error.Unexpected");
     }
+
+    /// <summary>
+    /// An expected archive rejection is user input, not an application crash: one line with the
+    /// error code is enough, and a stack trace would only add noise to the log.
+    /// </summary>
+    private static void LogExpectedRejection(string source, LibraryArchiveException exception) =>
+        AppLog.Write(source, $"Rejected archive: {exception.Error}.");
 
     public void ShowMessage(string key)
     {

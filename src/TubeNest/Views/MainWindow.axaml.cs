@@ -260,7 +260,8 @@ public partial class MainWindow : Window
     {
         if (_channelManager is null ||
             _localization is null ||
-            _isChannelDialogOpen)
+            _isChannelDialogOpen ||
+            DataContext is not MainWindowViewModel shell)
         {
             return;
         }
@@ -271,7 +272,8 @@ public partial class MainWindow : Window
             existing: null,
             (draft, metadata) => _channelManager.CreateAsync(draft, metadata),
             _avatars,
-            _youtube);
+            _youtube,
+            shell.CategorySort);
 
         await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
     }
@@ -298,7 +300,8 @@ public partial class MainWindow : Window
             channel,
             (draft, _) => _channelManager.UpdateAsync(channel.Id, draft),
             _avatars,
-            _youtube);
+            _youtube,
+            shell.CategorySort);
 
         await ShowChannelDialogAsync(new ChannelEditorDialog(viewModel));
     }

@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  773 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  893 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  766 passed (the 7 seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  886 passed (the seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -680,6 +680,51 @@ with exact profile restore, non-fatal live appearance failure, view-model catch/
 message, legacy backup migration, the crash log, the headless post-import main window and report,
 the sidebar brand, and the Settings Library layout in en/fr. The localization and color audits
 remain green. Headless tests now register Inter, matching the real app's font metrics.
+
+## Pre-Phase 9a improvement pass (DONE)
+
+A small hardening pass before Phase 9, without starting Phase 9 itself.
+
+**Avatar cache cleanup.** Channel delete, avatar replace/reset and metadata refresh now remove a
+cached file only after the new state has been persisted and only when no remaining channel (keyed
+case-insensitively on Windows) still references it, so hash-named remote avatars shared by several
+channels survive. `AvatarCache.SweepOrphans` removes unreferenced regular files directly inside
+`avatars/`: it never follows a reparse point or an outside path, leaves files modified in the last
+five minutes alone, tolerates locked files, and writes one `avatar-sweep` line with the count and
+freed bytes. `AvatarMaintenance` allows a startup sweep only when the last channel load was
+`Missing` or `Loaded` (never after a failed or recovered load) and when no sample channel is loaded;
+imports and restores sweep after their successful commit. No file contents are logged.
+
+**Settings selection state.** `SettingsViewModel` now reads the language, theme and accent from
+`LocalizationService`, `ThemeService`, `AccentService` and `SettingsService` and subscribes to their
+change notifications. An import can therefore update the selectors of an already-open dialog, and
+the custom `#RRGGBB` accent reports as selected instead of leaving every preset unchecked: a filled
+indicator next to the colour input marks the active custom accent.
+
+**Category sorting.** A sort button next to the sidebar's "+" opens a keyboard-accessible menu with
+Personalized, Name A–Z and Name Z–A; the current choice carries a radio check. Name modes compare
+the displayed localized names with a culture-aware, case- and accent-insensitive comparison, mixing
+built-in and custom categories; Uncategorized is always last. The same order feeds the Add/Edit and
+Change-category pickers and the channel "Category" sections, and a language change re-sorts live.
+Outside Personalized, category drag-and-drop is disabled with a localized tooltip while dropping a
+channel onto a category still works. The manual catalog order is never modified, the choice is
+stored as `AppSettings.CategorySort`, and old or invalid settings fall back to Personalized. The
+display preference travels with the existing appearance export/import.
+
+**Archive diagnostics.** Expected `LibraryArchiveException` rejections now log one `AppLog.Write`
+line containing only the error code, with no stack trace; unexpected exceptions still log in full.
+Every `LibraryArchiveError` value is covered by a localized English and French message, and a
+rejected archive leaves the data folder byte-for-byte unchanged (pinned by test).
+
+**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors.
+`dotnet test` (Debug): **893 passed**. `dotnet test -c Release`: **886 passed**. The pass adds 39
+tests covering exclusive/shared avatar deletion, replace, orphan sweep age/path/reparse handling,
+sweep logging, unsafe-load and sample guards, import Replace and backup restore cleanup, external
+accent/theme/language changes with an open or reopened Settings dialog, appearance applied through
+the import path, category ordering in every mode with accented mixed names, Uncategorized last,
+picker/sidebar/group parity, language re-sort, drag gating, manual-order preservation, settings
+migration, the headless sort menu, expected-rejection logging, full archive-error localization and
+the no-write rejection guarantee. The localization and color audits remain green.
 
 ## Known issues and limitations
 

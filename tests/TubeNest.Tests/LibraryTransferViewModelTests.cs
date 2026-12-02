@@ -1,4 +1,6 @@
+using TubeNest.Infrastructure;
 using TubeNest.Services.Library;
+using TubeNest.Services.Localization;
 using TubeNest.ViewModels;
 
 namespace TubeNest.Tests;
@@ -95,4 +97,74 @@ public class LibraryTransferViewModelTests
         Assert.False(viewModel.HasBackups);
         Assert.Empty(viewModel.Backups);
     }
+
+    [Fact]
+    public async Task An_expected_rejection_logs_one_line_without_a_stack_trace()
+    {
+        using var temp = new TempDirectory();
+        AppLog.Initialize(temp.Path);
+
+        try
+        {
+            using var harness = new LibraryTestHarness();
+            var viewModel = new LibraryTransferViewModel(harness.Transfer, TestData.CreateLocalization());
+            var path = harness.ArchivePath("broken.zip");
+            File.WriteAllText(path, "not a zip");
+
+            Assert.Null(await viewModel.ReadAsync(path));
+
+            var text = File.ReadAllText(Path.Combine(temp.Path, AppLog.FileName));
+            Assert.Contains("[library-read] Rejected archive: NotAZip.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("LibraryArchiveException", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(" at TubeNest.", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            AppLog.Reset();
+        }
+    }
+
+    [Fact]
+    public async Task A_rejected_archive_changes_nothing_on_disk()
+    {
+        using var harness = new LibraryTestHarness();
+        var viewModel = new LibraryTransferViewModel(harness.Transfer, TestData.CreateLocalization());
+        var path = harness.ArchivePath("broken.zip");
+        File.WriteAllText(path, "not a zip");
+
+        var before = Snapshot(harness.DataDirectory);
+        Assert.Null(await viewModel.ReadAsync(path));
+        var after = Snapshot(harness.DataDirectory);
+
+        Assert.Equal(before, after);
+        Assert.False(File.Exists(harness.Paths.ChannelsFile));
+        Assert.False(File.Exists(harness.Paths.SettingsFile));
+    }
+
+    [Fact]
+    public void Every_archive_error_has_a_localized_message_in_every_language()
+    {
+        var catalogs = LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly);
+
+        foreach (var error in Enum.GetValues<LibraryArchiveError>())
+        {
+            var key = "Library.Error." + error;
+            foreach (var catalog in catalogs)
+            {
+                Assert.True(
+                    catalog.Strings.ContainsKey(key) && !string.IsNullOrWhiteSpace(catalog.Strings[key]),
+                    $"{catalog.Info.Code} has no message for {key}.");
+            }
+        }
+    }
+
+    private static IReadOnlyList<string> Snapshot(string directory) =>
+        Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .Select(path =>
+            {
+                var info = new FileInfo(path);
+                return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+            })
+            .ToList();
 }

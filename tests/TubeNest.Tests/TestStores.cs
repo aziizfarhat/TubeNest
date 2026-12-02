@@ -61,6 +61,8 @@ internal sealed class FakeChannelStore : IChannelStore
 
     public Func<IReadOnlyList<Channel>, Task>? SaveOverride { get; set; }
 
+    public ChannelStoreLoadStatus LastLoadStatus { get; set; } = ChannelStoreLoadStatus.Unknown;
+
     public int SaveCount
     {
         get

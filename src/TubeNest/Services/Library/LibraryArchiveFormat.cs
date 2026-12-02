@@ -70,6 +70,8 @@ public sealed class LibraryArchiveSettingsDocument
 
     public string? SortOption { get; set; }
 
+    public string? CategorySort { get; set; }
+
     public static LibraryArchiveSettingsDocument From(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -82,6 +84,7 @@ public sealed class LibraryArchiveSettingsDocument
             DefaultView = settings.DefaultView.ToString(),
             CardSize = settings.CardSize.ToString(),
             SortOption = settings.SortOption.ToString(),
+            CategorySort = settings.CategorySort.ToString(),
         };
     }
 
@@ -126,6 +129,7 @@ public sealed class LibraryArchiveSettingsDocument
             DefaultView = ReadEnum(DefaultView, current.DefaultView, "defaultView", warnings),
             CardSize = ReadEnum(CardSize, current.CardSize, "cardSize", warnings),
             SortOption = ReadEnum(SortOption, current.SortOption, "sortOption", warnings),
+            CategorySort = ReadEnum(CategorySort, current.CategorySort, "categorySort", warnings),
         };
     }
 

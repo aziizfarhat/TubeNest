@@ -76,6 +76,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private string _accentError = string.Empty;
 
     private string? _apiErrorKey;
+    private bool _syncingSelection;
 
     public SettingsViewModel(
         ILocalizationService localization,
@@ -128,7 +129,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _hasApiKey = !string.IsNullOrWhiteSpace(_secrets.Load().YoutubeApiKey);
         _apiStatus = _hasApiKey ? YouTubeApiStatus.Configured : YouTubeApiStatus.NotConfigured;
 
+        // These services are the single source of truth. An import or any other code path may
+        // change them while this dialog is closed; the selectors must follow, not cache a copy.
         _localization.LanguageChanged += OnLanguageChanged;
+        _theme.Changed += OnThemeChanged;
+        _accent.Changed += OnAccentChanged;
+        _settings.Changed += OnSettingsChanged;
     }
 
     public IReadOnlyList<LanguageOption> Languages { get; }
@@ -177,7 +183,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     partial void OnSelectedLanguageChanged(LanguageOption? value)
     {
-        if (value is null)
+        if (value is null || _syncingSelection)
         {
             return;
         }
@@ -188,7 +194,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     partial void OnSelectedThemeChanged(ThemeOption? value)
     {
-        if (value is null)
+        if (value is null || _syncingSelection)
         {
             return;
         }
@@ -200,8 +206,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     partial void OnAccentHexInputChanged(string value)
     {
         // Typing invalidates the previous error so the message is not left over from a
-        // different attempt.
-        if (HasAccentError)
+        // different attempt. A programmatic sync is not typing.
+        if (!_syncingSelection && HasAccentError)
         {
             ClearAccentError();
         }
@@ -224,12 +230,102 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        SyncLanguageSelection();
         OnPropertyChanged(nameof(ApiStatusText));
         OnPropertyChanged(nameof(ApiErrorMessage));
 
         if (HasAccentError)
         {
             AccentError = _localization.Get("Settings.Accent.Invalid");
+        }
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => SyncThemeSelection();
+
+    private void OnAccentChanged(object? sender, EventArgs e) => SyncAccentSelection();
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        SyncLanguageSelection();
+        SyncThemeSelection();
+        SyncAccentSelection();
+    }
+
+    private void SyncLanguageSelection()
+    {
+        var option = Languages.FirstOrDefault(candidate =>
+            string.Equals(candidate.Code, _localization.CurrentLanguage, StringComparison.Ordinal));
+
+        if (option is null || ReferenceEquals(option, SelectedLanguage))
+        {
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            SelectedLanguage = option;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private void SyncThemeSelection()
+    {
+        var option = Themes.FirstOrDefault(candidate => candidate.Theme == _theme.Current);
+        if (option is null || ReferenceEquals(option, SelectedTheme))
+        {
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            SelectedTheme = option;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private void SyncAccentSelection()
+    {
+        var accent = _accent.Current ?? _settings.Current.AccentColor;
+        string? normalized = null;
+        if (!string.IsNullOrWhiteSpace(accent) && AccentColorParser.TryParse(accent, out var color))
+        {
+            normalized = AccentColorParser.ToHex(color);
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            AccentHexInput = normalized ?? string.Empty;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+
+        UpdateAccentSelection(normalized);
+    }
+
+    /// <summary>True when the active accent is not one of the preset swatches.</summary>
+    public bool IsCustomAccentSelected
+    {
+        get
+        {
+            var accent = _accent.Current ?? _settings.Current.AccentColor;
+            if (string.IsNullOrWhiteSpace(accent))
+            {
+                return false;
+            }
+
+            return !AccentPresets.Any(option =>
+                string.Equals(option.Hex, accent, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -284,6 +380,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             option.IsSelected = string.Equals(option.Hex, accentHex, StringComparison.OrdinalIgnoreCase);
         }
+
+        OnPropertyChanged(nameof(IsCustomAccentSelected));
     }
 
     private void ShowAccentError()
