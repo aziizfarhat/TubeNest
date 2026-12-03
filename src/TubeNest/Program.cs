@@ -33,6 +33,10 @@ internal sealed class Program
 
         using (guard)
         {
+            // One line per launch makes a successful start visible to the publish smoke test.
+            AppLog.Write(
+                "startup",
+                $"{AppInfo.ProductName} {AppInfo.Version} starting (PID {Environment.ProcessId}).");
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
     }

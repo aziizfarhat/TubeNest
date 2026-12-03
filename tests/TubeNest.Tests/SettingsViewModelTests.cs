@@ -1,3 +1,4 @@
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
@@ -143,7 +144,7 @@ public class SettingsViewModelTests
     {
         var (viewModel, _, _) = Create();
 
-        Assert.Equal("0.1.0", viewModel.Version);
+        Assert.Equal(AppInfo.Version, viewModel.Version);
     }
 
     private static SettingsViewModel CreateWithAccent(

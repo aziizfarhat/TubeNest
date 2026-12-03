@@ -5,7 +5,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>TubeNest</RootNamespace>
     <AssemblyName>TubeNest</AssemblyName>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- app.manifest.template is copied to obj/ and stamped with the assembly version,
+         so the product version is defined only in Directory.Build.props. -->
+    <ApplicationManifest>$(BaseIntermediateOutputPath)$(Configuration)\$(TargetFramework)\app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
@@ -28,6 +30,19 @@
       <_Parameter1>TubeNest.Tests</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+
+  <!-- Generate the Windows application manifest from the committed template and stamp it with
+       the assembly version. This keeps Directory.Build.props as the only version source. -->
+  <Target Name="GenerateTubeNestAppManifest"
+          BeforeTargets="SetWin32ManifestProperties"
+          DependsOnTargets="GetAssemblyVersion">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\app.manifest.template"
+          DestinationFiles="$(ApplicationManifest)" />
+    <XmlPoke XmlInputPath="$(ApplicationManifest)"
+             Query="//*[local-name()='assemblyIdentity']/@version"
+             Value="$(AssemblyVersion)" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />

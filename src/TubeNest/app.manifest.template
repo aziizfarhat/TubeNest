@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <!-- Windows-only manifest. It is ignored on Linux and macOS but keeps DPI
-       awareness and embedded-control behaviour correct on Windows. -->
-  <assemblyIdentity version="0.1.0.0" name="TubeNest.Desktop" />
+       awareness and embedded-control behaviour correct on Windows.
+       The version placeholder is replaced from Directory.Build.props at build time
+       so the product version is never duplicated in this file. -->
+  <assemblyIdentity version="0.0.0.0" name="TubeNest.Desktop" />
 
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>

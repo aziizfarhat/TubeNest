@@ -28,7 +28,7 @@ public sealed class AboutViewModel : ViewModelBase
             $"Data folder: {DataDirectory}");
     }
 
-    /// <summary>Semantic version read from the assembly (currently <c>0.1.0</c>).</summary>
+    /// <summary>Semantic version read from the assembly, defined once in Directory.Build.props.</summary>
     public string Version => AppInfo.Version;
 
     /// <summary>Debug or Release, decided at compile time.</summary>

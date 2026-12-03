@@ -32,6 +32,31 @@ public class AppDataPathsTests
     }
 
     [Fact]
+    public void An_explicit_data_directory_override_is_used_and_ignores_the_build_flavour()
+    {
+        var overrideDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "tubenest-data-override-" + Guid.NewGuid().ToString("N"));
+        var previous = Environment.GetEnvironmentVariable(AppDataPaths.DataDirectoryEnvironmentVariable);
+
+        try
+        {
+            Environment.SetEnvironmentVariable(
+                AppDataPaths.DataDirectoryEnvironmentVariable,
+                overrideDirectory);
+
+            Assert.Equal(Path.GetFullPath(overrideDirectory), AppDataPaths.ResolveRoot(isDevelopment: false));
+            Assert.Equal(Path.GetFullPath(overrideDirectory), AppDataPaths.ResolveRoot(isDevelopment: true));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(
+                AppDataPaths.DataDirectoryEnvironmentVariable,
+                previous);
+        }
+    }
+
+    [Fact]
     public void Persistence_paths_place_every_file_in_the_data_folder()
     {
         var paths = new PersistencePaths("unit-test-data");

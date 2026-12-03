@@ -1,6 +1,6 @@
 # Platform support — TubeNest
 
-Last updated: 2026-12-02 · Version: 0.1.0
+Last updated: 2026-12-03 · Version: 0.1.0
 
 TubeNest targets `net10.0` with Avalonia 12.1.6 and uses only cross-platform .NET APIs outside a
 single, guarded Windows title-bar helper. This document states what has actually been verified,
@@ -8,16 +8,62 @@ not what is expected to work.
 
 ## Verification matrix
 
-| Platform | Build | Automated tests | Real window run | Notes |
+| Platform | Build | Automated tests | Real window run | Packaging |
 |---|---|---|---|---|
-| Windows 10/11 x64 | Verified locally | Verified locally (Debug and Release) | **Verified manually** | Full UI, theming, dialogs, drag and drop, file pickers, browser and Explorer launch. |
-| Linux x64 | CI build only (workflow added, first run pending) | Headless suite in CI (workflow added, first run pending) | **Not verified** | X11/Wayland session, system theme integration and file manager launch remain untested. |
-| macOS (CI runner arch) | CI build only (workflow added, first run pending) | Headless suite in CI (workflow added, first run pending) | **Not verified** | Native title bar, menu-key behaviour, Gatekeeper and notarisation remain untested. |
+| Windows 10/11 x64 | Verified locally | Verified locally (Debug and Release) | **Verified manually** | Portable ZIP verified; smoke test passed; Inno Setup installer unverified |
+| Linux x64 | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | `tar.gz`, `.desktop`, hicolor icons and `install.sh` built; installation not run |
+| macOS x64 (Intel) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
+| macOS ARM64 (Apple silicon) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
 
-"CI build only" means the GitHub Actions workflow is configured to run a Release restore, build
-and the headless Avalonia test suite. The workflow has not executed yet (it runs on the first
-push), and it does **not** open a GUI: the runner has no desktop session and the tests never
-create a native window.
+“CI build only” means the GitHub Actions workflow restores, builds Release and runs the headless
+Avalonia test suite. It does **not** open a GUI: the runner has no desktop session and the tests
+never create a native window. The workflow has not yet been exercised on GitHub.
+
+## Distribution status
+
+### Windows x64 — primary supported platform
+
+- **Primary:** `TubeNest-0.1.0-win-x64.zip` (portable, self-contained, no installer or .NET
+  installation required).
+- **Optional:** Inno Setup installer from `packaging/windows/TubeNest.iss` and
+  `scripts/build-installer.ps1`. Inno Setup 6 was not installed on the build machine, so this
+  method is **unverified**.
+- **Signing:** the published build is unsigned. SmartScreen may warn on first launch; the README
+  documents verification with `SHA256SUMS` and the **More info → Run anyway** path. Authenticode
+  signing is not configured.
+- **Verified:** publish succeeded; `scripts/smoke-test.ps1` confirmed the process stayed alive,
+  wrote `TubeNest 0.1.0 starting`, exposed a 32×32 icon and shipped the third-party notices.
+  Visual checks of the real window remain the owner's manual check.
+
+### Linux x64 — build-only, unverified
+
+- **Primary:** `TubeNest-0.1.0-linux-x64.tar.gz` containing the self-contained build, `README.md`,
+  `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from 16 to
+  512 px.
+- **Install:** extract, `chmod +x TubeNest install.sh`, then run `./TubeNest` or `./install.sh`.
+  The installer is per-user (no `sudo`): `~/.local/opt/tubenest`, `~/.local/share/applications`
+  and `~/.local/share/icons/hicolor`.
+- **Not verified:** the application has not been launched on a real Linux desktop; the `.desktop`
+  entry, icon cache update and `install.sh` have not been run. AppImage and `.deb` are future
+  work.
+- **Known risk:** archives built on Windows lose the executable bit, so the README and the
+  installer script document `chmod +x`. Wayland vs X11 input, drag and drop, and `xdg-open` are
+  untested.
+
+### macOS x64 / ARM64 — build-only, unverified
+
+- **Cross-published archives:** the Windows-produced zips are raw publish folders, not `.app`
+  bundles, and contain `README-macOS.txt` saying so.
+- **Real bundle:** on a Mac, run `scripts/build-macos-app.sh` against a raw publish folder. It
+  writes `Info.plist`, the runtime, README, notices and `TubeNest.icns`, and ad-hoc signs the
+  bundle with `codesign --force --deep --sign -` unless `--no-sign` is passed. The release
+  workflow is configured to build this bundle on `macos-15-intel` and `macos-15`.
+- **Minimum OS:** `15.0`. .NET 10 supports macOS 15 and later; macOS 14 is out of support.
+- **Signing:** ad-hoc only. There is no Developer ID signature, no hardened runtime and no
+  notarization. Gatekeeper may require **System Settings → Privacy & Security → Open Anyway**.
+- **Not verified:** the bundle has not been launched on a Mac. Native `sips`/`iconutil` icon
+  generation, the ad-hoc signature and Gatekeeper behavior remain untested. The bundle structure
+  and `Info.plist` values were verified on Windows with a `--no-sign` assembly.
 
 ## What is intentionally platform-specific
 
@@ -26,19 +72,20 @@ create a native window.
 | Themed title bar and dark native frame | `Services/Platform/WindowsWindowChrome.cs` (`DwmSetWindowAttribute`) | P/Invoke is confined to this one class and only called by `WindowChrome.IsEnabled`, which uses `NullWindowChrome` on other systems. |
 | Browser launch | `ExternalLauncher.LaunchUriAsync` uses Avalonia's `ILauncher`, then `Process.Start(UseShellExecute)` | All exceptions are caught and reported as `false`; the app never crashes when no browser exists. |
 | Open data/log folder | `ExternalLauncher.OpenDirectoryAsync` uses Avalonia's launcher, then the documented shell command: `explorer.exe`, `open`, or `xdg-open` | Missing commands are caught (`Win32Exception`, `IOException`, `InvalidOperationException`) and reported as `false`. |
-| Per-user data folder | `Persistence/AppDataPaths.cs` uses `Environment.SpecialFolder.ApplicationData` | Maps to `%APPDATA%`, `$XDG_CONFIG_HOME`/`~/.config`, and `~/Library/Application Support`. Debug builds use `TubeNest-Dev`; Release uses `TubeNest`. |
+| Per-user data folder | `Persistence/AppDataPaths.cs` uses `Environment.SpecialFolder.ApplicationData` | Maps to `%APPDATA%`, `$XDG_CONFIG_HOME`/`~/.config`, and `~/Library/Application Support`. Debug builds use `TubeNest-Dev`; Release uses `TubeNest`. `TUBENEST_DATA_DIR` overrides both when set. |
 | Single instance | `Infrastructure/SingleInstanceGuard.cs` uses an exclusive lock file | `FileStream` sharing semantics are identical on Windows, Linux and macOS; the OS releases the handle on exit, so a crash does not leave a permanent lock. |
 | File path identity | `Persistence/JsonFileStore.cs` normalizes the lock key on Windows **and macOS** | Both default file systems are case-insensitive; Linux stays case-sensitive so distinct files never share a write gate. |
 | File names inside archives and avatars | Avatar files are generated names; archive entry lookup is case-insensitive | User-supplied file names are never reused, so invalid characters and path traversal cannot escape the target folder. `LibraryArchiveReader` rejects case-only entry duplicates even on Linux. |
 | Fonts | Inter is bundled through `Avalonia.Fonts.Inter` (`WithInterFont()`) | Missing glyphs fall back through the platform font stack; no system font is required for Latin UI text. |
-| Line endings | `.gitattributes` normalizes text files | Source files build the same on all three systems. |
+| Line endings | `.gitattributes` normalizes text files and forces LF for `*.sh` and `*.desktop` | Source files build the same on all three systems, and Unix scripts keep LF. |
 | Theme and accent | Runtime theme dictionaries plus a token applier | No registry, no OS theme API on non-Windows; the "System" choice follows Avalonia's detected theme. |
+| Icons | Windows `.ico`, Linux hicolor PNGs, macOS `.icns` | All are generated from `logo.png` by `scripts/Generate-AppIcon.ps1` and `scripts/Generate-PlatformIcons.ps1`. |
 
 ## Manual checks still required per platform
 
 Before declaring a new platform supported, verify:
 
-1. Launch the app in a real desktop session; open and close every dialog.
+1. Launch the packaged app in a real desktop session; open and close every dialog.
 2. Check light, dark and system themes, plus one custom accent in each.
 3. Resize to the 900×640 minimum and at 100/125/150/200% DPI; check the toolbar reflow, card grid
    and sidebar footer.
@@ -49,13 +96,21 @@ Before declaring a new platform supported, verify:
 7. Open a channel in the default browser and open the data folder from About.
 8. Start a second instance and confirm the single-instance notice appears.
 9. Check the application icon, window icon and native title bar.
+10. On Linux, run `install.sh`, confirm the menu entry and icons, then uninstall by removing the
+    documented folders.
+11. On macOS, confirm Gatekeeper behavior, the Dock icon and the ad-hoc signature.
 
 ## Known platform risks
 
 - **Linux:** Wayland vs X11 input and drag-and-drop can differ; the folder fallback assumes
-  `xdg-open` is installed. Case-sensitive file systems are handled conservatively.
+  `xdg-open` is installed. Case-sensitive file systems are handled conservatively. The tar.gz
+  built on Windows loses the executable bit.
 - **macOS:** `macos-latest` runners are ARM64 at the time of writing, so the CI build is not an
   x64 test. The context-menu key is rarely present on Apple keyboards; `Shift+F10` is the
-  documented alternative. Packaging, signing and notarisation are out of scope until Phase 10.
+  documented alternative. The app is ad-hoc signed and not notarized. The release workflow uses
+  `macos-15-intel` for `osx-x64` and `macos-15` for `osx-arm64`, but it has not run yet.
 - **All platforms:** screen-reader output and DPI scaling are not exercised by the headless suite.
-- **No publish profiles yet:** Phase 10 adds them. CI intentionally does not publish artefacts.
+- **Windows:** the build is unsigned; SmartScreen may warn. The optional Inno Setup installer is
+  unverified.
+- **Publish artefacts:** CI builds and tests but intentionally does not publish. Publishing is
+  done by `scripts/publish.ps1`, `scripts/publish.sh` or the tag-driven release workflow.

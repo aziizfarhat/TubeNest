@@ -1,0 +1,214 @@
+TubeNest third-party notices
+============================
+
+This file lists the NuGet packages that TubeNest uses, directly and transitively,
+together with the license each package declares. It was generated from the project
+dependency graph on 2026-12-03.
+
+TubeNest itself does not yet ship a LICENSE file. The project license is an open
+decision recorded in DEVELOPMENT.md; this file does not choose one.
+
+The packages below are used unmodified. Their full license texts are in the NuGet
+package cache and at the package page listed for each entry. When redistributing a
+self-contained build, keep this notice with the application.
+
+Direct dependencies: 7
+Transitive dependencies: 25
+
+Avalonia 12.1.6 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Desktop 12.1.6 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Fonts.Inter 12.1.6 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Themes.Fluent 12.1.6 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+AvaloniaUI.DiagnosticsSupport 2.2.3 (direct)
+  License: MIT (Avalonia project; the package metadata does not declare a license)
+  Project: https://avaloniaui.net/
+  Authors: AvaloniaUI OÜ
+
+CommunityToolkit.Mvvm 8.4.2 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://github.com/CommunityToolkit/dotnet
+  Authors: Microsoft
+
+Microsoft.Extensions.DependencyInjection 10.0.15 (direct)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://dot.net/
+  Authors: Microsoft
+
+Avalonia.Angle.Windows.Natives 2.1.27548.20260419 (transitive)
+  License: license file: LICENSE
+  License URL: https://aka.ms/deprecateLicenseUrl
+  Project: https://avaloniaui.net/
+  Authors: Avalonia Team
+
+Avalonia.BuildServices 11.3.2 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/
+  Authors: Avalonia Team
+
+Avalonia.FreeDesktop 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.FreeDesktop.AtSpi 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.HarfBuzz 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Native 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Remote.Protocol 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Skia 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.Win32 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+Avalonia.X11 12.1.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
+  Authors: Avalonia Team
+
+HarfBuzzSharp 8.3.1.3 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+HarfBuzzSharp.NativeAssets.macOS 8.3.1.3 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+HarfBuzzSharp.NativeAssets.WebAssembly 8.3.1.3 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+HarfBuzzSharp.NativeAssets.Win32 8.3.1.3 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+MicroCom.Runtime 0.11.6 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Authors: MicroCom.Runtime
+
+Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://dot.net/
+  Authors: Microsoft
+
+Microsoft.Extensions.Logging.Abstractions 8.0.0 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://dot.net/
+  Authors: Microsoft
+
+Microsoft.IO.RecyclableMemoryStream 3.0.1 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream
+  Authors: Microsoft
+
+SkiaSharp 3.119.4 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+SkiaSharp.NativeAssets.Linux 3.119.4 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+SkiaSharp.NativeAssets.macOS 3.119.4 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+SkiaSharp.NativeAssets.WebAssembly 3.119.4 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+SkiaSharp.NativeAssets.Win32 3.119.4 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Project: https://go.microsoft.com/fwlink/?linkid=868515
+  Authors: Microsoft
+
+Tmds.DBus.Protocol 0.94.1 (transitive)
+  License: MIT
+  License URL: https://licenses.nuget.org/MIT
+  Authors: Tom Deseyn
+
+Runtime and platform notes
+--------------------------
+TubeNest is built with the .NET runtime (MIT) and Avalonia UI (MIT).
+Self-contained archives also contain the .NET runtime and native SkiaSharp/HarfBuzz
+libraries redistributed by their NuGet packages. Those files keep their own licenses;
+the package entries above identify the versions used by this build.
+
+TubeNest is not affiliated with or endorsed by YouTube or Google.

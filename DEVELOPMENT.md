@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-03 · Version: 0.1.0 · **Current phase: 9b complete (accessibility, CI, cross-platform review done); improvement passes A and B done, awaiting Phase 10 approval**
+Last updated: 2026-12-03 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
 
 ## Environment
 
@@ -20,11 +20,15 @@ current LTS (support until 2028-11).
 ## Build and test results
 
 ```
-dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  1061 passed, 0 failed, 0 skipped
-dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  1054 passed (the seed-only tests are compiled out)
+dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
+dotnet test  TubeNest.sln                           ->  1126 passed, 0 failed, 0 skipped
+dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
+dotnet test  TubeNest.sln -c Release                ->  1119 passed, 0 failed, 0 skipped
 ```
+
+The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
+skipped in either configuration. These are the final Phase 10 numbers, re-run on 2026-12-03 after
+the version and packaging changes.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1063,6 +1067,164 @@ compiled out). A new `CategoryIconsTests` case parses every embedded path, check
 and confirms each geometry is non-empty and stays inside the 24 × 24 box; the localization audit
 confirms every icon key has both English and French labels.
 
+## Phase 10 — publishing and packaging (DONE)
+
+Phase 10 adds no product features. It makes the build reproducible, packages the four target
+runtimes, documents the distribution methods and records exactly what was and was not verified.
+
+### One version source
+
+`Directory.Build.props` is now the only place that defines `0.1.0`:
+
+- `$(Version)` drives `AssemblyVersion` (`0.1.0.0`), `FileVersion` and the informational version.
+- `app.manifest.template` is copied to `obj/<config>/<tfm>/app.manifest` by the
+  `GenerateTubeNestAppManifest` target and stamped with `$(AssemblyVersion)`; the committed
+  `app.manifest` with a hardcoded version was removed.
+- `Infrastructure/AppInfo.cs` reads the informational version for the sidebar, About window and
+  diagnostics, with `"unknown"` as the fallback instead of a second literal.
+- `scripts/publish.ps1`, `scripts/publish.sh`, `scripts/build-installer.ps1`,
+  `scripts/build-macos-app.sh`, `scripts/smoke-test.ps1` and the release workflow all read the
+  version through MSBuild. Archive names, installer metadata and `CFBundleShortVersionString` use
+  that value.
+- `AppInfoTests` checks the displayed version against `AppInfo.Version`, not a literal, and the
+  Windows smoke test compares the startup log with the MSBuild version.
+
+### Publish profiles
+
+Four self-contained Release profiles in `src/TubeNest/Properties/PublishProfiles/`:
+
+| Profile | RID | Trimming | Single-file | ReadyToRun | Debug symbols |
+|---|---|---|---|---|---|
+| `win-x64.pubxml` | `win-x64` | Off | Off | Off | None |
+| `linux-x64.pubxml` | `linux-x64` | Off | Off | Off | None |
+| `osx-x64.pubxml` | `osx-x64` | Off | Off | Off | None |
+| `osx-arm64.pubxml` | `osx-arm64` | Off | Off | Off | None |
+
+Trimming stays off because Avalonia resolves XAML resources and bindings by reflection. A trimmed
+build would need a full runtime test on every platform, which this phase cannot provide.
+
+Single-file and ReadyToRun were evaluated on Windows and left off:
+
+| Windows x64 variant | Size without PDBs | Decision |
+|---|---|---|
+| Directory publish | 108.46 MiB | **Chosen**: one layout, simple `.app` assembly, predictable native-library loading |
+| Single-file executable | 101.79 MiB | Works, but saves only ~6.7 MiB and was not verified on Linux/macOS |
+| ReadyToRun directory | 123.86 MiB | Works, but ~15 MiB larger; the startup gain was not measured |
+
+### Publish scripts
+
+- `scripts/publish.ps1` — publishes one or all four RIDs, strips PDBs, stages README/notices,
+  adds Linux desktop assets and a macOS raw-build note, writes `.zip`/`.tar.gz` archives and
+  `SHA256SUMS`. All output goes to git-ignored `artifacts/`.
+- `scripts/publish.sh` — the Bash equivalent. On macOS it assembles a real `TubeNest.app` with
+  `build-macos-app.sh` and zips it with `ditto`; on other hosts it keeps the raw build and writes
+  `README-macOS.txt`.
+- `scripts/smoke-test.ps1` — launches the published Windows build with an isolated
+  `TUBENEST_DATA_DIR`, checks that the process stays alive, matches the startup log line, extracts
+  the executable icon and confirms that the notices were packaged.
+- `scripts/build-macos-app.sh` — assembles `TubeNest.app` from a raw publish folder, writes
+  `Info.plist`, bundles README/notices, builds or copies `TubeNest.icns`, and ad-hoc signs with
+  `codesign` unless `--no-sign` is passed.
+- `scripts/build-installer.ps1` — optional Inno Setup wrapper; the portable ZIP remains primary.
+- `scripts/Generate-ThirdPartyNotices.ps1` — regenerates `THIRD-PARTY-NOTICES.txt` from the NuGet
+  dependency graph.
+- `scripts/Generate-PlatformIcons.ps1` — regenerates the Linux hicolor PNG set and the committed
+  macOS `.icns` from `logo.png`.
+
+`TUBENEST_DATA_DIR` was added to `AppDataPaths` for portable installs and the smoke test. Normal
+launches still use the OS application-data folder. `Program.Main` writes one startup line with
+product name, version and PID so a packaged launch can be verified without a UI automation host.
+
+### Archives produced on 2026-12-03
+
+| Archive | Size | SHA-256 prefix |
+|---|---|---|
+| `TubeNest-0.1.0-win-x64.zip` | 47.75 MiB | `49b210307b1f3413` |
+| `TubeNest-0.1.0-linux-x64.tar.gz` | 45.96 MiB | `3ccaac1426f4096f` |
+| `TubeNest-0.1.0-osx-x64.zip` | 47.59 MiB | `35c7412bbcc9135f` |
+| `TubeNest-0.1.0-osx-arm64.zip` | 45.48 MiB | `3feddd37080ecaf4` |
+
+The full hashes are in `artifacts/releases/SHA256SUMS`. Raw publish sizes without PDBs:
+win-x64 108.46 MiB, linux-x64 105.66 MiB, osx-x64 108.41 MiB, osx-arm64 115.01 MiB. No archive
+or publish folder is committed.
+
+### Verification
+
+**Windows x64 — verified.** `scripts/publish.ps1 -RuntimeIdentifier win-x64` succeeded, then
+`scripts/smoke-test.ps1` reported:
+
+```
+Version       : 0.1.0
+Alive         : True
+Log           : ... [startup] TubeNest 0.1.0 starting (PID ...)
+Icon          : 32x32
+Notices       : True
+```
+
+The smoke test uses a temporary data directory; the real `%APPDATA%\TubeNest` profile is never
+opened. Visual checks of the real window remain the owner's job.
+
+**Linux x64 — build only.** Cross-published successfully on Windows. The archive contains the
+executable, README, notices, `tubenest.desktop`, `install.sh` and hicolor icons (16–512 px). It
+was not launched on Linux, and `install.sh` was not run. Archives built on Windows lose the
+executable bit, so the README documents `chmod +x TubeNest install.sh`.
+
+**macOS x64 / ARM64 — build only.** Both RIDs cross-published successfully. On Windows the
+archives are raw publish folders plus `README-macOS.txt`, not `.app` bundles.
+`build-macos-app.sh --no-sign` was run on Windows to validate the assembly: the bundle contained
+`Info.plist` with bundle id `io.github.aziizfarhat.tubenest`, version `0.1.0`, minimum macOS
+`15.0`, executable `TubeNest`, icon `TubeNest.icns`, plus the runtime, README and notices. The
+bundle was not launched; native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper
+remain unverified.
+
+**Optional Windows installer — unverified.** Inno Setup 6 was not installed, so
+`packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` were reviewed but never
+compiled.
+
+### Distribution methods
+
+- **Windows:** portable ZIP is primary. The Inno Setup installer is an optional second method;
+  SmartScreen guidance and Authenticode signing notes are in the README.
+- **Linux:** `tar.gz` is primary, with a `.desktop` file, hicolor icons and a per-user
+  `install.sh` (no `sudo`). AppImage and `.deb` are future work.
+- **macOS:** assemble `TubeNest.app` on a Mac with `build-macos-app.sh`; ad-hoc signing only.
+  Developer ID signing, hardened runtime and notarization are future work. Minimum macOS is 15.0
+  because .NET 10 supports macOS 15+ and macOS 14 is out of support.
+
+### Release workflow
+
+`.github/workflows/release.yml` runs on `v*` tags and manual dispatch. It builds the four RIDs on
+`windows-latest`, `ubuntu-latest`, `macos-15-intel` and `macos-15`, uploads the archives,
+regenerates `SHA256SUMS`, verifies that the tag matches `Directory.Build.props`, and creates a
+**draft** GitHub Release. Actions are pinned to major versions, the workflow default permission is
+`contents: read`, and only the release job requests `contents: write`. There are no signing
+secrets and no automatic publish. The YAML was parsed locally with PyYAML; the workflow has not
+run on GitHub.
+
+### Third-party notices and license
+
+`THIRD-PARTY-NOTICES.txt` lists 7 direct and 25 transitive NuGet packages with their declared
+licenses. It is generated by `scripts/Generate-ThirdPartyNotices.ps1`, included in every archive
+and credited in the About window in both languages. `AvaloniaUI.DiagnosticsSupport` does not
+declare a license in its package metadata; the generator falls back to the Avalonia project's MIT
+license and says so explicitly.
+
+No `LICENSE` file is added in this phase. The project license is an open decision. The notices do
+not choose a license, and the YouTube/Google non-affiliation statement remains in the README.
+
+### Decisions recorded
+
+1. **One version source, generated manifest.** Avoids a second `0.1.0` that silently drifts.
+2. **Directory publish over single-file.** The saving is small, and directory output makes the
+   macOS bundle and native-library loading straightforward.
+3. **No trimming and no ReadyToRun.** Neither is justified without per-platform runtime testing;
+   ReadyToRun is also larger.
+4. **Windows portable ZIP first.** It needs no installer, no admin rights and no Inno Setup.
+5. **Raw macOS archives are labelled.** Cross-publishing cannot produce a trustworthy `.app`;
+   the release workflow builds the real bundle on macOS.
+6. **Draft release only.** A human reviews the archives and notes before publishing.
+7. **No license choice.** The repository owner must decide; the notices stay neutral.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -1084,8 +1246,13 @@ confirms every icon key has both English and French labels.
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row and the three Library buttons wrap, and both are guarded by French headless layout tests. Other languages with even longer labels use the same styles but have no dedicated layout test. |
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. A live filter above the list narrows it by displayed name; filtering is transient, keeps the current selection, and disables drag reordering with an explanatory tooltip until cleared. |
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
-| Windows executable icon only | `logo.ico` sets the Windows `ApplicationIcon`; Linux icon themes and the macOS `.icns` bundle are deferred to Phase 10. |
-| Linux and macOS untested at runtime | CI builds and runs the headless suite on Ubuntu and macOS; the real desktop window, native menus, DPI scaling and screen-reader bridges remain unverified. See `docs/PLATFORMS.md`. |
+| Per-platform icons | `logo.ico` sets the Windows `ApplicationIcon`; `packaging/linux/icons` holds the 16–512 px hicolor PNGs; `packaging/macos/TubeNest.icns` is committed and regenerated natively on a Mac. The Linux icons and the `.icns` have not been inspected in a real file manager or Dock. |
+| Linux and macOS untested at runtime | CI builds and runs the headless suite on Ubuntu and macOS; the real desktop window, native menus, DPI scaling and screen-reader bridges remain unverified. Linux packaging (`tar.gz`, `install.sh`, `.desktop`) and the macOS `.app` bundle are build-only. See `docs/PLATFORMS.md` and `docs/ACCEPTANCE.md`. |
+| Inno Setup installer unverified | `packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` require Inno Setup 6, which was not installed on the build machine. The portable ZIP is the primary and verified Windows method. |
+| macOS signing and notarization not implemented | `build-macos-app.sh` ad-hoc signs the bundle; it does not use a Developer ID, a hardened runtime or `notarytool`. Gatekeeper behavior on a real Mac is unverified. |
+| Release workflow not executed | `.github/workflows/release.yml` was syntax-validated with PyYAML but has not run on GitHub; the draft release path is untested. |
+| No LICENSE file | The project license is an open decision. `THIRD-PARTY-NOTICES.txt` lists dependency licenses but does not license TubeNest itself. |
+| Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.1.0. Refresh it manually if the project is published. |
 | Accessibility scope | Keyboard, automation names and contrast are covered by headless tests. DPI scaling and actual screen-reader announcements were not verified with a real accessibility bridge. |
 
 ## Architecture decisions (Phase 1)
@@ -1338,4 +1505,17 @@ confirms every icon key has both English and French labels.
 
 ## Next steps
 
-1. Phase 10 (publish profiles and final packaging) is ready to start on approval.
+Phase 10 is complete. The remaining work is release operations and platform validation, not
+product development:
+
+1. Launch the Linux `tar.gz` and run `install.sh` on a real desktop; follow the manual checklist
+   in `docs/PLATFORMS.md` and move Linux out of “unverified”.
+2. Build, sign and launch `TubeNest.app` on a Mac; verify the native `.icns`, Gatekeeper and the
+   ad-hoc signature. Decide whether to add Developer ID signing and notarization.
+3. Compile and test the Inno Setup installer on a machine with Inno Setup 6, or remove it.
+4. Run the release workflow with a test tag, inspect the draft release and its `SHA256SUMS`, then
+   publish deliberately.
+5. Choose and add a project license; add a `LICENSE` file and a matching README section.
+6. Refresh `docs/screenshots/` from a real desktop session.
+7. Consider Authenticode signing for Windows if a certificate is available.
+8. Keep the pinned dependency set until a separate, tested upgrade pass.

@@ -343,7 +343,7 @@
     "About.CopyDiagnostics": "Copy diagnostic info",
     "About.Privacy": "Your library is stored locally. The YouTube API key is optional and stored only on this computer.",
     "About.NonAffiliation": "TubeNest is not affiliated with or endorsed by YouTube or Google.",
-    "About.Credits": "Built with Avalonia UI and .NET.",
+    "About.Credits": "Built with Avalonia UI and .NET. Third-party notices are included with the published app.",
 
     "Settings.Library.Title": "Library",
     "Settings.Library.Hint": "Export your channels, categories, avatars and preferences as a portable ZIP, or import an archive after a preview.",

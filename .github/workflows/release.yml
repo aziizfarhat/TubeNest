@@ -1,0 +1,137 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Publish ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-15-intel
+            rid: osx-x64
+          - os: macos-15
+            rid: osx-arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the .NET SDK from global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            global.json
+
+      - name: Publish and package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/publish.ps1 -RuntimeIdentifier ${{ matrix.rid }}
+
+      - name: Publish and package (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          chmod +x scripts/publish.sh scripts/build-macos-app.sh
+          ./scripts/publish.sh --rid ${{ matrix.rid }}
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: TubeNest-${{ matrix.rid }}
+          path: artifacts/releases/*
+          if-no-files-found: error
+
+  release:
+    name: Create draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the .NET SDK from global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Download archives
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts/releases
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          cd artifacts/releases
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
+            | sort \
+            | xargs -r sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Verify tag matches Directory.Build.props
+        shell: bash
+        run: |
+          version="$(dotnet msbuild src/TubeNest/TubeNest.csproj \
+            -getProperty:Version -getProperty:AssemblyVersion \
+            | sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' | tr -d '[:space:]')"
+          if [ -z "$version" ]; then
+            echo "Could not read the version from Directory.Build.props." >&2
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" != "v$version" ]; then
+            echo "Tag ${{ github.ref_name }} does not match v$version from Directory.Build.props." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: artifacts/releases/SHA256SUMS
+
+      - name: Create draft GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${{ github.ref_name }}"
+            gh release create "$tag" artifacts/releases/* \
+              --draft \
+              --title "TubeNest $VERSION" \
+              --generate-notes
+          else
+            gh release create "v$VERSION" artifacts/releases/* \
+              --draft \
+              --title "TubeNest $VERSION" \
+              --generate-notes \
+              --target "${{ github.sha }}"
+          fi

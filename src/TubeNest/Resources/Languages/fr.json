@@ -343,7 +343,7 @@
     "About.CopyDiagnostics": "Copier les informations de diagnostic",
     "About.Privacy": "Votre bibliothèque est stockée localement. La clé d'API YouTube est facultative et stockée uniquement sur cet ordinateur.",
     "About.NonAffiliation": "TubeNest n'est ni affilié ni approuvé par YouTube ou Google.",
-    "About.Credits": "Développé avec Avalonia UI et .NET.",
+    "About.Credits": "Développé avec Avalonia UI et .NET. Les mentions des composants tiers sont incluses avec l’application publiée.",
 
     "Settings.Library.Title": "Bibliothèque",
     "Settings.Library.Hint": "Exportez vos chaînes, catégories, avatars et préférences dans un fichier ZIP portable, ou importez une archive après un aperçu.",

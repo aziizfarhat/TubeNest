@@ -1520,8 +1520,7 @@ public class ShellTests
 
         // One source of truth: the sidebar reads the assembly version through AppInfo.
         Assert.Equal("v" + AppInfo.Version, AppInfo.DisplayVersion);
-        Assert.Equal("v0.1.0", version!.Text);
-        Assert.Equal(AppInfo.DisplayVersion, version.Text);
+        Assert.Equal(AppInfo.DisplayVersion, version!.Text);
 
         // The logo stays the window and executable icon; it is not repeated in the sidebar.
         Assert.Empty(brand!.GetVisualDescendants().OfType<Image>());

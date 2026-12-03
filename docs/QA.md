@@ -1,23 +1,40 @@
-# TubeNest — Quality assurance (Phase 9b)
+# TubeNest — Quality assurance (Phase 9b and Phase 10)
 
-Last updated: 2026-12-02 · Version: 0.1.0
+Last updated: 2026-12-03 · Version: 0.1.0
 
 This document records what is tested, what is deliberately not tested, how the application
 behaves when the environment fails, and the measurements taken on the synthetic large library.
-It covers the Phase 9a audit and the Phase 9b accessibility and CI pass.
+It covers the Phase 9a audit, the Phase 9b accessibility and CI pass, and the Phase 10 packaging
+checks.
 
 ## Test suite
 
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **935 passed, 0 failed, 0 skipped** |
-| `dotnet build TubeNest.sln -c Release` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **928 passed, 0 failed, 0 skipped** (seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln` (Debug) | **1126 passed, 0 failed, 0 skipped** |
+| `dotnet build TubeNest.sln -c Release --no-incremental` | 0 warnings, 0 errors |
+| `dotnet test TubeNest.sln -c Release` | **1119 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
 replaced by deterministic fakes.
+
+## Packaging checks (Phase 10)
+
+| Check | Result |
+|---|---|
+| Version flow from `Directory.Build.props` to assembly, file, manifest, About and archives | `AppInfoTests` and the smoke test pass |
+| All four self-contained Release publishes | Succeeded on Windows for `win-x64`, `linux-x64`, `osx-x64`, `osx-arm64` |
+| Archive contents | README and notices in every archive; Linux also has `.desktop`, icons and `install.sh`; macOS has `README-macOS.txt` |
+| `SHA256SUMS` | Generated and matches the four archives |
+| Windows runtime smoke test | Process alive; startup log matches `0.1.0`; icon 32×32; notices present |
+| Linux runtime and `install.sh` | **Not verified** |
+| macOS `.app` launch, signing and Gatekeeper | **Not verified** (structure and `Info.plist` checked on Windows) |
+| Inno Setup installer | **Not verified** (Inno Setup 6 not installed) |
+| Release workflow on GitHub | **Not run** (YAML parsed locally) |
+
+See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
 
 ## Coverage by area
 

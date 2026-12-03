@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=TubeNest
+GenericName=YouTube channel library
+Comment=Organise YouTube channels by topic
+Exec=TubeNest
+Icon=tubenest
+Terminal=false
+Categories=AudioVideo;Video;Utility;
+Keywords=youtube;channels;library;categories;
+StartupWMClass=TubeNest

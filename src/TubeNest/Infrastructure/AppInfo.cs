@@ -11,10 +11,10 @@ public static class AppInfo
     /// <summary>The single source of the public repository URL, used by the About window.</summary>
     public const string RepositoryUrl = "https://github.com/aziizfarhat/TubeNest";
 
-    /// <summary>Semantic version without build metadata, for example <c>0.1.0</c>.</summary>
+    /// <summary>Semantic version without build metadata, for example <c>1.2.3</c>.</summary>
     public static string Version { get; } = ReadVersion();
 
-    /// <summary>Version as shown in the sidebar, for example <c>v0.1.0</c>.</summary>
+    /// <summary>Version as shown in the sidebar, for example <c>v1.2.3</c>.</summary>
     public static string DisplayVersion { get; } = "v" + Version;
 
     private static string ReadVersion()
@@ -24,7 +24,7 @@ public static class AppInfo
 
         if (string.IsNullOrWhiteSpace(informational))
         {
-            return assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+            return assembly.GetName().Version?.ToString(3) ?? "unknown";
         }
 
         var metadataSeparator = informational.IndexOf('+');

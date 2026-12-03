@@ -1,21 +1,86 @@
 # Scripts
 
-## Available now
+All scripts read the product version from `Directory.Build.props`; none hardcodes `0.1.0`.
+Generated output goes to git-ignored `artifacts/`.
+
+## Build and publish
+
+- `publish.ps1` — publishes one or all four self-contained Release targets, strips PDBs, stages
+  README/notices, adds the Linux desktop assets and the macOS raw-build note, writes the archives
+  and `SHA256SUMS`.
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 -RuntimeIdentifier win-x64
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 -RuntimeIdentifier win-x64,linux-x64
+  ```
+
+  Outputs: `artifacts/publish/<rid>/`, `artifacts/releases/TubeNest-<version>-<rid>.zip`
+  (`.tar.gz` for Linux) and `artifacts/releases/SHA256SUMS`.
+
+- `publish.sh` — the Bash equivalent. On macOS it assembles a real `TubeNest.app`; on other
+  hosts it keeps the raw macOS publish folder and writes `README-macOS.txt`.
+
+  ```bash
+  ./scripts/publish.sh
+  ./scripts/publish.sh --rid linux-x64
+  ./scripts/publish.sh --rid osx-arm64 --output /tmp/tubenest-artifacts
+  ```
+
+- `smoke-test.ps1` — launches the published Windows build with an isolated temporary
+  `TUBENEST_DATA_DIR`, checks that it stays alive, matches the startup log line, extracts the
+  executable icon and confirms the notices are present. It never opens the real
+  `%APPDATA%\TubeNest` profile. Visual checks of the real window remain the owner's job.
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-test.ps1
+  ```
+
+- `build-macos-app.sh` — assembles `TubeNest.app` from an `osx-x64` or `osx-arm64` publish folder.
+  Run it on macOS; it uses `sips`/`iconutil` for the native `.icns` and `codesign` for an ad-hoc
+  signature. `--no-sign` skips signing. It does not notarize.
+
+  ```bash
+  ./scripts/build-macos-app.sh \
+    --publish-dir artifacts/publish/osx-arm64 \
+    --output artifacts/macos
+  ```
+
+  The version defaults to the value read from `Directory.Build.props`.
+
+- `build-installer.ps1` — optional Inno Setup 6 wrapper for the Windows installer. The portable
+  ZIP is the primary method; this path is unverified because Inno Setup was not installed.
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+  ```
+
+## Icons and notices
 
 - `Generate-AppIcon.ps1` — regenerates `src/TubeNest/Assets/logo.ico` (16/32/48/256 px,
-  PNG-compressed entries) from `src/TubeNest/Assets/logo.png`. Run it after replacing the artwork:
+  PNG-compressed entries) from `logo.png`. The generated `.ico` is committed.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-AppIcon.ps1
   ```
 
-  The generated `.ico` is committed, so ordinary builds do not need Windows-only tooling.
+- `Generate-PlatformIcons.ps1` — regenerates the Linux hicolor PNG set (16–512 px) under
+  `packaging/linux/icons` and the macOS `packaging/macos/TubeNest.icns` from `logo.png`.
 
-## Planned (Phase 10)
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-PlatformIcons.ps1
+  ```
 
-- `publish.ps1` / `publish.sh` — build self-contained outputs for `win-x64`, `linux-x64`,
-  `osx-x64` and `osx-arm64`.
-- Packaging notes for Windows (portable ZIP plus an optional installer), Linux
-  (tarball / AppImage guidance) and macOS (`.app` bundle, signing and notarization, which
-  require a Mac).
-- Linux icon themes and the macOS `.icns` bundle generated from the same artwork.
+- `Generate-ThirdPartyNotices.ps1` — regenerates `THIRD-PARTY-NOTICES.txt` from the direct and
+  transitive NuGet dependency graph, including declared licenses.
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-ThirdPartyNotices.ps1
+  ```
+
+## Release workflow
+
+`.github/workflows/release.yml` is not a local script. It runs on `v*` tags and manual dispatch,
+builds the four targets on native runners, uploads the archives, regenerates `SHA256SUMS`, checks
+the tag against `Directory.Build.props` and creates a **draft** GitHub Release. It does not sign
+or publish automatically.
