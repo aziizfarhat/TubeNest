@@ -894,10 +894,10 @@ lookup preview bind their `FlowDirection`; a `ContentFontFamily` fallback chain 
 Ellipsis and right alignment are preserved and covered by headless tests.
 
 **Verification (2026-12-03).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
-(Debug): **1036 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1029 passed**. The pass
-and its follow-up fix add 101 tests covering built-ins, migration/import, category search, the
-clearable search control, URL parsing and resolution (mocked HTTP only), duplicate normalization,
-localized errors, key redaction and RTL rendering.
+(Debug): **1037 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1030 passed**. The pass
+and its follow-up fixes add 102 tests covering built-ins, migration/import, category search, the
+clearable search control, list-row control order, URL parsing and resolution (mocked HTTP only),
+duplicate normalization, localized errors, key redaction and RTL rendering.
 
 **Clear-search icon fix.** `PathIcon` renders its `Data` as a filled geometry, so the clear button's
 open line-only `"M2,2 L10,10 M10,2 L2,10"` path had no area and drew nothing. The clear and

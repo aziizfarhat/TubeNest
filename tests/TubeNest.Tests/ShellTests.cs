@@ -1037,6 +1037,49 @@ public class ShellTests
     }
 
     [AvaloniaFact]
+    public void List_rows_place_the_favorite_star_next_to_the_action_icons()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha", handle: "@alpha"));
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var row = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("channelRow"));
+        var grid = row.GetVisualDescendants()
+            .OfType<Grid>()
+            .First(candidate => candidate.ColumnDefinitions.Count == 7);
+
+        var handle = grid.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(text => text.Text == "@alpha");
+        var favorite = grid.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("favoriteStar"));
+        var grip = grid.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .Single(icon => icon.Classes.Contains("reorderGrip"));
+        var open = grid.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("channelOpen"));
+        var menu = grid.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Classes.Contains("channelMenu"));
+
+        var gripPanel = Assert.IsType<Panel>(grip.Parent);
+
+        // Channel ID (handle) → Favorite star → drag grip → open → channel actions.
+        Assert.Equal(2, Grid.GetColumn(handle));
+        Assert.Equal(3, Grid.GetColumn(favorite));
+        Assert.Equal(4, Grid.GetColumn(gripPanel));
+        Assert.Equal(5, Grid.GetColumn(open));
+        Assert.Equal(6, Grid.GetColumn(menu));
+    }
+
+    [AvaloniaFact]
     public void The_sort_menu_is_localized_and_each_item_runs_its_order()
     {
         using var shell = new ShellHost(
