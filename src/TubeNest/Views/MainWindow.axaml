@@ -457,9 +457,10 @@
                                 Command="{Binding DismissNotificationCommand}"
                                 ToolTip.Tip="{loc:Tr Common.Dismiss}"
                                 AutomationProperties.Name="{loc:Tr Common.Dismiss}">
-                            <PathIcon Width="10"
+                            <PathIcon Classes="closeIcon"
+                                      Width="10"
                                       Height="10"
-                                      Data="M2,2 L10,10 M10,2 L2,10" />
+                                      Data="M1.2,0 L12,10.8 L10.8,12 L0,1.2 Z M10.8,0 L12,1.2 L1.2,12 L0,10.8 Z" />
                         </Button>
                     </Grid>
                 </Border>

@@ -942,6 +942,101 @@ public class ShellTests
     }
 
     [AvaloniaFact]
+    public void The_clear_icon_is_filled_and_high_contrast_in_both_themes_and_every_state()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"));
+
+        var search = shell.Window.FindControl<ClearableSearchBox>("ChannelSearchBox");
+        Assert.NotNull(search);
+        search!.Text = "alpha";
+        Dispatcher.UIThread.RunJobs();
+
+        var clear = search.ClearButtonControl;
+        var icon = clear.GetVisualDescendants().OfType<PathIcon>().Single();
+
+        // PathIcon fills its geometry; an open line-only path has no area and renders nothing.
+        Assert.NotNull(icon.Data);
+        Assert.True(
+            icon.Data!.FillContains(new Point(6, 6)),
+            "The clear X must be a closed, filled glyph, not an unfilled line.");
+        Assert.True(icon.Bounds.Width >= 9, "The glyph is too small to see.");
+        Assert.True(icon.Bounds.Height >= 9, "The glyph is too small to see.");
+
+        var application = Application.Current!;
+        var pseudo = (IPseudoClasses)clear.Classes;
+        try
+        {
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                application.RequestedThemeVariant = variant;
+                Dispatcher.UIThread.RunJobs();
+                AssertCloseIconContrast(icon, variant, "default", "TextTertiaryColor");
+
+                pseudo.Set(":pointerover", true);
+                Dispatcher.UIThread.RunJobs();
+                AssertCloseIconContrast(icon, variant, "hover", "TextPrimaryColor");
+                pseudo.Set(":pointerover", false);
+
+                clear.Focus();
+                Dispatcher.UIThread.RunJobs();
+                AssertCloseIconContrast(icon, variant, "focus", "TextPrimaryColor");
+
+                clear.IsEnabled = false;
+                Dispatcher.UIThread.RunJobs();
+                AssertCloseIconContrast(icon, variant, "disabled", "TextTertiaryColor");
+                clear.IsEnabled = true;
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            application.RequestedThemeVariant = ThemeVariant.Default;
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void AssertCloseIconContrast(
+        PathIcon icon,
+        ThemeVariant variant,
+        string state,
+        string expectedToken)
+    {
+        var foreground = Assert.IsAssignableFrom<ISolidColorBrush>(icon.Foreground);
+        Assert.True(foreground.Color.A > 0, "The close glyph must be opaque.");
+        Assert.True(icon.IsEffectivelyVisible, "The close glyph must remain visible.");
+
+        Assert.True(
+            Application.Current!.TryGetResource(expectedToken, variant, out var expectedValue),
+            $"Missing {expectedToken} for {variant}.");
+        var expected = expectedValue switch
+        {
+            Color color => color,
+            ISolidColorBrush brush => brush.Color,
+            _ => throw new Xunit.Sdk.XunitException(
+                $"{expectedToken} is not a color: {expectedValue?.GetType().Name}."),
+        };
+        Assert.Equal(expected, foreground.Color);
+
+        Assert.True(
+            Application.Current.TryGetResource("SurfaceColor", variant, out var surfaceValue),
+            $"Missing SurfaceColor for {variant}.");
+        var surface = surfaceValue switch
+        {
+            Color color => color,
+            ISolidColorBrush brush => brush.Color,
+            _ => throw new Xunit.Sdk.XunitException(
+                $"SurfaceColor is not a color: {surfaceValue?.GetType().Name}."),
+        };
+        var ratio = AccentPalette.ContrastRatio(foreground.Color, surface);
+        Assert.True(
+            ratio >= 4.5,
+            $"{variant} close icon in {state} state: {foreground.Color} on {surface} " +
+            $"is {ratio:0.00}:1, expected at least 4.5:1.");
+    }
+
+    [AvaloniaFact]
     public void The_sort_menu_is_localized_and_each_item_runs_its_order()
     {
         using var shell = new ShellHost(

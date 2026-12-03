@@ -137,7 +137,7 @@ and keep everything on your own machine.
 | Cross-platform single-instance guard (second launch shows a notice) | Working |
 | Virtualized grid and list views for large libraries | Working |
 | Lazy avatars decoded at display size with a bounded cache | Working |
-| Automated test suite (unit + headless UI) | Working, 1035 tests (Debug) / 1028 (Release) |
+| Automated test suite (unit + headless UI) | Working, 1036 tests (Debug) / 1029 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and

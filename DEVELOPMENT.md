@@ -893,11 +893,19 @@ Channel names, handles and category names in cards, lists and tooltips, every ed
 lookup preview bind their `FlowDirection`; a `ContentFontFamily` fallback chain covers Arabic glyphs.
 Ellipsis and right alignment are preserved and covered by headless tests.
 
-**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
-(Debug): **1035 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1028 passed**. The pass
-adds 100 tests covering built-ins, migration/import, category search, the clearable search control,
-URL parsing and resolution (mocked HTTP only), duplicate normalization, localized errors, key
-redaction and RTL rendering.
+**Verification (2026-12-03).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **1036 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1029 passed**. The pass
+and its follow-up fix add 101 tests covering built-ins, migration/import, category search, the
+clearable search control, URL parsing and resolution (mocked HTTP only), duplicate normalization,
+localized errors, key redaction and RTL rendering.
+
+**Clear-search icon fix.** `PathIcon` renders its `Data` as a filled geometry, so the clear button's
+open line-only `"M2,2 L10,10 M10,2 L2,10"` path had no area and drew nothing. The clear and
+notification-dismiss glyphs now use a closed, filled X, and an explicit `closeIcon` style keeps the
+foreground at `TextTertiaryBrush` by default and in the disabled state, at `TextPrimaryBrush` on
+hover, press and focus. A headless test renders the real control in both themes and checks that the
+glyph fills its centre, stays visible, and keeps at least 4.5:1 contrast against the surface in all
+four states.
 
 ## Known issues and limitations
 
