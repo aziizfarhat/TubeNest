@@ -44,7 +44,7 @@ out of Release. No test is skipped in either configuration.
 | 1 | App named **TubeNest** showing version **0.1.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.1.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
 | 2 | C# + Avalonia + clean MVVM | **Met** | `src/TubeNest/TubeNest.csproj` (`net10.0`, Avalonia 12.1.6), `App.axaml`, `ViewModels/`, `Views/`, a single composition root in `Infrastructure/CompositionRoot.cs`; no service locator outside the documented localization host. Build is warning-free. |
 | 3 | English default and French available | **Met** | `Resources/Languages/en.json`, `fr.json`; `Services/Localization/`; `LocalizationAuditTests.cs` checks key parity and placeholders; `LocalizationTests.cs` and `ShellTests.cs` prove live switching. |
-| 4 | 18 translated built-in categories | **Met (exceeded)** | The master prompt asked for 18. `BuiltInCategories.cs` now creates **35** built-ins with English and French names; `BuiltInCategoriesTests.cs` asserts 35 and unique IDs. See [Count reconciliation](#count-reconciliation). |
+| 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with English and French names. `BuiltInCategoriesTests.cs` asserts 35 and unique IDs. |
 | 5 | Custom categories with mandatory BaseName and BaseName fallback | **Met** | `Models/Category.cs`, `Services/Categories/CategoryValidator.cs`, `CategoryCatalog.cs`; `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryDialogViewModelTests.cs`, `CategoryTests.cs` cover validation, translation lookup and fallback to BaseName. |
 | 6 | Automatic add with API and manual add always possible | **Met, with caveat** | Manual add is the default path and needs no key (`ChannelDialogViewModelTests.cs`, `ChannelManagerTests.cs`). Automatic lookup is tested with a fake API (`ChannelManagerYouTubeTests.cs`, `ChannelEditorYouTubeTests.cs`, `YouTubeServiceTests.cs`). The API path requires the user's own key; it degrades to manual add when absent. |
 | 7 | Metadata and avatars retrieved when the API works | **Met, with caveat** | `ChannelManagerYouTubeTests.cs`, `ChannelRefreshTests.cs`, `AvatarDownloaderTests.cs`; metadata refresh previews changes and preserves user notes/category. Requires a valid API key; without one the manual fields and local avatar remain available. |
@@ -69,34 +69,6 @@ out of Release. No test is skipped in either configuration.
 | 26 | Publish configs for all four targets | **Met, with caveat** | Four `.pubxml` profiles, `scripts/publish.ps1`, `scripts/publish.sh`, and `.github/workflows/release.yml`. All four RIDs published successfully on Windows. Only the Windows build was launched; Linux and macOS runtime behavior is unverified. |
 | 27 | Tests pass with no known blocking errors | **Met** | 1126 Debug / 1119 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
 | 28 | Platform support documented honestly | **Met** | [PLATFORMS.md](PLATFORMS.md), the README platform table and the DEVELOPMENT known-issues list state Windows as manually verified and Linux/macOS as build-only and unverified. Packaging and signing limits are explicit. |
-
-## Count reconciliation
-
-The counts in the master prompt and the Phase 10 request do not describe the same thing:
-
-| Number | Meaning | Where it comes from |
-|---|---|---|
-| **18** | Built-in categories requested by the original master prompt (section 4) | The original 0.1.0 specification |
-| **20** | Built-ins after the Phase 7 polish added two | `DEVELOPMENT.md`, Phase 7 |
-| **35** | Built-in categories in the repository today | `BuiltInCategories.Create()`; `BuiltInCategoriesTests.cs` asserts 35 |
-| **66** | Embedded category **icons** | `CategoryIcons.Definitions`; `CategoryIconsTests.cs` parses all 66 |
-
-So the application has **35 built-in categories**, not 18 and not 66. Every one of the 35 has an
-English and a French name, and the 66-icon catalog is the picker used by custom categories. The
-Phase 10 request's phrase “built-in categories are now 66 (originally 18)” mixes the icon count
-with the category count. The honest statement is: **the original 18 categories grew to 35, and the
-icon catalog grew to 66.** The acceptance criterion is therefore exceeded in category coverage,
-not silently changed.
-
-The extra built-ins were added in two passes:
-
-- Phase 7 polish: +2 (bringing the original 18 to 20).
-- Pass A: +15 (Travel, Movies & Series, Design, Mythology, Thriller & Crime, Books & Stories,
-  ASMR, Vlogs, Animated Backgrounds, Podcasts, Arts, Magic Tricks, Audiobooks, PC & Consoles,
-  Restoration & Repair), bringing the total to 35.
-
-Stable IDs were preserved; the new categories were appended, so existing `categories.json` and
-`channels.json` files keep working.
 
 ## Packaging verification
 

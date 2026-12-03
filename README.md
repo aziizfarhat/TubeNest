@@ -65,12 +65,6 @@ track what you watched, and does not require an Internet connection to open your
 - A shared category sort menu (Personalized, Name A–Z, Name Z–A) in the sidebar and pickers.
 - 66 embedded vector icons, all labelled in English and French.
 
-> **Count note.** The original master prompt asked for 18 built-in categories. The application
-> grew to **35** built-ins over later passes (the original 18 plus 17 more), and the icon catalog
-> contains **66** icons. The Phase 10 request's “66 built-in categories” refers to the icon count,
-> not the category count. Both numbers are asserted by tests and reconciled in
-> [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
-
 ### Search, filters, sorting and selection
 
 - Instant, case- and accent-insensitive search over name, handle, description and notes.
