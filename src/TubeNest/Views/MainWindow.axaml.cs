@@ -25,10 +25,6 @@ public partial class MainWindow : Window
     private static readonly DataFormat<string> CategoryIdFormat =
         DataFormat.CreateStringApplicationFormat("tubenest.category-id");
 
-    /// <summary>Private drag format carrying the stable channel ID.</summary>
-    private static readonly DataFormat<string> ChannelIdFormat =
-        DataFormat.CreateStringApplicationFormat("tubenest.channel-id");
-
     /// <summary>Pointer travel before a press turns into a drag, to avoid accidental moves.</summary>
     private const double DragThreshold = 6;
 
@@ -72,10 +68,16 @@ public partial class MainWindow : Window
     private PointerPressedEventArgs? _pressedChannelEvent;
     private Point _pressedChannelPosition;
 
+    /// <summary>
+    /// A plain press on an already-selected card keeps the group intact until the gesture is known.
+    /// A release without drag collapses to this channel; crossing the drag threshold clears it and
+    /// drags the whole selection. Cancellation and capture loss clear it without changing selection.
+    /// </summary>
+    private ChannelViewModel? _pendingSelectionCollapse;
+
     private string? _draggedCategoryId;
     private NavigationItemViewModel? _dropTarget;
 
-    private Guid? _draggedChannelId;
     private IReadOnlyList<Guid> _draggedChannelIds = Array.Empty<Guid>();
     private readonly List<ChannelViewModel> _draggedChannels = new();
     private ChannelViewModel? _draggedChannel;
@@ -166,6 +168,7 @@ public partial class MainWindow : Window
         }
 
         EndChannelDragFeedback();
+        ClearPendingChannelDrag();
 
         if (DataContext is not MainWindowViewModel viewModel)
         {
@@ -190,7 +193,12 @@ public partial class MainWindow : Window
     /// Losing the active window mid-drag must not leave a ghost or a dimmed card behind: the OS
     /// may never deliver the Drop or DragLeave that would normally clean them up.
     /// </summary>
-    private void OnWindowDeactivated(object? sender, EventArgs e) => EndChannelDragFeedback();
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        // An interrupted pointer sequence must never leave a deferred collapse behind.
+        ClearPendingChannelDrag();
+        EndChannelDragFeedback();
+    }
 
     private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
@@ -264,6 +272,7 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.Escape when viewModel.HasSelection:
+                ClearPendingChannelDrag();
                 viewModel.ClearSelection();
                 e.Handled = true;
                 break;
@@ -635,6 +644,26 @@ public partial class MainWindow : Window
         await ShowChannelDialogAsync(new ChannelDeleteDialog(viewModel));
     }
 
+    /// <summary>
+    /// A collective Change category acts on every modifiable member of the selection in visible
+    /// order. A single click outside the selection falls back to just that channel.
+    /// </summary>
+    internal IReadOnlyList<Guid> ResolveCategoryChangeIds(Guid channelId)
+    {
+        if (DataContext is not MainWindowViewModel shell ||
+            !shell.HasMultipleSelection ||
+            !shell.IsSelected(channelId))
+        {
+            return new[] { channelId };
+        }
+
+        return shell.SelectedChannels
+            .Where(item => item.CanModify)
+            .Select(item => item.Channel.Id)
+            .Distinct()
+            .ToArray();
+    }
+
     private async void OnChangeChannelCategoryRequested(object? sender, ChannelRequestedEventArgs e)
     {
         if (_channelManager is null ||
@@ -651,13 +680,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (shell.HasMultipleSelection && shell.IsSelected(e.ChannelId))
+        if (ResolveCategoryChangeIds(e.ChannelId) is { Count: > 1 } ids)
         {
-            var ids = shell.SelectedChannels
-                .Where(item => item.CanModify)
-                .Select(item => item.Channel.Id)
-                .Distinct()
-                .ToArray();
             var first = shell.FindChannel(ids[0]);
             if (first is null)
             {
@@ -775,8 +799,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Single click selects a channel and arms a possible drag. Clicks on the open or menu buttons
-    /// never select or drag, and a double click opens the channel in the default browser.
+    /// Pointer press semantics for a card or row. A plain press on an unselected item selects it;
+    /// a plain press on an already-selected item keeps the group and defers the collapse until
+    /// release. Ctrl and Shift keep their usual toggle/range behavior. Right-click keeps a group
+    /// when the clicked item belongs to it, otherwise it selects only the clicked item.
     /// </summary>
     private void OnChannelPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -787,32 +813,54 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (DataContext is MainWindowViewModel viewModel &&
-            sender is Control { DataContext: ChannelViewModel channel })
+        if (DataContext is not MainWindowViewModel viewModel ||
+            sender is not Control { DataContext: ChannelViewModel channel })
         {
-            var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            return;
+        }
 
-            if (control)
-            {
-                viewModel.ToggleSelection(channel);
-            }
-            else if (shift)
-            {
-                viewModel.ExtendSelectionTo(channel);
-            }
-            else
+        var point = e.GetCurrentPoint(this);
+        var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        if (point.Properties.IsRightButtonPressed)
+        {
+            if (!viewModel.IsSelected(channel.Channel.Id))
             {
                 viewModel.SelectOnly(channel);
             }
 
-            var point = e.GetCurrentPoint(this);
-            if (point.Properties.IsLeftButtonPressed && channel.CanModify && _channelManager is not null)
-            {
-                _pressedChannel = channel;
-                _pressedChannelEvent = e;
-                _pressedChannelPosition = e.GetPosition(this);
-            }
+            return;
+        }
+
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (control)
+        {
+            viewModel.ToggleSelection(channel);
+        }
+        else if (shift)
+        {
+            viewModel.ExtendSelectionTo(channel);
+        }
+        else if (!viewModel.IsSelected(channel.Channel.Id))
+        {
+            viewModel.SelectOnly(channel);
+        }
+        else
+        {
+            // Keep the group for a possible drag; collapse only if this turns out to be a click.
+            _pendingSelectionCollapse = channel;
+        }
+
+        if (channel.CanModify && _channelManager is not null && viewModel.IsSelected(channel.Channel.Id))
+        {
+            _pressedChannel = channel;
+            _pressedChannelEvent = e;
+            _pressedChannelPosition = e.GetPosition(this);
         }
     }
 
@@ -857,7 +905,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        _draggedChannelId = channel.Channel.Id;
         _draggedChannelIds = draggedIds;
         _draggedChannel = channel;
         _dropLayout = null;
@@ -872,8 +919,7 @@ public partial class MainWindow : Window
             }
         }
 
-        var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(ChannelIdFormat, channel.Channel.Id.ToString("D")));
+        var data = ChannelDragPayload.Create(draggedIds);
 
         try
         {
@@ -886,7 +932,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnChannelPointerReleased(object? sender, PointerReleasedEventArgs e) =>
+    private void OnChannelPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var collapseTo = _pendingSelectionCollapse;
+        ClearPendingChannelDrag();
+
+        if (collapseTo is not null && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SelectOnly(collapseTo);
+        }
+    }
+
+    /// <summary>
+    /// A lost pointer capture or an interrupted gesture is not a click: clear the deferred
+    /// collapse and any armed drag without changing the selection.
+    /// </summary>
+    private void OnChannelPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) =>
         ClearPendingChannelDrag();
 
     private void OnGridScrollDragOver(object? sender, DragEventArgs e) =>
@@ -914,7 +975,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnChannelDragOver(ScrollViewer scroll, DragEventArgs e)
     {
-        if (_draggedChannelIds.Count == 0 ||
+        if (!TryReadValidChannelDragIds(e.DataTransfer, requireVisible: true, out var draggedIds) ||
+            draggedIds.Count == 0 ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized ||
             scroll.Content is not ItemsControl items)
@@ -924,6 +986,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _draggedChannelIds = draggedIds;
         ClearCategoryDropIndicators();
         _dropScroll = scroll;
         _dropPointerInScroll = e.GetPosition(scroll);
@@ -933,7 +996,7 @@ public partial class MainWindow : Window
                       (slot != viewModel.DropPreviewIndex || !viewModel.HasChannelDropPreview);
         var origins = changed ? CaptureCardOrigins(items) : null;
 
-        if (slot >= 0 && viewModel.ShowChannelDropPreview(_draggedChannelIds, slot))
+        if (slot >= 0 && viewModel.ShowChannelDropPreview(draggedIds, slot))
         {
             if (origins is not null)
             {
@@ -971,7 +1034,8 @@ public partial class MainWindow : Window
 
     private void OnChannelDrop(ScrollViewer scroll, DragEventArgs e)
     {
-        if (_draggedChannelIds.Count == 0 ||
+        if (!TryReadValidChannelDragIds(e.DataTransfer, requireVisible: true, out var draggedIds) ||
+            draggedIds.Count == 0 ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized ||
             scroll.Content is not ItemsControl items)
@@ -981,8 +1045,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        _draggedChannelIds = draggedIds;
         var slot = ComputeChannelDropSlot(items, scroll, viewModel, e.GetPosition(scroll));
-        var accepted = slot >= 0 && viewModel.ShowChannelDropPreview(_draggedChannelIds, slot);
+        var accepted = slot >= 0 && viewModel.ShowChannelDropPreview(draggedIds, slot);
         if (accepted)
         {
             viewModel.CompleteChannelDropPreview();
@@ -1000,10 +1065,56 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Converts a viewport point to a ghost slot using the fixed uniform grid captured at drag
-    /// start. The number of cells is the remaining channels plus the ghost, so the result is the
-    /// same <c>k</c> the view model previews and the manager writes.
+    /// Reads the authoritative channel payload and removes malformed, duplicate, unknown, sample
+    /// and (for reordering) currently invisible IDs. A missing or wholly invalid payload is an
+    /// empty result, never a fallback to the item under the pointer.
     /// </summary>
+    private bool TryReadValidChannelDragIds(
+        IDataTransfer? transfer,
+        bool requireVisible,
+        out IReadOnlyList<Guid> ids)
+    {
+        ids = Array.Empty<Guid>();
+        if (!ChannelDragPayload.TryRead(transfer, out var payload))
+        {
+            return false;
+        }
+
+        ids = ValidateChannelDragIds(payload, requireVisible);
+        return ids.Count > 0;
+    }
+
+    /// <summary>
+    /// Removes unknown, sample and (when reordering) currently invisible IDs from a payload while
+    /// preserving the payload's visible order. Used by every drop path so they cannot diverge.
+    /// </summary>
+    private IReadOnlyList<Guid> ValidateChannelDragIds(
+        IReadOnlyList<Guid> payload,
+        bool requireVisible)
+    {
+        if (_channelManager is null || DataContext is not MainWindowViewModel viewModel)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var visible = requireVisible
+            ? viewModel.VisibleChannels.Select(channel => channel.Channel.Id).ToHashSet()
+            : null;
+        var valid = new List<Guid>(payload.Count);
+        foreach (var id in payload)
+        {
+            var channel = _channelManager.FindChannel(id);
+            if (channel is null || channel.IsSample || (visible is not null && !visible.Contains(id)))
+            {
+                continue;
+            }
+
+            valid.Add(id);
+        }
+
+        return valid;
+    }
+
     private int ComputeChannelDropSlot(
         ItemsControl items,
         ScrollViewer scroll,
@@ -1323,7 +1434,6 @@ public partial class MainWindow : Window
     {
         ClearChannelDropPreviewFeedback();
         ClearCategoryDropIndicators();
-        _draggedChannelId = null;
         _draggedChannelIds = Array.Empty<Guid>();
         _dropLayout = null;
         foreach (var dragged in _draggedChannels)
@@ -1350,6 +1460,22 @@ public partial class MainWindow : Window
         viewModel.ShowChannelDropPreview(movedId, slot) &&
         viewModel.CompleteChannelDropPreview();
 
+    /// <summary>
+    /// Applies the authoritative drag payload to a reorder slot exactly like the real drop handler:
+    /// read, validate, preview and complete from the same IDs. Exposed to headless tests.
+    /// </summary>
+    internal bool ApplyChannelReorderDrop(IDataTransfer transfer, int slot)
+    {
+        if (!TryReadValidChannelDragIds(transfer, requireVisible: true, out var ids) ||
+            DataContext is not MainWindowViewModel viewModel)
+        {
+            return false;
+        }
+
+        return viewModel.ShowChannelDropPreview(ids, slot) &&
+               viewModel.CompleteChannelDropPreview();
+    }
+
     /// <summary>Shows the same ghost the pointer would show; exposed to headless tests.</summary>
     internal bool PreviewChannelDropAt(Guid movedId, int slot) =>
         DataContext is MainWindowViewModel viewModel &&
@@ -1357,6 +1483,12 @@ public partial class MainWindow : Window
 
     /// <summary>Clears the ghost like an outside drop or Escape; exposed to headless tests.</summary>
     internal void CancelChannelDropPreview() => ClearChannelDropPreviewFeedback();
+
+    /// <summary>Runs the capture-loss cleanup path; exposed to headless tests.</summary>
+    internal void NotifyPointerCaptureLostForTest() => ClearPendingChannelDrag();
+
+    /// <summary>Runs the window-deactivation cleanup path; exposed to headless tests.</summary>
+    internal void NotifyWindowDeactivatedForTest() => OnWindowDeactivated(this, EventArgs.Empty);
 
     /// <summary>
     /// Maps a point in a library viewport to the same slot the drag handlers would use. Exposed to
@@ -1369,24 +1501,42 @@ public partial class MainWindow : Window
             : -1;
 
     /// <summary>Applies a sidebar category drop through the shell; exposed to headless tests.</summary>
-    internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target)
+    internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target) =>
+        ApplyChannelCategoryDrop(new[] { channelId }, target);
+
+    /// <summary>
+    /// Applies the authoritative drag payload to a category exactly like the real drop handler.
+    /// Exposed to headless tests.
+    /// </summary>
+    internal bool ApplyChannelCategoryDrop(IDataTransfer transfer, NavigationItemViewModel target) =>
+        TryReadValidChannelDragIds(transfer, requireVisible: false, out var ids) &&
+        ApplyChannelCategoryDrop(ids, target);
+
+    /// <summary>
+    /// Applies the authoritative drag payload to a sidebar category in one bulk save. Every ID is
+    /// validated first, so malformed, unknown and sample entries never reach the manager.
+    /// </summary>
+    internal bool ApplyChannelCategoryDrop(
+        IReadOnlyList<Guid> channelIds,
+        NavigationItemViewModel target)
     {
+        ArgumentNullException.ThrowIfNull(channelIds);
+
         if (target.Kind != NavigationKind.Category ||
             DataContext is not MainWindowViewModel viewModel)
         {
             return false;
         }
 
-        var ids = _draggedChannelIds.Count > 0
-            ? _draggedChannelIds
-            : new[] { channelId };
-        return viewModel.MoveChannelsToCategory(ids, target.CategoryId);
+        var ids = ValidateChannelDragIds(channelIds, requireVisible: false);
+        return ids.Count > 0 && viewModel.MoveChannelsToCategory(ids, target.CategoryId);
     }
 
     private void ClearPendingChannelDrag()
     {
         _pressedChannel = null;
         _pressedChannelEvent = null;
+        _pendingSelectionCollapse = null;
     }
 
     private void OnChannelDoubleTapped(object? sender, TappedEventArgs e)
@@ -1501,7 +1651,7 @@ public partial class MainWindow : Window
         }
 
         // A channel dragged over the sidebar asks for a category move, not a category reorder.
-        if (_draggedChannelId is not null)
+        if (ChannelDragPayload.TryRead(e.DataTransfer, out _))
         {
             ShowChannelCategoryDropFeedback(target, e);
             return;
@@ -1542,11 +1692,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_draggedChannelId is Guid channelId)
+        if (TryReadValidChannelDragIds(e.DataTransfer, requireVisible: false, out var channelIds))
         {
             ClearChannelDropPreviewFeedback();
             ClearCategoryDropIndicators();
-            var moved = ApplyChannelCategoryDrop(channelId, target);
+            var moved = ApplyChannelCategoryDrop(channelIds, target);
             e.DragEffects = moved ? DragDropEffects.Move : DragDropEffects.None;
             e.Handled = true;
             return;
@@ -1579,15 +1729,13 @@ public partial class MainWindow : Window
     {
         ClearChannelDropPreviewFeedback();
 
-        var dragged = _draggedChannelId is Guid channelId
-            ? _channelManager?.FindChannel(channelId)
-            : null;
+        if (!TryReadValidChannelDragIds(e.DataTransfer, requireVisible: false, out var ids))
+        {
+            ClearCategoryDropIndicators();
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
 
-        var ids = _draggedChannelIds.Count > 0
-            ? _draggedChannelIds
-            : dragged is null
-                ? Array.Empty<Guid>()
-                : new[] { dragged.Id };
         var moving = ids
             .Select(id => _channelManager?.FindChannel(id))
             .Where(item => item is { IsSample: false })

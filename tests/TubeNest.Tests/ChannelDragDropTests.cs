@@ -1,11 +1,15 @@
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -725,6 +729,383 @@ public class ChannelDragDropTests
             shell.Window.ComputeChannelDropSlotForTest(
                 scroll!,
                 new Point(10, scroll!.Bounds.Height + 200)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Pressing_any_selected_card_keeps_the_group_until_release_or_drag(int handleIndex)
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var selected = cards.Take(3).Select(card => (ChannelViewModel)card.DataContext!).ToArray();
+        shell.ViewModel.SelectOnly(selected[0]);
+        shell.ViewModel.ToggleSelection(selected[1]);
+        shell.ViewModel.ToggleSelection(selected[2]);
+
+        var point = CardCentre(cards[handleIndex], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Left);
+        Assert.Equal(3, shell.ViewModel.SelectedCount);
+
+        // A click without travel collapses only on release, to the handle that was pressed.
+        shell.Window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, shell.ViewModel.SelectedCount);
+        Assert.Same(selected[handleIndex], shell.ViewModel.SelectedChannel);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Crossing_the_drag_threshold_from_any_selected_card_drags_the_whole_group(int handleIndex)
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var selected = cards.Take(3).Select(card => (ChannelViewModel)card.DataContext!).ToArray();
+        shell.ViewModel.SelectOnly(selected[0]);
+        shell.ViewModel.ToggleSelection(selected[1]);
+        shell.ViewModel.ToggleSelection(selected[2]);
+
+        var point = CardCentre(cards[handleIndex], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Left);
+        shell.Window.MouseMove(new Point(point.X + 8, point.Y));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, shell.ViewModel.SelectedCount);
+        Assert.Equal(
+            selected.Select(channel => channel.Channel.Id),
+            shell.ViewModel.BeginChannelDrag(selected[handleIndex]));
+        shell.Window.MouseUp(new Point(point.X + 8, point.Y), MouseButton.Left);
+    }
+
+    [AvaloniaFact]
+    public void Pressing_an_unselected_card_selects_only_that_card()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var first = (ChannelViewModel)cards[0].DataContext!;
+        var target = (ChannelViewModel)cards[2].DataContext!;
+        shell.ViewModel.SelectOnly(first);
+        shell.ViewModel.ToggleSelection((ChannelViewModel)cards[1].DataContext!);
+
+        var point = CardCentre(cards[2], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1, shell.ViewModel.SelectedCount);
+        Assert.Same(target, shell.ViewModel.SelectedChannel);
+        shell.Window.MouseUp(point, MouseButton.Left);
+    }
+
+    [AvaloniaFact]
+    public void Right_click_keeps_a_selected_group_and_replaces_it_on_an_unselected_card()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var first = (ChannelViewModel)cards[0].DataContext!;
+        var second = (ChannelViewModel)cards[1].DataContext!;
+        var third = (ChannelViewModel)cards[2].DataContext!;
+        shell.ViewModel.SelectOnly(first);
+        shell.ViewModel.ToggleSelection(second);
+
+        shell.Window.MouseDown(CardCentre(cards[0], shell.Window), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, shell.ViewModel.SelectedCount);
+        Assert.True(shell.ViewModel.IsSelected(first.Channel.Id));
+        Assert.True(shell.ViewModel.IsSelected(second.Channel.Id));
+        shell.Window.MouseUp(CardCentre(cards[0], shell.Window), MouseButton.Right);
+        (cards[0].ContextFlyout as MenuFlyout)?.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        shell.Window.MouseDown(CardCentre(cards[2], shell.Window), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, shell.ViewModel.SelectedCount);
+        Assert.Same(third, shell.ViewModel.SelectedChannel);
+        shell.Window.MouseUp(CardCentre(cards[2], shell.Window), MouseButton.Right);
+    }
+
+    [AvaloniaFact]
+    public async Task A_group_payload_moves_every_selected_channel_to_a_category_in_one_save()
+    {
+        using var shell = new Shell(CreateChannels());
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var data = ChannelDragPayload.Create(
+            new[] { ids["Alpha"], ids["Charlie"], ids["Echo"] });
+
+        var moved = shell.Window.ApplyChannelCategoryDrop(
+            data,
+            Category(shell.ViewModel, BuiltInCategories.GamingId));
+
+        Assert.True(moved);
+        Assert.Equal(
+            new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" },
+            VisibleNames(shell.ViewModel));
+        Assert.All(
+            new[] { "Alpha", "Charlie", "Echo" },
+            name => Assert.Equal(
+                BuiltInCategories.GamingId,
+                shell.Manager.FindChannel(ids[name])!.CategoryId));
+        Assert.Equal(
+            BuiltInCategories.ScienceId,
+            shell.Manager.FindChannel(ids["Delta"])!.CategoryId);
+
+        await shell.Manager.FlushAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, shell.Store.SaveCount);
+    }
+
+    [AvaloniaFact]
+    public void A_group_payload_can_move_the_whole_selection_to_uncategorized()
+    {
+        using var shell = new Shell(CreateChannels());
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var data = ChannelDragPayload.Create(new[] { ids["Bravo"], ids["Echo"] });
+
+        Assert.True(shell.Window.ApplyChannelCategoryDrop(
+            data,
+            Category(shell.ViewModel, categoryId: null)));
+
+        Assert.Null(shell.Manager.FindChannel(ids["Bravo"])!.CategoryId);
+        Assert.Null(shell.Manager.FindChannel(ids["Echo"])!.CategoryId);
+        Assert.Equal(
+            BuiltInCategories.ScienceId,
+            shell.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+    }
+
+    [AvaloniaFact]
+    public void A_payload_ignores_malformed_unknown_duplicate_and_sample_entries()
+    {
+        var sampleChannel = TestData.CreateChannel("Sample", sortOrder: 5);
+        sampleChannel.IsSample = true;
+        using var shell = new Shell(CreateChannels().Append(sampleChannel).ToArray());
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(
+            ChannelDragPayload.Format,
+            $"not-a-guid\n{ids["Alpha"]:D}\n{ids["Alpha"]:D}\n{Guid.NewGuid():D}\n{ids["Sample"]:D}\n"));
+
+        Assert.True(shell.Window.ApplyChannelCategoryDrop(
+            data,
+            Category(shell.ViewModel, BuiltInCategories.GamingId)));
+
+        Assert.Equal(
+            BuiltInCategories.GamingId,
+            shell.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.Equal(
+            BuiltInCategories.ScienceId,
+            shell.Manager.FindChannel(ids["Charlie"])!.CategoryId);
+        Assert.True(shell.Manager.FindChannel(ids["Sample"])!.IsSample);
+    }
+
+    [AvaloniaFact]
+    public void An_invalid_or_empty_payload_never_falls_back_to_the_pressed_item()
+    {
+        using var shell = new Shell(CreateChannels());
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+
+        var unknownOnly = new DataTransfer();
+        unknownOnly.Add(DataTransferItem.Create(ChannelDragPayload.Format, Guid.NewGuid().ToString("D")));
+
+        Assert.False(shell.Window.ApplyChannelCategoryDrop(
+            unknownOnly,
+            Category(shell.ViewModel, BuiltInCategories.GamingId)));
+        Assert.Equal(
+            BuiltInCategories.ScienceId,
+            shell.Manager.FindChannel(ids["Alpha"])!.CategoryId);
+        Assert.False(shell.Window.ApplyChannelReorderDrop(unknownOnly, slot: 0));
+        Assert.Equal(
+            new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" },
+            VisibleNames(shell.ViewModel));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_group_payload_reorders_the_whole_selection_in_grid_and_list(bool grid)
+    {
+        using var shell = new Shell(CreateChannels());
+        if (!grid)
+        {
+            shell.ViewModel.SetListViewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var data = ChannelDragPayload.Create(new[] { ids["Bravo"], ids["Delta"] });
+
+        Assert.True(shell.Window.ApplyChannelReorderDrop(data, slot: 4));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new[] { "Alpha", "Charlie", "Echo", "Bravo", "Delta" },
+            VisibleNames(shell.ViewModel));
+        Assert.Empty(Ghosts(shell.Window));
+
+        await shell.Manager.FlushAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, shell.Store.SaveCount);
+    }
+
+    [AvaloniaFact]
+    public void A_group_payload_reorder_in_a_filtered_view_keeps_hidden_channels_in_place()
+    {
+        using var shell = new Shell(
+            TestData.CreateChannel("Alpha", favorite: true, sortOrder: 0),
+            TestData.CreateChannel("Bravo", sortOrder: 1),
+            TestData.CreateChannel("Charlie", favorite: true, sortOrder: 2),
+            TestData.CreateChannel("Delta", sortOrder: 3),
+            TestData.CreateChannel("Echo", favorite: true, sortOrder: 4));
+        shell.ViewModel.PrimaryNavigation[1].SelectCommand.Execute(null);
+        var ids = shell.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
+        var data = ChannelDragPayload.Create(new[] { ids["Alpha"], ids["Echo"] });
+
+        Assert.True(shell.Window.ApplyChannelReorderDrop(data, slot: 1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new[] { "Charlie", "Alpha", "Echo" },
+            VisibleNames(shell.ViewModel));
+        Assert.Equal(
+            new[] { "Bravo", "Delta" },
+            ChannelOrdering.SortPersonalized(shell.Library)
+                .Where(channel => !channel.IsFavorite)
+                .Select(channel => channel.DisplayName));
+    }
+
+    [AvaloniaFact]
+    public void Right_click_collective_move_down_moves_the_whole_selected_group()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var first = (ChannelViewModel)cards[0].DataContext!;
+        var third = (ChannelViewModel)cards[2].DataContext!;
+        shell.ViewModel.SelectOnly(first);
+        shell.ViewModel.ToggleSelection(third);
+
+        var point = CardCentre(cards[0], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, shell.ViewModel.SelectedCount);
+
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(cards[0].ContextFlyout);
+        menu.ShowAt(cards[0]);
+        Dispatcher.UIThread.RunJobs();
+        var moveDown = menu.Items.OfType<MenuItem>()
+            .Single(item => ReferenceEquals(item.Command, first.MoveDownCommand));
+        Assert.True(moveDown.Command!.CanExecute(null));
+        moveDown.Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        menu.Hide();
+        shell.Window.MouseUp(point, MouseButton.Right);
+
+        Assert.Equal(
+            new[] { "Bravo", "Alpha", "Charlie", "Delta", "Echo" },
+            VisibleNames(shell.ViewModel));
+        Assert.Equal(2, shell.ViewModel.SelectedCount);
+        Assert.True(shell.ViewModel.IsSelected(first.Channel.Id));
+        Assert.True(shell.ViewModel.IsSelected(third.Channel.Id));
+    }
+
+    [AvaloniaFact]
+    public void Right_click_collective_change_category_targets_every_selected_channel()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var first = (ChannelViewModel)cards[0].DataContext!;
+        var third = (ChannelViewModel)cards[2].DataContext!;
+        var fifth = (ChannelViewModel)cards[4].DataContext!;
+        shell.ViewModel.SelectOnly(first);
+        shell.ViewModel.ToggleSelection(third);
+        shell.ViewModel.ToggleSelection(fifth);
+
+        shell.Window.MouseDown(CardCentre(cards[0], shell.Window), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new[] { first.Channel.Id, third.Channel.Id, fifth.Channel.Id },
+            shell.Window.ResolveCategoryChangeIds(first.Channel.Id));
+
+        var menu = Assert.IsAssignableFrom<MenuFlyout>(cards[0].ContextFlyout);
+        menu.ShowAt(cards[0]);
+        Dispatcher.UIThread.RunJobs();
+        var changeCategory = menu.Items.OfType<MenuItem>()
+            .Single(item => ReferenceEquals(item.Command, first.ChangeCategoryCommand));
+        Assert.True(changeCategory.Command!.CanExecute(null));
+        menu.Hide();
+        shell.Window.MouseUp(CardCentre(cards[0], shell.Window), MouseButton.Right);
+    }
+
+    [AvaloniaFact]
+    public void Losing_pointer_capture_does_not_collapse_a_selected_group()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var selected = cards.Take(3).Select(card => (ChannelViewModel)card.DataContext!).ToArray();
+        shell.ViewModel.SelectOnly(selected[0]);
+        shell.ViewModel.ToggleSelection(selected[1]);
+        shell.ViewModel.ToggleSelection(selected[2]);
+
+        var point = CardCentre(cards[1], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Left);
+        shell.Window.NotifyPointerCaptureLostForTest();
+        shell.Window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, shell.ViewModel.SelectedCount);
+        Assert.All(selected, channel => Assert.True(shell.ViewModel.IsSelected(channel.Channel.Id)));
+    }
+
+    [AvaloniaFact]
+    public void Window_deactivation_does_not_collapse_a_selected_group()
+    {
+        using var shell = new Shell(CreateChannels());
+        var cards = RealizedCardBorders(shell.Window);
+        var selected = cards.Take(3).Select(card => (ChannelViewModel)card.DataContext!).ToArray();
+        shell.ViewModel.SelectOnly(selected[0]);
+        shell.ViewModel.ToggleSelection(selected[1]);
+        shell.ViewModel.ToggleSelection(selected[2]);
+
+        var point = CardCentre(cards[2], shell.Window);
+        shell.Window.MouseDown(point, MouseButton.Left);
+        shell.Window.NotifyWindowDeactivatedForTest();
+        shell.Window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, shell.ViewModel.SelectedCount);
+    }
+
+    [AvaloniaFact]
+    public void The_list_scrollbar_clears_the_row_frames()
+    {
+        using var shell = new Shell(
+            Enumerable.Range(0, 40)
+                .Select(index => TestData.CreateChannel("Channel" + index, sortOrder: index))
+                .ToArray());
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var scroll = shell.Window.FindControl<ScrollViewer>("ListScroll");
+        Assert.NotNull(scroll);
+        var scrollbar = scroll!.GetVisualDescendants()
+            .OfType<ScrollBar>()
+            .Single(bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
+        var rows = shell.Window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("channelRow"))
+            .ToList();
+        Assert.NotEmpty(rows);
+
+        var rowRight = rows.Max(row =>
+            row.TranslatePoint(new Point(row.Bounds.Width, 0), scroll)!.Value.X);
+        var scrollbarLeft = scrollbar.TranslatePoint(default, scroll)!.Value.X;
+
+        Assert.True(
+            scrollbarLeft >= rowRight,
+            $"The list scrollbar starts at {scrollbarLeft:F1} but rows end at {rowRight:F1}.");
+        Assert.DoesNotContain(
+            scroll.GetVisualDescendants().OfType<ScrollBar>(),
+            bar => bar.Orientation == Orientation.Horizontal && bar.IsEffectivelyVisible);
     }
 
     private static Point CardCentre(Control card, Visual relativeTo) =>

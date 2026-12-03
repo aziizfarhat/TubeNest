@@ -574,6 +574,7 @@
                                                         PointerPressed="OnChannelPointerPressed"
                                                         PointerMoved="OnChannelPointerMoved"
                                                         PointerReleased="OnChannelPointerReleased"
+                                                        PointerCaptureLost="OnChannelPointerCaptureLost"
                                                         DragDrop.AllowDrop="True">
                                                     <Border.ContextFlyout>
                                                         <views:ChannelActionsMenu />
@@ -732,7 +733,9 @@
                               DragDrop.DragOver="OnListScrollDragOver"
                               DragDrop.DragLeave="OnListScrollDragLeave"
                               DragDrop.Drop="OnListScrollDrop">
-                    <ItemsControl x:Name="ListItems" ItemsSource="{Binding ListRows}">
+                    <ItemsControl x:Name="ListItems"
+                                  ItemsSource="{Binding ListRows}"
+                                  Margin="0,0,18,0">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <VirtualizingStackPanel />
@@ -776,6 +779,7 @@
                                                         PointerPressed="OnChannelPointerPressed"
                                                         PointerMoved="OnChannelPointerMoved"
                                                         PointerReleased="OnChannelPointerReleased"
+                                                        PointerCaptureLost="OnChannelPointerCaptureLost"
                                                         DragDrop.AllowDrop="True">
                                                     <Border.ContextFlyout>
                                                         <views:ChannelActionsMenu />

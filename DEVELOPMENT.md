@@ -1002,6 +1002,45 @@ compiled out). New coverage: pure drop-layout and ranking-slot theory tests, exh
 and filtered group-reorder logic, selection set operations and keyboard selection, one-save category
 move, bulk-delete confirmation, and persisted final order after restart.
 
+## Fix pass C follow-up — press semantics, authoritative drag payload and list scrollbar (DONE)
+
+A follow-up to Fix pass C, still before Phase 10. It keeps the UI-thread rule, token-only colors,
+localization parity and the contrast/accessibility audits green, and preserves every completed
+Pass B / Fix pass C behavior: exact drop slot, fixed geometry, ghost/count badge, auto-scroll,
+sidebar category drops, bulk menu actions, keyboard selection/navigation and single-item drags.
+
+**Press and right-click semantics (BUG 2, BUG 4).** `OnChannelPointerPressed` is button-aware. A
+plain left press on an unselected card selects only it; a plain press on an already-selected card
+keeps the whole group and stores a deferred collapse. Releasing without crossing the 6 px threshold
+collapses to the pressed card; crossing the threshold clears the deferred state and drags the group.
+Ctrl toggles, Shift extends, and right-click keeps a selected group (or replaces an unselected
+selection) before opening the collective menu. Pointer capture loss, window deactivation, close and
+Escape clear the deferred collapse without changing the selection. There are no timing hacks; the
+gesture is resolved from pointer events alone.
+
+**One authoritative payload (BUG 1, BUG 3, BUG 5).** `ChannelDragPayload` owns a private
+`tubenest.channel-ids` application format containing newline-separated GUIDs in visible order.
+`BeginChannelDrag` builds it once from the selection; single- and multi-item drags use the same
+shape. Every drop path (`OnChannelDragOver`, `OnChannelDrop`, `OnCategoryDragOver`,
+`OnCategoryDrop`, `ShowChannelCategoryDropFeedback`) reads that payload and validates it through
+`ValidateChannelDragIds`: malformed, duplicate, unknown, sample and (for reordering) invisible IDs
+are dropped while order is preserved, and an empty result is a safe no-op. No handler falls back to
+`_draggedChannelId` or the item under the pointer; the payload is the only source of truth. Category
+moves reuse `ChangeCategoryMany` and reorders reuse `MoveChannelsToSlot`, so a group operation is
+one bulk save.
+
+**List scrollbar clearance (UI).** `ListItems` gets an 18 DIP right inset inside the list
+`ScrollViewer`, so the overlay scrollbar clears every row frame. Grid geometry is untouched, row
+sizes and alignment stay consistent, and the horizontal scrollbar remains disabled.
+
+**Verification (2026-12-03).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **1121 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1114 passed** (the
+seed-only tests are compiled out). The follow-up adds 24 tests: payload round-trip/order/dedupe and
+malformed/empty shapes (4), press/capture-loss/deactivation/right-click selection (12), payload
+category and reorder paths including Uncategorized, invalid payloads, filtered views and grid/list
+(7), and the realized list-scrollbar geometry check (1). The localization, color and contrast audits
+remain green.
+
 ## Known issues and limitations
 
 | Item | Notes |

@@ -55,6 +55,10 @@ and keep everything on your own machine.
 > fixed grid captured at drag start so it can never flicker against the cards it displaces. It also
 > adds a shared multi-selection with group drag, group Move up / Move down, group category,
 > favorite and delete, plus Ctrl+A, Ctrl+click, Shift+click, Ctrl+Space and Shift+arrow selection.
+> A follow-up fix pass makes every drag carry one private ID payload in visible order, so dragging
+> any selected item moves the whole group onto a category or reorder slot; a plain press keeps the
+> group until release, right-click preserves a selected group, and the list scrollbar clears the row
+> frames.
 > Phase 9b adds full keyboard operation (shortcuts, arrow navigation, context menus and
 > reordering without a mouse), screen-reader names and live regions, WCAG AA contrast checks,
 > non-color state cues, and a cross-platform GitHub Actions pipeline that builds and tests on
@@ -96,6 +100,8 @@ and keep everything on your own machine.
 | Single-click channel selection shared by both views | Working |
 | Multi-selection: Ctrl+click, Shift+click range, Ctrl+A, Ctrl+Space, Shift+arrows | Working |
 | Group drag and group Move up / Move down, category, favorite and delete | Working |
+| One drag payload in visible order; any selected item drags the whole group | Working |
+| Press keeps a selected group until release; right-click preserves it | Working |
 | Instant search by name, handle, description and notes | Working |
 | Live sidebar category filter (case- and accent-insensitive, localized empty state) | Working |
 | Reusable clearable search box with a keyboard-accessible clear button | Working |
@@ -231,7 +237,11 @@ dragging an unselected one first makes it the only selection.
 - **Group drag** removes the selected cards from the layout, shows one ghost with an `×N` badge at
   the shared insertion point, and lands the group consecutively there. The preview and the write
   use the same slot definition, including filtered views where hidden channels keep their relative
-  order.
+  order. Every drag builds one private newline-GUID payload in visible order at drag start; card,
+  list and sidebar drops read and validate that same payload, so any selected item moves the whole
+  group exactly once with no pointer-item fallback. A plain press on a selected card keeps the group
+  until release, crossing the drag threshold drags the group, and right-click keeps a selected group
+  (or replaces an unselected selection) before opening the collective menu.
 - **Dialogs** focus a sensible field on open (the name field in editors, Cancel in destructive
   confirmations), keep focus inside the modal, close with `Esc`, and return focus to the control
   that opened them.
