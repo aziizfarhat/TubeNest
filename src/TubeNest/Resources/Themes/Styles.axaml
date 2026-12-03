@@ -365,12 +365,23 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
-    <Style Selector="Border.channelDropIndicator">
-        <Setter Property="Height" Value="2" />
-        <Setter Property="Margin" Value="6,0" />
-        <Setter Property="CornerRadius" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="IsHitTestVisible" Value="False" />
+    <!-- The ghost is a real row item, so it reserves the exact slot instead of overlapping a
+         card. Its card shell is transparent; the dashed Rectangle inside carries the accent. -->
+    <Style Selector="Border.channelCard.placeholder, Border.channelRow.placeholder">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+
+    <Style Selector="Border.channelCard.placeholder:pointerover,
+                      Border.channelRow.placeholder:pointerover">
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Rectangle.dropGhost">
+        <Setter Property="MinWidth" Value="1" />
+        <Setter Property="MinHeight" Value="1" />
     </Style>
 
     <Style Selector="PathIcon.reorderGrip">

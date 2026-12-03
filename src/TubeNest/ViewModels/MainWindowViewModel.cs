@@ -33,6 +33,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private readonly INotificationScheduler _notificationScheduler;
     private readonly List<ChannelViewModel> _allChannels = new();
 
+    private ChannelViewModel? _dropPreviewChannel;
+    private ChannelViewModel? _dropPlaceholder;
+    private IReadOnlyList<ChannelViewModel>? _dropPreviewOrder;
+    private int _dropPreviewIndex = -1;
+
     private NavigationItemViewModel _selectedNavigation;
     private CancellationTokenSource? _notificationExpiry;
     private string? _notificationKey;
@@ -226,6 +231,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>Flattened, virtualizable rows for the list: one channel per row plus headers.</summary>
     public ObservableCollection<LibraryRowViewModel> ListRows { get; }
 
+    /// <summary>
+    /// Gap index of the active drop preview in <see cref="VisibleChannels"/>, or <c>-1</c> when no
+    /// preview is shown. The ghost itself lives only in the presentation rows.
+    /// </summary>
+    public int DropPreviewIndex => _dropPreviewIndex;
+
+    /// <summary>True while a channel drop preview is projected into the rows.</summary>
+    public bool HasChannelDropPreview => _dropPlaceholder is not null;
+
+    /// <summary>The transient ghost channel, exposed to tests through <c>InternalsVisibleTo</c>.</summary>
+    internal ChannelViewModel? DropPlaceholder => _dropPlaceholder;
+
     /// <summary>True when the search box contains text (the clear button and no-results state).</summary>
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
 
@@ -403,6 +420,151 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             .ToHashSet();
 
         return _channelManager!.Reorder(movedId, targetId, placeAfter, visibleIds).IsSuccess;
+    }
+
+    /// <summary>
+    /// Projects a ghost card into the row at <paramref name="slot"/>, a gap index in
+    /// <see cref="VisibleChannels"/> (<c>0..Count</c>). Nothing persisted changes: the rows are
+    /// rebuilt from a presentation-only copy and the dragged card stays in its origin slot while
+    /// the ghost marks the landing place. Returns <c>false</c> when reordering is unavailable, the
+    /// source is locked, or the slot has no modifiable anchor to persist against.
+    /// </summary>
+    public bool ShowChannelDropPreview(Guid movedId, int slot)
+    {
+        if (!CanReorderChannels)
+        {
+            return false;
+        }
+
+        var moved = VisibleChannels.FirstOrDefault(channel => channel.Channel.Id == movedId);
+        if (moved is null || !moved.CanModify)
+        {
+            return false;
+        }
+
+        slot = Math.Clamp(slot, 0, VisibleChannels.Count);
+        var origin = VisibleChannels.IndexOf(moved);
+        var finalIndex = slot <= origin ? slot : slot - 1;
+        if (!TryResolveDropAnchor(movedId, finalIndex, out _, out _))
+        {
+            return false;
+        }
+
+        if (_dropPlaceholder is null || !ReferenceEquals(_dropPreviewChannel, moved))
+        {
+            ResetDropPreviewState();
+            _dropPlaceholder = new ChannelViewModel(
+                moved.Channel,
+                interaction: null,
+                avatars: _avatars,
+                localization: _localization)
+            {
+                IsDropPlaceholder = true,
+                CanReorder = false,
+                CategoryName = moved.CategoryName,
+            };
+        }
+
+        _dropPreviewChannel = moved;
+        _dropPreviewIndex = slot;
+
+        var order = VisibleChannels.ToList();
+        order.Insert(slot, _dropPlaceholder);
+        _dropPreviewOrder = order;
+        RebuildRows();
+
+        OnPropertyChanged(nameof(DropPreviewIndex));
+        OnPropertyChanged(nameof(HasChannelDropPreview));
+        return true;
+    }
+
+    /// <summary>Removes the ghost and restores the exact pre-drag rows. Idempotent.</summary>
+    public void ClearChannelDropPreview()
+    {
+        if (_dropPlaceholder is null && _dropPreviewOrder is null && _dropPreviewIndex < 0)
+        {
+            return;
+        }
+
+        ResetDropPreviewState();
+        RebuildRows();
+    }
+
+    /// <summary>
+    /// Writes the slot the ghost was showing. The presentation ghost is removed first so the
+    /// reorder refresh cannot observe a mixed preview, then the usual rank validation runs.
+    /// </summary>
+    public bool CompleteChannelDropPreview()
+    {
+        if (_dropPreviewChannel is not { } moved || _dropPreviewIndex < 0)
+        {
+            return false;
+        }
+
+        var movedId = moved.Channel.Id;
+        var origin = VisibleChannels.IndexOf(moved);
+        if (origin < 0)
+        {
+            ClearChannelDropPreview();
+            return false;
+        }
+
+        var finalIndex = _dropPreviewIndex <= origin ? _dropPreviewIndex : _dropPreviewIndex - 1;
+        var resolved = TryResolveDropAnchor(movedId, finalIndex, out var targetId, out var placeAfter);
+        ClearChannelDropPreview();
+
+        return resolved && ReorderChannel(movedId, targetId, placeAfter);
+    }
+
+    /// <summary>
+    /// Maps a final index in "every visible channel except the dragged one" to the neighbour and
+    /// side expected by <see cref="ReorderChannel"/>. Samples are fixed slots and cannot anchor a
+    /// drop, matching the existing card drop rule.
+    /// </summary>
+    private bool TryResolveDropAnchor(
+        Guid movedId,
+        int finalIndex,
+        out Guid targetId,
+        out bool placeAfter)
+    {
+        targetId = Guid.Empty;
+        placeAfter = false;
+
+        var rest = VisibleChannels
+            .Where(channel => channel.Channel.Id != movedId)
+            .ToList();
+        var index = Math.Clamp(finalIndex, 0, rest.Count);
+
+        if (index < rest.Count && rest[index].CanModify)
+        {
+            targetId = rest[index].Channel.Id;
+            return true;
+        }
+
+        if (index > 0 && rest[index - 1].CanModify)
+        {
+            targetId = rest[index - 1].Channel.Id;
+            placeAfter = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ResetDropPreviewState()
+    {
+        if (_dropPlaceholder is not null)
+        {
+            _dropPlaceholder.IsDropPlaceholder = false;
+        }
+
+        _dropPlaceholder = null;
+        _dropPreviewChannel = null;
+        _dropPreviewOrder = null;
+        _dropPreviewIndex = -1;
+
+        OnPropertyChanged(nameof(DropPreviewIndex));
+        OnPropertyChanged(nameof(HasChannelDropPreview));
     }
 
     /// <summary>
@@ -1016,6 +1178,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void RefreshVisibleChannels()
     {
+        // A library change during a drag invalidates the ghost's slot. Drop the preview before
+        // projecting the fresh order; the next DragOver shows a corrected ghost.
+        if (_dropPlaceholder is not null)
+        {
+            ResetDropPreviewState();
+        }
+
         UpdateChannelReorderState();
 
         IEnumerable<ChannelViewModel> filtered = _selectedNavigation.Kind switch
@@ -1195,31 +1364,48 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         GridRows.Clear();
         ListRows.Clear();
 
-        var columns = Math.Max(1, GridColumns);
+        // A preview is only legal in the Personalized order, which always has one unlabelled
+        // group. The ghost is a row item, so it reserves real layout space and can never overlap a
+        // card; the virtualizing panel still realizes only the rows currently in view.
+        if (_dropPreviewOrder is not null && VisibleGroups.Count == 1 && !VisibleGroups[0].ShowHeader)
+        {
+            AddRows(_dropPreviewOrder, headerTitle: null, headerIcon: null);
+            return;
+        }
+
         foreach (var group in VisibleGroups)
         {
-            if (group.ShowHeader)
+            AddRows(group.Channels, group.ShowHeader ? group.Title : null, group.IconKey);
+        }
+    }
+
+    private void AddRows(
+        IReadOnlyList<ChannelViewModel> channels,
+        string? headerTitle,
+        string? headerIcon)
+    {
+        if (headerTitle is not null)
+        {
+            GridRows.Add(LibraryRowViewModel.Header(headerTitle, headerIcon));
+            ListRows.Add(LibraryRowViewModel.Header(headerTitle, headerIcon));
+        }
+
+        var columns = Math.Max(1, GridColumns);
+        for (var index = 0; index < channels.Count; index += columns)
+        {
+            var count = Math.Min(columns, channels.Count - index);
+            var slice = new ChannelViewModel[count];
+            for (var offset = 0; offset < count; offset++)
             {
-                GridRows.Add(LibraryRowViewModel.Header(group.Title, group.IconKey));
-                ListRows.Add(LibraryRowViewModel.Header(group.Title, group.IconKey));
+                slice[offset] = channels[index + offset];
             }
 
-            for (var index = 0; index < group.Channels.Count; index += columns)
-            {
-                var count = Math.Min(columns, group.Channels.Count - index);
-                var slice = new ChannelViewModel[count];
-                for (var offset = 0; offset < count; offset++)
-                {
-                    slice[offset] = group.Channels[index + offset];
-                }
+            GridRows.Add(LibraryRowViewModel.ChannelsRow(slice));
+        }
 
-                GridRows.Add(LibraryRowViewModel.ChannelsRow(slice));
-            }
-
-            foreach (var channel in group.Channels)
-            {
-                ListRows.Add(LibraryRowViewModel.ChannelsRow(new[] { channel }));
-            }
+        foreach (var channel in channels)
+        {
+            ListRows.Add(LibraryRowViewModel.ChannelsRow(new[] { channel }));
         }
     }
 

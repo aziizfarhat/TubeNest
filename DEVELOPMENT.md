@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-02 · Version: 0.1.0 · **Current phase: 9b complete (accessibility, CI, cross-platform review done), awaiting Phase 10 approval**
+Last updated: 2026-12-03 · Version: 0.1.0 · **Current phase: 9b complete (accessibility, CI, cross-platform review done); improvement passes A and B done, awaiting Phase 10 approval**
 
 ## Environment
 
@@ -21,9 +21,9 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental   ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                    ->  935 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                    ->  1061 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release         ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release         ->  928 passed (the seed-only tests are compiled out)
+dotnet test  TubeNest.sln -c Release         ->  1054 passed (the seed-only tests are compiled out)
 ```
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
@@ -907,6 +907,49 @@ hover, press and focus. A headless test renders the real control in both themes 
 glyph fills its centre, stays visible, and keeps at least 4.5:1 contrast against the surface in all
 four states.
 
+## Pass B — precise channel drop preview (DONE)
+
+An improvement pass after Pass A, still without starting Phase 10. It keeps the UI-thread rule,
+token-only colors, localization parity and the contrast/accessibility audits green, and leaves the
+Phase 6b contract untouched: reordering only in Personalized sort, a 6 px drag threshold, Escape
+cancels, sidebar category drops still move the channel, and Move up / Move down remain the keyboard
+alternative.
+
+**Precise insertion index.** `ChannelDropIndex.Compute` is a pure helper that maps a pointer point to
+a gap between channel slots. It first picks the row band (wrapped rows are tested row-first, then by
+horizontal midpoint), then counts card centres strictly left of the pointer; the list view is the
+single-column case. First and last slots, the last partial row and empty space after the last item are
+covered by theory tests for several grid column counts. The window no longer draws a free-floating
+line that can overlap a card.
+
+**Ghost placeholder.** During a drag the presentation-only `GridRows` / `ListRows` collections receive
+one transient `ChannelViewModel` placeholder at the exact target slot; `VisibleChannels`,
+`Channel.SortOrder` and the persisted file are never touched before the drop. The placeholder is
+card- or row-sized, shows a dashed accent outline with a subtle accent tint (theme tokens only), and
+is not focusable or hit-testable. The dragged item stays dimmed at its origin. Neighbouring cards and
+rows shift with a 150 ms cubic ease-out `TranslateTransform`; the animation is skipped when Windows
+reports reduced motion or the jump exceeds 500 px, so large moves never block input.
+
+**Cancellation is total.** Escape, a drop outside the list, a lost pointer capture or window
+deactivation all clear the preview and restore the original layout with no leftover placeholder.
+Dropping commits the previewed slot through the existing `ReorderChannel` path, so the persisted order
+matches what the user saw. The sidebar category highlight is unchanged; the ghost disappears while
+the pointer is over the sidebar and reappears when it returns to the library.
+
+**Auto-scroll and virtualization.** A 16 ms `DispatcherTimer` scrolls the active `ScrollViewer` when
+the pointer is within 56 px of the top or bottom edge, up to 28 px per tick and faster nearer the edge;
+it stops at the bounds and is disposed with the drag. The preview is recomputed after layout at
+`DispatcherPriority.Loaded`, so it stays correct while rows are recycled. A 2,000-channel performance
+test confirms the ghost preview rebuilds quickly, realized cards stay bounded (virtualization intact)
+and the preview clears cleanly.
+
+**Verification (2026-12-03).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test` (Debug):
+**1061 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1054 passed** (the seed-only tests
+are compiled out). New coverage: 8 pure geometry/auto-scroll/animation tests, 8 view-model preview
+tests, the headless `ChannelDragDropTests` class (18 tests, including the Phase 6b cases) with ghost
+appear/move/cancel/reappear, list-row ghost, realized grid/list geometry and persisted-after-drop
+assertions, plus the 2,000-channel performance check.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -917,7 +960,7 @@ four states.
 | Metadata is a snapshot | An explicit refresh previews the live name, description, handle, channel ID and avatar. Existing non-empty values are replaced only after a confirmation dialog lists each change; identical values, empty-field fills and avatar-only changes apply directly. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
-| Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; hidden channels keep their relative order and the single rank is persisted. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel in any sort. Sample channels cannot be reordered or moved. |
+| Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; a dashed ghost slot previews the exact insertion point, neighbours shift smoothly and the view auto-scrolls near the edges. Hidden channels keep their relative order and the single rank is persisted. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel in any sort. Sample channels cannot be reordered or moved. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. A cross-platform lock file prevents a second instance from opening the same profile: it shows a localized notice and exits. It does not focus the first window. A crash leaves a marker that the next launch reuses. |

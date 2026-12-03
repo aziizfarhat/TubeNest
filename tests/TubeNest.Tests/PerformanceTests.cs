@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
+using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -157,6 +158,78 @@ public class PerformanceTests
 
         Assert.True(realizedListRows < ChannelCount / 4, $"realized {realizedListRows} list rows");
         Assert.True(listRows < ChannelCount / 4, $"realized {listRows} grid-state list rows");
+    }
+
+    [AvaloniaFact]
+    public void A_drop_preview_on_two_thousand_channels_stays_virtualized_and_fast()
+    {
+        var categories = SyntheticLibrary.CreateCategories(40);
+        var channels = SyntheticLibrary.CreateChannels(ChannelCount, categories);
+
+        using var temp = new TempDirectory();
+        var library = TestData.CreateLibrary(channels.ToArray());
+        using var persistence = new ChannelLibraryPersistence(library, new FakeChannelStore());
+        persistence.Activate();
+        var avatars = new AvatarCache(temp.Path);
+        var catalog = new CategoryCatalog(categories);
+        var manager = new ChannelManager(library, catalog, persistence, avatars);
+        var localization = TestData.CreateLocalization();
+        LocalizationHost.Initialize(localization);
+        var viewModel = TestData.CreateViewModel(
+            library,
+            catalog,
+            localization: localization,
+            channelManager: manager);
+
+        var settings = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
+            new RecordingSettingsService(),
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+
+        var window = new MainWindow(viewModel, settings, null, null, manager, null);
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var moved = channels[0].Id;
+            var timer = Stopwatch.StartNew();
+            for (var slot = 0; slot <= ChannelCount; slot += 137)
+            {
+                Assert.True(viewModel.ShowChannelDropPreview(moved, slot));
+            }
+
+            var previewTime = timer.Elapsed;
+
+            Assert.True(viewModel.ShowChannelDropPreview(moved, 1_500));
+            Dispatcher.UIThread.RunJobs();
+
+            var realized = window.GetVisualDescendants()
+                .OfType<Border>()
+                .Count(border => border.Classes.Contains("channelCard"));
+
+            _output.WriteLine(
+                $"2000-channel drop preview: rebuilds={ChannelCount / 137 + 2}, " +
+                $"time={previewTime.TotalMilliseconds:F0} ms, realizedCards={realized}, " +
+                $"gridRows={viewModel.GridRows.Count}, listRows={viewModel.ListRows.Count}");
+
+            Assert.Equal(ChannelCount + 1, viewModel.ListRows.Count);
+            Assert.True(viewModel.GridRows.Count < ChannelCount, $"grid rows {viewModel.GridRows.Count}");
+            Assert.True(realized < ChannelCount / 4, $"realized {realized} grid cards");
+            Assert.True(previewTime < TimeSpan.FromSeconds(5), $"preview took {previewTime}");
+
+            viewModel.ClearChannelDropPreview();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(ChannelCount, viewModel.ListRows.Count);
+        }
+        finally
+        {
+            window.Close();
+            viewModel.Dispose();
+        }
     }
 
     [AvaloniaFact]

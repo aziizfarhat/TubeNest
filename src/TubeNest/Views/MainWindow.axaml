@@ -495,7 +495,11 @@
                 <ScrollViewer x:Name="GridScroll"
                               IsVisible="{Binding ShowGrid}"
                               VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
+                              HorizontalScrollBarVisibility="Disabled"
+                              DragDrop.AllowDrop="True"
+                              DragDrop.DragOver="OnGridScrollDragOver"
+                              DragDrop.DragLeave="OnGridScrollDragLeave"
+                              DragDrop.Drop="OnGridScrollDrop">
                     <ItemsControl x:Name="GridItems" ItemsSource="{Binding GridRows}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -534,7 +538,9 @@
                                                 <Border Classes="channelCard"
                                                         Classes.selected="{Binding IsSelected}"
                                                         Classes.dragging="{Binding IsDragging}"
-                                                        Focusable="True"
+                                                        Classes.placeholder="{Binding IsDropPlaceholder}"
+                                                        Focusable="{Binding !IsDropPlaceholder}"
+                                                        IsHitTestVisible="{Binding !IsDropPlaceholder}"
                                                         AutomationProperties.Name="{Binding AccessibleName}"
                                                         AutomationProperties.HelpText="{Binding ReorderTooltip}"
                                                         KeyDown="OnChannelKeyDown"
@@ -545,20 +551,11 @@
                                                         PointerPressed="OnChannelPointerPressed"
                                                         PointerMoved="OnChannelPointerMoved"
                                                         PointerReleased="OnChannelPointerReleased"
-                                                        DragDrop.AllowDrop="True"
-                                                        DragDrop.DragOver="OnChannelDragOver"
-                                                        DragDrop.DragLeave="OnChannelDragLeave"
-                                                        DragDrop.Drop="OnChannelDrop">
+                                                        DragDrop.AllowDrop="True">
                                                     <Border.ContextFlyout>
                                                         <views:ChannelActionsMenu />
                                                     </Border.ContextFlyout>
                                                     <Panel>
-                                                        <Border Classes="channelDropIndicator"
-                                                                VerticalAlignment="Top"
-                                                                IsVisible="{Binding ShowDropBefore}" />
-                                                        <Border Classes="channelDropIndicator"
-                                                                VerticalAlignment="Bottom"
-                                                                IsVisible="{Binding ShowDropAfter}" />
                                                         <Border Classes="dragGrip"
                                                                 Margin="0,5,0,0"
                                                                 ToolTip.Tip="{Binding ReorderTooltip}"
@@ -662,6 +659,15 @@
                                                                            Text="{Binding CategoryName}" />
                                                             </StackPanel>
                                                         </Grid>
+                                                        <Rectangle Classes="dropGhost"
+                                                                   IsVisible="{Binding IsDropPlaceholder}"
+                                                                   IsHitTestVisible="False"
+                                                                   Fill="{DynamicResource AccentSubtleBrush}"
+                                                                   Stroke="{DynamicResource AccentBrush}"
+                                                                   StrokeThickness="2"
+                                                                   StrokeDashArray="6,4"
+                                                                   RadiusX="16"
+                                                                   RadiusY="16" />
                                                     </Panel>
                                                 </Border>
                                             </DataTemplate>
@@ -676,7 +682,11 @@
                 <ScrollViewer x:Name="ListScroll"
                               IsVisible="{Binding ShowList}"
                               VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
+                              HorizontalScrollBarVisibility="Disabled"
+                              DragDrop.AllowDrop="True"
+                              DragDrop.DragOver="OnListScrollDragOver"
+                              DragDrop.DragLeave="OnListScrollDragLeave"
+                              DragDrop.Drop="OnListScrollDrop">
                     <ItemsControl x:Name="ListItems" ItemsSource="{Binding ListRows}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -710,7 +720,9 @@
                                                 <Border Classes="channelRow"
                                                         Classes.selected="{Binding IsSelected}"
                                                         Classes.dragging="{Binding IsDragging}"
-                                                        Focusable="True"
+                                                        Classes.placeholder="{Binding IsDropPlaceholder}"
+                                                        Focusable="{Binding !IsDropPlaceholder}"
+                                                        IsHitTestVisible="{Binding !IsDropPlaceholder}"
                                                         AutomationProperties.Name="{Binding AccessibleName}"
                                                         AutomationProperties.HelpText="{Binding ReorderTooltip}"
                                                         KeyDown="OnChannelKeyDown"
@@ -719,20 +731,11 @@
                                                         PointerPressed="OnChannelPointerPressed"
                                                         PointerMoved="OnChannelPointerMoved"
                                                         PointerReleased="OnChannelPointerReleased"
-                                                        DragDrop.AllowDrop="True"
-                                                        DragDrop.DragOver="OnChannelDragOver"
-                                                        DragDrop.DragLeave="OnChannelDragLeave"
-                                                        DragDrop.Drop="OnChannelDrop">
+                                                        DragDrop.AllowDrop="True">
                                                     <Border.ContextFlyout>
                                                         <views:ChannelActionsMenu />
                                                     </Border.ContextFlyout>
                                                     <Panel>
-                                                        <Border Classes="channelDropIndicator"
-                                                                VerticalAlignment="Top"
-                                                                IsVisible="{Binding ShowDropBefore}" />
-                                                        <Border Classes="channelDropIndicator"
-                                                                VerticalAlignment="Bottom"
-                                                                IsVisible="{Binding ShowDropAfter}" />
                                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="14">
                                                             <Border Width="38"
                                                                     Height="38"
@@ -840,6 +843,15 @@
                                                                           Data="M2,7 A2,2 0 1 0 6,7 A2,2 0 1 0 2,7 M7,7 A2,2 0 1 0 11,7 A2,2 0 1 0 7,7 M12,7 A2,2 0 1 0 16,7 A2,2 0 1 0 12,7" />
                                                             </Button>
                                                         </Grid>
+                                                        <Rectangle Classes="dropGhost"
+                                                                   IsVisible="{Binding IsDropPlaceholder}"
+                                                                   IsHitTestVisible="False"
+                                                                   Fill="{DynamicResource AccentSubtleBrush}"
+                                                                   Stroke="{DynamicResource AccentBrush}"
+                                                                   StrokeThickness="2"
+                                                                   StrokeDashArray="6,4"
+                                                                   RadiusX="12"
+                                                                   RadiusY="12" />
                                                     </Panel>
                                                 </Border>
                                             </DataTemplate>

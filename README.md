@@ -47,6 +47,9 @@ and keep everything on your own machine.
 > single reusable clearable search box, accepts Unicode and percent-encoded YouTube URLs (including
 > Arabic handles and accented legacy names) with quota-aware resolution, and renders Arabic and
 > Hebrew names, handles and descriptions right-to-left in cards, lists and dialogs.
+> Pass B makes drag-and-drop reordering precise: a dashed ghost slot previews the exact insertion
+> point in grid and list views, neighbouring cards shift smoothly, the view auto-scrolls near the
+> edges, and cancelling restores the original layout with nothing left behind.
 > Phase 9b adds full keyboard operation (shortcuts, arrow navigation, context menus and
 > reordering without a mouse), screen-reader names and live regions, WCAG AA contrast checks,
 > non-color state cues, and a cross-platform GitHub Actions pipeline that builds and tests on
@@ -115,6 +118,7 @@ and keep everything on your own machine.
 | Themed client-area title bar on every window, native frame and Snap Layouts kept | Working |
 | Modals: close-only title bar, distinct modal background, framed form panel | Working |
 | Favorite star on cards and rows; drag grip only in the Personalized grid | Working |
+| Precise drag-and-drop insertion preview: ghost slot, shifting neighbours, edge auto-scroll | Working |
 | Keyboard-only operation: Ctrl+F, Ctrl+N, arrows, Enter, Space, Menu/Shift+F10, Delete | Working |
 | Move up / Move down channel actions without a mouse (Personalized sort) | Working |
 | Screen-reader names on every icon-only control, card, row and navigation entry | Working |
@@ -137,7 +141,7 @@ and keep everything on your own machine.
 | Cross-platform single-instance guard (second launch shows a notice) | Working |
 | Virtualized grid and list views for large libraries | Working |
 | Lazy avatars decoded at display size with a bounded cache | Working |
-| Automated test suite (unit + headless UI) | Working, 1037 tests (Debug) / 1030 (Release) |
+| Automated test suite (unit + headless UI) | Working, 1061 tests (Debug) / 1054 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and

@@ -202,13 +202,13 @@ public sealed partial class ChannelViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isDragging;
 
-    /// <summary>True when a drop would insert the dragged channel above this one.</summary>
+    /// <summary>
+    /// True for the transient ghost shown in the drop slot. The ghost reuses a channel's display
+    /// data but is never part of <see cref="MainWindowViewModel.VisibleChannels"/> and is never
+    /// persisted; the card/row template draws an accent outline instead of the normal content.
+    /// </summary>
     [ObservableProperty]
-    private bool _showDropBefore;
-
-    /// <summary>True when a drop would insert the dragged channel below this one.</summary>
-    [ObservableProperty]
-    private bool _showDropAfter;
+    private bool _isDropPlaceholder;
 
     public IRelayCommand OpenCommand { get; }
 
