@@ -1041,6 +1041,28 @@ category and reorder paths including Uncategorized, invalid payloads, filtered v
 (7), and the realized list-scrollbar geometry check (1). The localization, color and contrast audits
 remain green.
 
+## Small pass — wider category icon picker and "Edit" menu label (DONE)
+
+A small follow-up before Phase 10. It keeps the UI-thread rule, token-only colors, localization
+parity and the existing category behavior unchanged.
+
+**Wider icon catalog.** `CategoryIcons` grows from 39 to **66** icons with 27 new vector paths:
+rocket, bell, flag, gift, clock, calendar, bar chart, pie chart, cloud, sun, moon, fire,
+snowflake, water, shield, key, lock, shopping cart, coffee, pizza, dumbbell, car, home, location,
+light bulb, map and trophy. Every key is unique and stable for `categories.json`, every path is
+valid SVG data inside the documented 24 × 24 box, and every label exists in English and French.
+The Add/Edit Category dropdown picks the new entries up automatically from `CategoryIcons.All`.
+
+**Menu label.** The custom-category context menu now reads **Edit** / **Modifier** instead of
+Rename/Renommer. The `Category.Edit` key is only used by that menu item, which remains hidden for
+built-in categories through `CanEdit`.
+
+**Verification (2026-12-03).** Debug and Release builds: 0 warnings, 0 errors. Debug tests:
+**1122 passed, 0 failed, 0 skipped**. Release tests: **1115 passed** (the 7 seed-only tests are
+compiled out). A new `CategoryIconsTests` case parses every embedded path, checks key uniqueness
+and confirms each geometry is non-empty and stays inside the 24 × 24 box; the localization audit
+confirms every icon key has both English and French labels.
+
 ## Known issues and limitations
 
 | Item | Notes |

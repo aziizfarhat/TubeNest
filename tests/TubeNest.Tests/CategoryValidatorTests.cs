@@ -55,9 +55,9 @@ public class CategoryValidatorTests
     [Fact]
     public void Normalize_keeps_an_unknown_icon_so_validation_can_report_it()
     {
-        var normalized = CategoryValidator.Normalize(Draft(icon: "rocket"));
+        var normalized = CategoryValidator.Normalize(Draft(icon: "hologram"));
 
-        Assert.Equal("rocket", normalized.Icon);
+        Assert.Equal("hologram", normalized.Icon);
         Assert.Equal(
             CategoryValidationError.IconUnknown,
             CategoryValidator.Validate(normalized, TestData.CreateCatalog()).Error);

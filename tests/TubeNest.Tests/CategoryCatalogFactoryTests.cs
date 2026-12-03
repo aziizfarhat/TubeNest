@@ -146,7 +146,7 @@ public class CategoryCatalogFactoryTests
         var blankName = Custom("custom-blank", "   ");
         var builtInCollision = Custom(BuiltInCategories.GamingId, "Collision");
         var duplicateId = Custom(valid.Id, "Duplicate");
-        var unknownIcon = Custom("custom-icon", "Unknown icon", icon: "rocket");
+        var unknownIcon = Custom("custom-icon", "Unknown icon", icon: "hologram");
         var invalidColor = Custom("custom-color", "Invalid color", color: "purple");
         var order = new[] { valid.Id, BuiltInCategories.GamingId }
             .Concat(builtIns.Select(category => category.Id));
