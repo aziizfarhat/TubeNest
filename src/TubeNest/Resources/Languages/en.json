@@ -118,8 +118,16 @@
     "Channel.RefreshConfirmNew": "New",
     "Channel.RefreshConfirm": "Replace details",
     "Channel.DeleteTitle": "Delete \"{0}\"?",
+    "Channel.DeleteManyTitle": "Delete {0} channels?",
+    "Channel.DeleteManySummary": "{0} channels will be permanently removed from your library.",
     "Channel.DeleteWarning": "This removes the channel from your library. Its cached avatar is deleted too. Nothing is removed from YouTube.",
     "Channel.DeleteConfirm": "Delete channel",
+    "Channel.AccessibleName.SelectedSuffix": ", selected",
+
+    "Selection.Count": "{0} selected",
+    "Selection.Clear": "Clear selection",
+    "Selection.DropCount": "×{0}",
+    "Selection.SingleActionDisabled": "Open, copy, edit and refresh are unavailable while several channels are selected. Use the group actions instead.",
 
     "Channel.Error.NameRequired": "Enter a channel name.",
     "Channel.Error.NameTooLong": "A channel name must be {0} characters or fewer.",

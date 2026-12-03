@@ -950,6 +950,58 @@ tests, the headless `ChannelDragDropTests` class (18 tests, including the Phase 
 appear/move/cancel/reappear, list-row ghost, realized grid/list geometry and persisted-after-drop
 assertions, plus the 2,000-channel performance check.
 
+## Fix pass C — exact drop slot, stable ghost, multi-selection (DONE)
+
+A follow-up to Pass B, still before Phase 10. It keeps the UI-thread rule, token-only colors,
+localization parity and the contrast/accessibility audits green, and preserves the Phase 6b/Pass B
+contract: reordering only in the Personalized sort, a 6 px drag threshold, Escape/outside/capture-loss
+cancellation, auto-scroll, sidebar category drops, Move up / Move down and reduced motion.
+
+**Drop-slot semantics (BUG 1).** The dragged channel or group is removed from the displayed layout
+and the ghost is a single cell at insertion index `k`, a 0-based position among the remaining cells
+plus the ghost. The preview order is `rest.Take(k) + ghost + rest.Skip(k)`, and the drop writes that
+same `k`. `ChannelRanking.MoveToSlot(channels, visibleIds, movedIds, slot)` is the one shared
+definition: it removes the moved group, keeps its visible relative order, inserts it consecutively
+at `k`, leaves hidden channels in their slots and renumbers the rank densely. `ShowChannelDropPreview`
+and `CompleteChannelDropPreview` both delegate to it, so the preview can never disagree with the
+write. Owner examples (9 cards, 3 columns: 2→5 lands 5, 8→5 lands 5) and exhaustive `(from, to)`
+tests cover several library sizes and column counts, including filtered views where hidden channels
+keep their global relative order.
+
+**Fixed-geometry ghost (BUG 2).** `ChannelDropLayout` captures the uniform grid once at drag start
+(columns, card size, pitch, origin, scroll offset) and maps a pointer point to a ghost-cell index by
+nearest cell, clamping past the end. The handler never hit-tests the moving cards, so the ghost
+cannot feed back into its own position; the only rebuilds happen on a column change or resize, and
+the preview is recomputed after auto-scroll once layout settles. A 6 px hysteresis keeps a pointer
+sitting on a boundary from oscillating. The slot is unchanged → no row rebuild and no animation.
+The ghost stays at the nearest valid slot over the whole library (gaps, margins, below the last row)
+and hides only over the sidebar, outside the window or on cancel. Tests cover pointer paths,
+stability, ghost-never-disappears-over-the-library and the 2,000-item performance case.
+
+**Multi-selection (improvement 3).** One `HashSet<Guid>` selection is shared by the grid and the
+list, with an anchor for ranges. A plain click selects only, `Ctrl+click` toggles, `Shift+click`
+selects the visible range, `Ctrl+A` selects all visible, `Esc` clears (after a cancelled drag), and
+`Shift+arrows` extend while `Ctrl+Space` toggles and `Space` selects only. The selected card carries
+the existing border/tint plus a check badge, and a localized "N selected" indicator offers a clear
+action. The selection is transient and pruned when channels disappear or are filtered out, then
+restored onto the rebuilt view models after a reload. Debug samples are never selectable for moves
+or modifications.
+
+**Group actions.** Dragging a selected card drags the whole selection; an unselected card first
+becomes the sole selection. The visible relative order is preserved, the ghost shows one slot with a
+`×N` badge, and the group lands consecutively at `k` using the BUG 1 semantics; filtered writes keep
+hidden channels in order and every operation is one snapshot save. Sidebar group drops move all
+selected channels in one save. The context menu disables Open/Copy/Edit/Refresh for a multi-selection
+with a localized explanation, while Move up/down, Change category, favorite and Delete apply to the
+whole group; Delete shows one count-aware confirmation. Accessible names and live announcements say
+"N selected".
+
+**Verification (2026-12-03).** Debug and Release builds: 0 errors. `dotnet test` (Debug): **1097
+passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1090 passed** (the seed-only tests are
+compiled out). New coverage: pure drop-layout and ranking-slot theory tests, exhaustive group-drop
+and filtered group-reorder logic, selection set operations and keyboard selection, one-save category
+move, bulk-delete confirmation, and persisted final order after restart.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -960,7 +1012,7 @@ assertions, plus the 2,000-channel performance check.
 | Metadata is a snapshot | An explicit refresh previews the live name, description, handle, channel ID and avatar. Existing non-empty values are replaced only after a confirmation dialog lists each change; identical values, empty-field fills and avatar-only changes apply directly. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
 | Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
-| Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; a dashed ghost slot previews the exact insertion point, neighbours shift smoothly and the view auto-scrolls near the edges. Hidden channels keep their relative order and the single rank is persisted. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel in any sort. Sample channels cannot be reordered or moved. |
+| Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; the dragged card leaves the layout and one dashed ghost cell marks the exact insertion point, neighbours shift smoothly and the view auto-scrolls near the edges. The ghost follows a fixed grid captured at drag start, so it cannot flicker against the cards it displaces. Hidden channels keep their relative order and the single rank is persisted. Dragging a selected card drags the whole selection and shows an `×N` badge. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel or selection in any sort. Sample channels cannot be reordered or moved. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
 | Writes are serialized per process | Concurrent writes from one app instance are ordered. A cross-platform lock file prevents a second instance from opening the same profile: it shows a localized notice and exits. It does not focus the first window. A crash leaves a marker that the next launch reuses. |

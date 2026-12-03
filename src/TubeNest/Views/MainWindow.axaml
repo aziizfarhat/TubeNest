@@ -399,6 +399,29 @@
                            Classes="caption"
                            Text="{Binding HeaderSubtitle}" />
 
+                <!-- The shared selection summary. It stays visible in both views and gives a
+                     keyboard-reachable way to clear a large group selection. -->
+                <Border Classes="card"
+                        Margin="0,8,0,0"
+                        Padding="12,6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        Background="{DynamicResource SurfaceAltBrush}"
+                        IsVisible="{Binding HasSelection}"
+                        AutomationProperties.LiveSetting="Polite"
+                        AutomationProperties.Name="{Binding SelectionSummary}">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Classes="caption"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding SelectionSummary}" />
+                        <Button Classes="secondary"
+                                Padding="8,3"
+                                Content="{loc:Tr Selection.Clear}"
+                                Command="{Binding ClearSelectionActionCommand}"
+                                AutomationProperties.Name="{loc:Tr Selection.Clear}" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Refresh result: success or a localized, key-free failure. -->
                 <Border x:Name="NotificationBanner"
                         Classes="card"
@@ -668,6 +691,28 @@
                                                                    StrokeDashArray="6,4"
                                                                    RadiusX="16"
                                                                    RadiusY="16" />
+                                                        <Border Classes="selectionCheck"
+                                                                IsVisible="{Binding IsSelected}"
+                                                                IsHitTestVisible="False"
+                                                                HorizontalAlignment="Left"
+                                                                VerticalAlignment="Top"
+                                                                Margin="10">
+                                                            <PathIcon Width="11"
+                                                                      Height="11"
+                                                                      Foreground="{DynamicResource OnAccentBrush}"
+                                                                      Data="M1,5 L4,8 L9,2" />
+                                                        </Border>
+                                                        <Border Classes="dropCountBadge"
+                                                                IsVisible="{Binding ShowDropCount}"
+                                                                IsHitTestVisible="False"
+                                                                HorizontalAlignment="Right"
+                                                                VerticalAlignment="Bottom"
+                                                                Margin="0,0,14,14">
+                                                            <TextBlock Text="{Binding DropCountLabel}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource OnAccentBrush}" />
+                                                        </Border>
                                                     </Panel>
                                                 </Border>
                                             </DataTemplate>
@@ -852,6 +897,27 @@
                                                                    StrokeDashArray="6,4"
                                                                    RadiusX="12"
                                                                    RadiusY="12" />
+                                                        <Border Classes="selectionCheck"
+                                                                IsVisible="{Binding IsSelected}"
+                                                                IsHitTestVisible="False"
+                                                                HorizontalAlignment="Left"
+                                                                VerticalAlignment="Center">
+                                                            <PathIcon Width="11"
+                                                                      Height="11"
+                                                                      Foreground="{DynamicResource OnAccentBrush}"
+                                                                      Data="M1,5 L4,8 L9,2" />
+                                                        </Border>
+                                                        <Border Classes="dropCountBadge"
+                                                                IsVisible="{Binding ShowDropCount}"
+                                                                IsHitTestVisible="False"
+                                                                HorizontalAlignment="Right"
+                                                                VerticalAlignment="Bottom"
+                                                                Margin="0,0,10,6">
+                                                            <TextBlock Text="{Binding DropCountLabel}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource OnAccentBrush}" />
+                                                        </Border>
                                                     </Panel>
                                                 </Border>
                                             </DataTemplate>

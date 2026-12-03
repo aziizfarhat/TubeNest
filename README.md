@@ -50,6 +50,11 @@ and keep everything on your own machine.
 > Pass B makes drag-and-drop reordering precise: a dashed ghost slot previews the exact insertion
 > point in grid and list views, neighbouring cards shift smoothly, the view auto-scrolls near the
 > edges, and cancelling restores the original layout with nothing left behind.
+> Fix pass C makes the drop slot exact (the dragged cards leave the layout and the ghost is the
+> insertion point, with the preview and the write sharing one definition) and pins the ghost to a
+> fixed grid captured at drag start so it can never flicker against the cards it displaces. It also
+> adds a shared multi-selection with group drag, group Move up / Move down, group category,
+> favorite and delete, plus Ctrl+A, Ctrl+click, Shift+click, Ctrl+Space and Shift+arrow selection.
 > Phase 9b adds full keyboard operation (shortcuts, arrow navigation, context menus and
 > reordering without a mouse), screen-reader names and live regions, WCAG AA contrast checks,
 > non-color state cues, and a cross-platform GitHub Actions pipeline that builds and tests on
@@ -89,6 +94,8 @@ and keep everything on your own machine.
 | Deleting a category reassigns its channels instead of deleting them | Working |
 | Grid and list views sharing one data source | Working |
 | Single-click channel selection shared by both views | Working |
+| Multi-selection: Ctrl+click, Shift+click range, Ctrl+A, Ctrl+Space, Shift+arrows | Working |
+| Group drag and group Move up / Move down, category, favorite and delete | Working |
 | Instant search by name, handle, description and notes | Working |
 | Live sidebar category filter (case- and accent-insensitive, localized empty state) | Working |
 | Reusable clearable search box with a keyboard-accessible clear button | Working |
@@ -119,6 +126,7 @@ and keep everything on your own machine.
 | Modals: close-only title bar, distinct modal background, framed form panel | Working |
 | Favorite star on cards and rows; drag grip only in the Personalized grid | Working |
 | Precise drag-and-drop insertion preview: ghost slot, shifting neighbours, edge auto-scroll | Working |
+| Fixed-geometry drop mapping with a one-ghost group preview and no moving-element hit-test | Working |
 | Keyboard-only operation: Ctrl+F, Ctrl+N, arrows, Enter, Space, Menu/Shift+F10, Delete | Working |
 | Move up / Move down channel actions without a mouse (Personalized sort) | Working |
 | Screen-reader names on every icon-only control, card, row and navigation entry | Working |
@@ -141,7 +149,7 @@ and keep everything on your own machine.
 | Cross-platform single-instance guard (second launch shows a notice) | Working |
 | Virtualized grid and list views for large libraries | Working |
 | Lazy avatars decoded at display size with a bounded cache | Working |
-| Automated test suite (unit + headless UI) | Working, 1061 tests (Debug) / 1054 (Release) |
+| Automated test suite (unit + headless UI) | Working, 1097 tests (Debug) / 1090 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and
@@ -200,16 +208,30 @@ entry, and `Esc` only clears the search when there is something to clear.
 |---|---|
 | `Ctrl+F` | Focus the search field and select its text |
 | `Ctrl+N` | Add a channel |
-| `Esc` | Clear the search (dialogs close with `Esc` as well) |
+| `Esc` | Clear the search, then the selection (dialogs close with `Esc` as well) |
 | `Enter` | Open the focused channel on YouTube |
-| `Space` | Select the focused channel |
+| `Space` | Select only the focused channel |
+| `Ctrl+Space` | Toggle the focused channel in the selection |
+| `Ctrl+A` | Select every visible channel |
+| `Shift+Arrow` | Extend the selection from the anchor |
 | `Menu` or `Shift+F10` | Open the focused channel's action menu |
-| `Delete` | Delete the focused channel, after the usual confirmation |
+| `Delete` | Delete the focused channel or the selection, after one confirmation |
 | Arrow keys | Move focus between cards (grid) or rows (list) |
 | `Tab` / `Shift+Tab` | Move through controls in logical order |
 
+With a mouse, a plain click selects one channel, `Ctrl+click` toggles a channel and `Shift+click`
+selects the visible range from the anchor. Dragging a selected channel drags the whole selection;
+dragging an unselected one first makes it the only selection.
+
 - **Channel menus** include **Move up** and **Move down**, enabled only in the Personalized sort
-  when a reorderable neighbour exists. They reuse the same reorder path as drag and drop.
+  when a reorderable neighbour exists. With several channels selected they move the whole group
+  instead. They reuse the same reorder path as drag and drop. Open, copy, edit and refresh stay
+  disabled for a group selection, with a localized explanation; change category, favorite and
+  delete apply to all selected channels.
+- **Group drag** removes the selected cards from the layout, shows one ghost with an `×N` badge at
+  the shared insertion point, and lands the group consecutively there. The preview and the write
+  use the same slot definition, including filtered views where hidden channels keep their relative
+  order.
 - **Dialogs** focus a sensible field on open (the name field in editors, Cancel in destructive
   confirmations), keep focus inside the modal, close with `Esc`, and return focus to the control
   that opened them.

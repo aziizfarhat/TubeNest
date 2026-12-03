@@ -536,7 +536,9 @@ public class ChannelDragDropTests
         Assert.False(card.IsHitTestVisible);
 
         var cards = RealizedCards(shell.Window);
-        Assert.Equal(6, cards.Count);
+        // The dragged card leaves the layout, so the five real cards plus one ghost cell still
+        // render five cards; the ghost replaces the dragged card's cell rather than adding to it.
+        Assert.Equal(5, cards.Count);
         Assert.Equal(2, cards.FindIndex(channel => channel.IsDropPlaceholder));
         Assert.Equal(new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" }, VisibleNames(shell.ViewModel));
     }
@@ -558,7 +560,7 @@ public class ChannelDragDropTests
 
         Assert.Single(Ghosts(shell.Window));
         Assert.Equal(4, shell.ViewModel.DropPreviewIndex);
-        Assert.Equal(6, RealizedCards(shell.Window).Count);
+        Assert.Equal(5, RealizedCards(shell.Window).Count);
 
         shell.Window.CancelChannelDropPreview();
         Dispatcher.UIThread.RunJobs();
@@ -661,9 +663,9 @@ public class ChannelDragDropTests
             scroll!)!.Value;
         Assert.Equal(3, shell.Window.ComputeChannelDropSlotForTest(scroll!, rightOfThird));
 
-        // Empty space below the last row appends.
+        // Empty space below the last row clamps to the last cell, which is the final ghost gap.
         Assert.Equal(
-            5,
+            4,
             shell.Window.ComputeChannelDropSlotForTest(
                 scroll!,
                 new Point(10, scroll!.Bounds.Height + 200)));
@@ -671,8 +673,9 @@ public class ChannelDragDropTests
         Assert.True(shell.Window.PreviewChannelDropAt(ids["Alpha"], 2));
         Dispatcher.UIThread.RunJobs();
 
+        // The dragged card is removed and a single ghost occupies its cell: five cells, five cards.
         var previewCards = RealizedCardBorders(shell.Window);
-        Assert.Equal(6, previewCards.Count);
+        Assert.Equal(5, previewCards.Count);
         Assert.True(Assert.IsType<ChannelViewModel>(previewCards[2].DataContext).IsDropPlaceholder);
         Assert.Equal(
             2,
@@ -680,22 +683,18 @@ public class ChannelDragDropTests
                 scroll!,
                 CardCentre(previewCards[2], scroll!)));
 
-        // The row start after the ghost is still the same real gap, just before Charlie.
-        Assert.Equal(
-            2,
-            shell.Window.ComputeChannelDropSlotForTest(
-                scroll!,
-                CardCentre(previewCards[3], scroll!)));
+        // The cells after the ghost map one-to-one to their own slot, because the ghost cell is
+        // itself the insertion point.
         Assert.Equal(
             3,
             shell.Window.ComputeChannelDropSlotForTest(
                 scroll!,
-                CardCentre(previewCards[4], scroll!)));
+                CardCentre(previewCards[3], scroll!)));
         Assert.Equal(
             4,
             shell.Window.ComputeChannelDropSlotForTest(
                 scroll!,
-                CardCentre(previewCards[5], scroll!)));
+                CardCentre(previewCards[4], scroll!)));
     }
 
     [AvaloniaFact]
@@ -722,7 +721,7 @@ public class ChannelDragDropTests
         }
 
         Assert.Equal(
-            5,
+            4,
             shell.Window.ComputeChannelDropSlotForTest(
                 scroll!,
                 new Point(10, scroll!.Bounds.Height + 200)));

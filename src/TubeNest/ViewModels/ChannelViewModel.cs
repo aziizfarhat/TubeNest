@@ -38,15 +38,15 @@ public sealed partial class ChannelViewModel : ViewModelBase
 
         OpenCommand = new RelayCommand(
             () => _interaction?.Open(this),
-            () => CanModify && _interaction is not null);
+            () => CanModify && _interaction is not null && !IsInMultiSelection);
 
         CopyUrlCommand = new RelayCommand(
             () => _interaction?.CopyUrl(this),
-            () => CanModify && _interaction is not null);
+            () => CanModify && _interaction is not null && !IsInMultiSelection);
 
         EditCommand = new RelayCommand(
             () => _interaction?.Edit(this),
-            () => CanModify && _interaction is not null);
+            () => CanModify && _interaction is not null && !IsInMultiSelection);
 
         ChangeCategoryCommand = new RelayCommand(
             () => _interaction?.ChangeCategory(this),
@@ -62,7 +62,7 @@ public sealed partial class ChannelViewModel : ViewModelBase
 
         RefreshMetadataCommand = new RelayCommand(
             () => _interaction?.RefreshMetadata(this),
-            () => CanModify && _interaction is not null && !IsRefreshing);
+            () => CanModify && _interaction is not null && !IsRefreshing && !IsInMultiSelection);
 
         MoveUpCommand = new RelayCommand(
             () => _interaction?.MoveUp(this),
@@ -106,7 +106,10 @@ public sealed partial class ChannelViewModel : ViewModelBase
             }
 
             var key = IsFavorite ? "Channel.AccessibleName.Favorite" : "Channel.AccessibleName";
-            return LocalizedFormat.Format(_localization, key, DisplayName, CategoryName);
+            var name = LocalizedFormat.Format(_localization, key, DisplayName, CategoryName);
+            return IsSelected
+                ? name + _localization.Get("Channel.AccessibleName.SelectedSuffix")
+                : name;
         }
     }
 
@@ -115,6 +118,9 @@ public sealed partial class ChannelViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(FavoriteActionLabel));
         OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(SingleActionDisabledTooltip));
+        OnPropertyChanged(nameof(RefreshMetadataTooltip));
+        OnPropertyChanged(nameof(DropCountLabel));
         OnPropertyChanged(nameof(DisplayNameFlowDirection));
         OnPropertyChanged(nameof(HandleFlowDirection));
         OnPropertyChanged(nameof(CategoryNameFlowDirection));
@@ -165,9 +171,48 @@ public sealed partial class ChannelViewModel : ViewModelBase
         OnPropertyChanged(nameof(CategoryNameFlowDirection));
     }
 
-    /// <summary>True for the single selected channel. Drives the selection visuals in both views.</summary>
+    /// <summary>True for a channel in the shared selection set. Drives the selection visuals in both views.</summary>
     [ObservableProperty]
     private bool _isSelected;
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AccessibleName));
+    }
+
+    /// <summary>
+    /// True when several channels are selected and this one belongs to that selection. Single-target
+    /// actions are disabled with an explanation; group-capable actions stay available.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isInMultiSelection;
+
+    partial void OnIsInMultiSelectionChanged(bool value)
+    {
+        OpenCommand.NotifyCanExecuteChanged();
+        CopyUrlCommand.NotifyCanExecuteChanged();
+        EditCommand.NotifyCanExecuteChanged();
+        RefreshMetadataCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanRunSingleAction));
+        OnPropertyChanged(nameof(SingleActionDisabledTooltip));
+        OnPropertyChanged(nameof(RefreshMetadataTooltip));
+    }
+
+    /// <summary>True when this item can use Open, Copy URL, Edit or Refresh metadata.</summary>
+    public bool CanRunSingleAction => !IsInMultiSelection;
+
+    /// <summary>Localized explanation shown when a single-target action is disabled by a group selection.</summary>
+    public string SingleActionDisabledTooltip => IsInMultiSelection
+        ? _localization?.Get("Selection.SingleActionDisabled") ?? string.Empty
+        : string.Empty;
+
+    /// <summary>
+    /// The refresh menu keeps its normal hint for one channel and swaps to the group explanation
+    /// when several are selected.
+    /// </summary>
+    public string RefreshMetadataTooltip => IsInMultiSelection
+        ? _localization?.Get("Selection.SingleActionDisabled") ?? string.Empty
+        : _localization?.Get("Tooltip.RefreshMetadata") ?? string.Empty;
 
     /// <summary>True while a metadata refresh is running for this channel.</summary>
     [ObservableProperty]
@@ -209,6 +254,24 @@ public sealed partial class ChannelViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     private bool _isDropPlaceholder;
+
+    /// <summary>How many selected channels the single ghost represents. One for a normal drag.</summary>
+    [ObservableProperty]
+    private int _dropCount = 1;
+
+    partial void OnDropCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(ShowDropCount));
+        OnPropertyChanged(nameof(DropCountLabel));
+    }
+
+    /// <summary>True when the ghost groups several channels and shows a count badge.</summary>
+    public bool ShowDropCount => IsDropPlaceholder && DropCount > 1;
+
+    /// <summary>Localized multiplier badge such as <c>×3</c>.</summary>
+    public string DropCountLabel => _localization is null
+        ? "×" + DropCount
+        : LocalizedFormat.Format(_localization, "Selection.DropCount", DropCount);
 
     public IRelayCommand OpenCommand { get; }
 

@@ -153,6 +153,108 @@ public static class ChannelRanking
         return true;
     }
 
+    /// <summary>
+    /// Moves one or more visible channels to slot <paramref name="slot"/>, where the slot is an
+    /// index in the visible sequence with the moved channels removed. The moved channels keep
+    /// their current relative visible order and land consecutively at that index. Hidden channels
+    /// keep their rank slots, so their relative order never changes.
+    /// </summary>
+    /// <remarks>
+    /// This is the single definition shared by the drag preview and the completed drop: the ghost
+    /// sits at <paramref name="slot"/> in the remaining cells and the channels land exactly there.
+    /// </remarks>
+    /// <returns><c>true</c> when the rank changed; <c>false</c> for no moved channels or no change.</returns>
+    public static bool MoveToSlot(
+        IReadOnlyList<Channel> channels,
+        IReadOnlyCollection<Guid> visibleIds,
+        IReadOnlyCollection<Guid> movedIds,
+        int slot)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(visibleIds);
+        ArgumentNullException.ThrowIfNull(movedIds);
+
+        if (movedIds.Count == 0)
+        {
+            return false;
+        }
+
+        var visibleSet = visibleIds as ISet<Guid> ?? new HashSet<Guid>(visibleIds);
+        var movedSet = new HashSet<Guid>(movedIds);
+        var ordered = channels
+            .OrderBy(channel => channel.SortOrder)
+            .ThenBy(channel => channel.Id)
+            .ToList();
+
+        var visibleSlots = new List<int>(visibleSet.Count);
+        var visible = new List<Channel>(visibleSet.Count);
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            if (!visibleSet.Contains(ordered[index].Id))
+            {
+                continue;
+            }
+
+            visibleSlots.Add(index);
+            visible.Add(ordered[index]);
+        }
+
+        var moved = visible.Where(channel => movedSet.Contains(channel.Id)).ToList();
+        if (moved.Count == 0)
+        {
+            return false;
+        }
+
+        var rest = visible.Where(channel => !movedSet.Contains(channel.Id)).ToList();
+        slot = Math.Clamp(slot, 0, rest.Count);
+
+        var reordered = new List<Channel>(visible.Count);
+        reordered.AddRange(rest.Take(slot));
+        reordered.AddRange(moved);
+        reordered.AddRange(rest.Skip(slot));
+
+        return ApplyVisibleOrder(ordered, visibleSlots, visible, reordered);
+    }
+
+    private static bool ApplyVisibleOrder(
+        List<Channel> ordered,
+        List<int> visibleSlots,
+        List<Channel> current,
+        List<Channel> desired)
+    {
+        if (desired.Count != current.Count)
+        {
+            return false;
+        }
+
+        var changed = false;
+        for (var index = 0; index < desired.Count; index++)
+        {
+            if (current[index].Id != desired[index].Id)
+            {
+                changed = true;
+                break;
+            }
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < visibleSlots.Count; index++)
+        {
+            ordered[visibleSlots[index]] = desired[index];
+        }
+
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            ordered[index].SortOrder = index;
+        }
+
+        return true;
+    }
+
     /// <summary>The rank for a channel appended at the end of the custom order.</summary>
     public static int NextRank(IEnumerable<Channel> channels)
     {

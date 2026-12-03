@@ -216,7 +216,7 @@ public class PerformanceTests
                 $"time={previewTime.TotalMilliseconds:F0} ms, realizedCards={realized}, " +
                 $"gridRows={viewModel.GridRows.Count}, listRows={viewModel.ListRows.Count}");
 
-            Assert.Equal(ChannelCount + 1, viewModel.ListRows.Count);
+            Assert.Equal(ChannelCount, viewModel.ListRows.Count);
             Assert.True(viewModel.GridRows.Count < ChannelCount, $"grid rows {viewModel.GridRows.Count}");
             Assert.True(realized < ChannelCount / 4, $"realized {realized} grid cards");
             Assert.True(previewTime < TimeSpan.FromSeconds(5), $"preview took {previewTime}");

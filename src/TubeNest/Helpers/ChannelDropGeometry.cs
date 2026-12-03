@@ -96,6 +96,143 @@ public static class ChannelDropIndex
 }
 
 /// <summary>
+/// A uniform cell grid captured once at drag start. Pointer positions are mapped through this
+/// geometry instead of hit-testing realized cards, so the ghost moving the layout can never feed
+/// back into slot selection and make it flicker.
+/// </summary>
+/// <remarks>
+/// A grid is described by its column count, cell size, pitch (cell plus gap) and the content-space
+/// origin of the first cell. The list view is the one-column case. <see cref="ComputeSlot"/> clamps
+/// to the valid range, appends below the last row and supports a hysteresis band around the
+/// previous cell so a pointer resting on a boundary cannot oscillate.
+/// </remarks>
+public sealed class ChannelDropLayout
+{
+    private ChannelDropLayout(
+        int columns,
+        double cellWidth,
+        double cellHeight,
+        double pitchX,
+        double pitchY,
+        Point origin)
+    {
+        Columns = Math.Max(1, columns);
+        CellWidth = Math.Max(1, cellWidth);
+        CellHeight = Math.Max(1, cellHeight);
+        PitchX = Math.Max(CellWidth, pitchX);
+        PitchY = Math.Max(CellHeight, pitchY);
+        Origin = origin;
+    }
+
+    public int Columns { get; }
+
+    public double CellWidth { get; }
+
+    public double CellHeight { get; }
+
+    public double PitchX { get; }
+
+    public double PitchY { get; }
+
+    public Point Origin { get; }
+
+    /// <summary>Creates a uniform grid layout directly, used by tests and by explicit geometry.</summary>
+    public static ChannelDropLayout Create(
+        int columns,
+        double cellWidth,
+        double cellHeight,
+        double pitchX,
+        double pitchY,
+        Point origin) =>
+        new(columns, cellWidth, cellHeight, pitchX, pitchY, origin);
+
+    /// <summary>Builds a layout from the measured card and the gap carried by its margin.</summary>
+    public static ChannelDropLayout Capture(
+        int columns,
+        Size cellSize,
+        Thickness margin,
+        int itemIndex,
+        Point itemOrigin)
+    {
+        columns = Math.Max(1, columns);
+        var width = Math.Max(1, cellSize.Width);
+        var height = Math.Max(1, cellSize.Height);
+        var pitchX = width + Math.Max(0, margin.Right);
+        var pitchY = height + Math.Max(0, margin.Bottom);
+        var column = itemIndex % columns;
+        var row = itemIndex / columns;
+        var origin = new Point(
+            itemOrigin.X - (column * pitchX),
+            itemOrigin.Y - (row * pitchY));
+        return new ChannelDropLayout(columns, width, height, pitchX, pitchY, origin);
+    }
+
+    public ChannelDropLayout WithColumns(int columns) =>
+        new(columns, CellWidth, CellHeight, PitchX, PitchY, Origin);
+
+    /// <summary>
+    /// Maps <paramref name="pointer"/> (content coordinates) to a cell index in <c>0..cellCount-1</c>.
+    /// Returns <c>-1</c> for an empty layout.
+    /// </summary>
+    public int ComputeSlot(
+        Point pointer,
+        int cellCount,
+        int previousSlot = -1,
+        double hysteresis = 0)
+    {
+        if (cellCount <= 0)
+        {
+            return -1;
+        }
+
+        var columns = Columns;
+        var rows = (cellCount + columns - 1) / columns;
+        var gapX = Math.Max(0, PitchX - CellWidth);
+        var gapY = Math.Max(0, PitchY - CellHeight);
+        var localX = pointer.X - Origin.X;
+        var localY = pointer.Y - Origin.Y;
+
+        // Anything clearly below the last row appends to the end of the sequence.
+        var lastCellBottom = ((rows - 1) * PitchY) + CellHeight;
+        if (localY > lastCellBottom + (gapY / 2))
+        {
+            return cellCount - 1;
+        }
+
+        var row = (int)Math.Floor((localY + (gapY / 2)) / PitchY);
+        row = Math.Clamp(row, 0, rows - 1);
+
+        // A column equal to Columns means "past the last column", i.e. the first cell of the
+        // next row; the final clamp keeps a partial last row valid.
+        var column = (int)Math.Floor((localX + (gapX / 2)) / PitchX);
+        column = Math.Clamp(column, 0, columns);
+
+        var raw = Math.Clamp((row * columns) + column, 0, cellCount - 1);
+
+        if (previousSlot < 0 || previousSlot >= cellCount || previousSlot == raw)
+        {
+            return raw;
+        }
+
+        // The previous cell, widened by the half-gap boundary and the requested dead zone. While
+        // the pointer stays in that band the slot does not change, so border jitter is harmless.
+        var previousColumn = previousSlot % columns;
+        var previousRow = previousSlot / columns;
+        var left = Origin.X + (previousColumn * PitchX) - (gapX / 2) - hysteresis;
+        var right = left + CellWidth + gapX + (2 * hysteresis);
+        var top = Origin.Y + (previousRow * PitchY) - (gapY / 2) - hysteresis;
+        var bottom = top + CellHeight + gapY + (2 * hysteresis);
+
+        return pointer.X >= left &&
+               pointer.X <= right &&
+               pointer.Y >= top &&
+               pointer.Y <= bottom
+            ? previousSlot
+            : raw;
+    }
+}
+
+/// <summary>
 /// Auto-scroll speed for a drag near the top or bottom edge of the library viewport. The speed is
 /// zero in the middle, ramps linearly across the edge band and is clamped to
 /// <paramref name="maxSpeed"/>, so the centre of the list is quiet and the very edge is fast.

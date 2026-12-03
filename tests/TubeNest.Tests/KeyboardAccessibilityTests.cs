@@ -161,6 +161,45 @@ public class KeyboardAccessibilityTests
     }
 
     [AvaloniaFact]
+    public void Multi_selection_shortcuts_toggle_extend_select_all_and_clear()
+    {
+        using var shell = new ShellHost(
+            TestData.CreateChannel("Alpha"),
+            TestData.CreateChannel("Beta"),
+            TestData.CreateChannel("Gamma"));
+        var window = shell.Window;
+
+        var first = Card(window, 0);
+        Assert.True(first.Focus());
+
+        Press(window, Key.Space);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, shell.ViewModel.SelectedCount);
+        Assert.True(shell.ViewModel.IsSelected(shell.ViewModel.VisibleChannels[0].Channel.Id));
+
+        // Shift+Right moves focus to the next card and extends the range from the anchor.
+        Press(window, Key.Right, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, shell.ViewModel.SelectedCount);
+        Assert.True(shell.ViewModel.IsSelected(shell.ViewModel.VisibleChannels[1].Channel.Id));
+
+        // Ctrl+Space toggles the focused card out again.
+        Press(window, Key.Space, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, shell.ViewModel.SelectedCount);
+        Assert.False(shell.ViewModel.IsSelected(shell.ViewModel.VisibleChannels[1].Channel.Id));
+
+        Press(window, Key.A, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, shell.ViewModel.SelectedCount);
+
+        Press(window, Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, shell.ViewModel.SelectedCount);
+        Assert.False(shell.ViewModel.HasSelection);
+    }
+
+    [AvaloniaFact]
     public void Delete_uses_the_existing_delete_confirmation_and_Shift_F10_opens_the_menu()
     {
         using var shell = new ShellHost(TestData.CreateChannel("Alpha"));

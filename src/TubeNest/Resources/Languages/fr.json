@@ -118,8 +118,16 @@
     "Channel.RefreshConfirmNew": "Nouveau",
     "Channel.RefreshConfirm": "Remplacer les détails",
     "Channel.DeleteTitle": "Supprimer « {0} » ?",
+    "Channel.DeleteManyTitle": "Supprimer {0} chaînes ?",
+    "Channel.DeleteManySummary": "{0} chaînes seront définitivement retirées de votre bibliothèque.",
     "Channel.DeleteWarning": "La chaîne sera retirée de votre bibliothèque et son avatar mis en cache sera supprimé. Rien n'est supprimé de YouTube.",
     "Channel.DeleteConfirm": "Supprimer la chaîne",
+    "Channel.AccessibleName.SelectedSuffix": ", sélectionnée",
+
+    "Selection.Count": "{0} sélectionnées",
+    "Selection.Clear": "Effacer la sélection",
+    "Selection.DropCount": "×{0}",
+    "Selection.SingleActionDisabled": "Ouvrir, copier, modifier et actualiser sont indisponibles lorsque plusieurs chaînes sont sélectionnées. Utilisez les actions de groupe.",
 
     "Channel.Error.NameRequired": "Saisissez un nom de chaîne.",
     "Channel.Error.NameTooLong": "Un nom de chaîne doit contenir au maximum {0} caractères.",

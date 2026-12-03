@@ -9,8 +9,8 @@ namespace TubeNest.Tests;
 
 /// <summary>
 /// The presentation-only drop preview. Showing a preview must never touch the persisted rank: it
-/// projects one ghost placeholder into the virtualized rows, the placeholder moves as the pointer
-/// moves, and completing the drop writes exactly the slot the ghost showed.
+/// removes the dragged channel from the projected layout, inserts one ghost at the same slot
+/// <c>k</c> the drop will use, and completing the drop lands the channel exactly there.
 /// </summary>
 public class ChannelDropPreviewTests
 {
@@ -54,14 +54,12 @@ public class ChannelDropPreviewTests
         }
     }
 
-    private static Channel[] CreateChannels() => new[]
-    {
-        TestData.CreateChannel("Alpha", sortOrder: 0),
-        TestData.CreateChannel("Bravo", sortOrder: 1),
-        TestData.CreateChannel("Charlie", sortOrder: 2),
-        TestData.CreateChannel("Delta", sortOrder: 3),
-        TestData.CreateChannel("Echo", sortOrder: 4),
-    };
+    private static Channel[] CreateChannels(int count = 5) =>
+        Enumerable.Range(0, count)
+            .Select(index => TestData.CreateChannel(
+                "Channel" + (char)('A' + index),
+                sortOrder: index))
+            .ToArray();
 
     private static string[] Names(IEnumerable<ChannelViewModel> channels) =>
         channels.Select(channel => channel.DisplayName).ToArray();
@@ -69,50 +67,54 @@ public class ChannelDropPreviewTests
     private static string[] VisibleNames(MainWindowViewModel viewModel) =>
         Names(viewModel.VisibleChannels);
 
-    private static string[] GridNames(MainWindowViewModel viewModel) =>
-        Names(viewModel.GridRows.SelectMany(row => row.Channels));
-
     private static string[] ListNames(MainWindowViewModel viewModel) =>
-        Names(viewModel.ListRows.SelectMany(row => row.Channels));
+        viewModel.ListRows
+            .SelectMany(row => row.Channels)
+            .Select(channel => channel.IsDropPlaceholder ? "*" : channel.DisplayName)
+            .ToArray();
 
     private static ChannelViewModel Placeholder(MainWindowViewModel viewModel) =>
         Assert.Single(
-            viewModel.GridRows.SelectMany(row => row.Channels),
+            viewModel.ListRows.SelectMany(row => row.Channels),
             channel => channel.IsDropPlaceholder);
 
+    private static string[] Expected(int count, int from, int slot)
+    {
+        var names = Enumerable.Range(0, count)
+            .Select(index => "Channel" + (char)('A' + index))
+            .ToList();
+        var moved = names[from];
+        names.RemoveAt(from);
+        names.Insert(slot, moved);
+        return names.ToArray();
+    }
+
     [Fact]
-    public void A_preview_inserts_one_ghost_at_the_slot_without_mutating_the_rank()
+    public void A_preview_removes_the_dragged_card_and_inserts_one_ghost_at_the_slot()
     {
         using var sample = new Sample(CreateChannels());
         var viewModel = sample.ViewModel;
         var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
         var ranks = sample.Library.ToDictionary(channel => channel.Id, channel => channel.SortOrder);
 
-        Assert.True(viewModel.ShowChannelDropPreview(ids["Alpha"], 3));
+        Assert.True(viewModel.ShowChannelDropPreview(ids["ChannelA"], 3));
 
         Assert.Equal(3, viewModel.DropPreviewIndex);
-        Assert.Equal(new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" }, VisibleNames(viewModel));
         Assert.Equal(
-            new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" },
-            sample.Library.OrderBy(channel => channel.SortOrder).Select(channel => channel.DisplayName));
-        Assert.All(
-            sample.Library,
-            channel => Assert.Equal(ranks[channel.Id], channel.SortOrder));
+            new[] { "ChannelA", "ChannelB", "ChannelC", "ChannelD", "ChannelE" },
+            VisibleNames(viewModel));
+        Assert.All(sample.Library, channel => Assert.Equal(ranks[channel.Id], channel.SortOrder));
 
         var placeholder = Placeholder(viewModel);
         Assert.True(placeholder.IsDropPlaceholder);
         Assert.False(placeholder.CanReorder);
         Assert.DoesNotContain(placeholder, viewModel.VisibleChannels);
 
-        // Default columns is four: the ghost lands at the end of the first row.
+        // Rest is B, C, D, E; the ghost marks the gap before E (index 3).
         Assert.Equal(
-            new[] { "Alpha", "Bravo", "Charlie", "Alpha", "Delta", "Echo" },
-            GridNames(viewModel));
-        Assert.Equal(
-            new[] { "Alpha", "Bravo", "Charlie", "Alpha", "Delta", "Echo" },
+            new[] { "ChannelB", "ChannelC", "ChannelD", "*", "ChannelE" },
             ListNames(viewModel));
-        Assert.Equal(2, viewModel.GridRows.Count);
-        Assert.Equal(6, viewModel.ListRows.Count);
+        Assert.Equal(5, viewModel.ListRows.Count);
     }
 
     [Fact]
@@ -121,69 +123,132 @@ public class ChannelDropPreviewTests
         using var sample = new Sample(CreateChannels());
         var viewModel = sample.ViewModel;
         var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
-        var ghostRows = viewModel.GridRows.Count;
         var listRows = viewModel.ListRows.Count;
 
-        Assert.True(viewModel.ShowChannelDropPreview(ids["Alpha"], 1));
+        Assert.True(viewModel.ShowChannelDropPreview(ids["ChannelA"], 1));
         Assert.Equal(1, viewModel.DropPreviewIndex);
         var first = Placeholder(viewModel);
 
-        Assert.True(viewModel.ShowChannelDropPreview(ids["Alpha"], 4));
+        Assert.True(viewModel.ShowChannelDropPreview(ids["ChannelA"], 4));
         Assert.Equal(4, viewModel.DropPreviewIndex);
         var moved = Placeholder(viewModel);
 
-        Assert.Single(
-            viewModel.GridRows.SelectMany(row => row.Channels),
-            channel => channel.IsDropPlaceholder);
         Assert.Same(first, moved);
-        Assert.True(moved.IsDropPlaceholder);
         Assert.Equal(
-            new[] { "Alpha", "Bravo", "Charlie", "Delta", "Alpha", "Echo" },
-            GridNames(viewModel));
+            new[] { "ChannelB", "ChannelC", "ChannelD", "ChannelE", "*" },
+            ListNames(viewModel));
 
         viewModel.ClearChannelDropPreview();
 
         Assert.Equal(-1, viewModel.DropPreviewIndex);
         Assert.DoesNotContain(
-            viewModel.GridRows.SelectMany(row => row.Channels),
-            channel => channel.IsDropPlaceholder);
-        Assert.DoesNotContain(
             viewModel.ListRows.SelectMany(row => row.Channels),
             channel => channel.IsDropPlaceholder);
-        Assert.Equal(ghostRows, viewModel.GridRows.Count);
         Assert.Equal(listRows, viewModel.ListRows.Count);
-        Assert.Equal(new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" }, GridNames(viewModel));
+        Assert.Equal(
+            new[] { "ChannelA", "ChannelB", "ChannelC", "ChannelD", "ChannelE" },
+            VisibleNames(viewModel));
+    }
+
+    [Fact]
+    public void Completing_a_preview_persists_exactly_the_previewed_slot()
+    {
+        for (var from = 0; from < 5; from++)
+        {
+            for (var slot = 0; slot < 5; slot++)
+            {
+                using var sample = new Sample(CreateChannels());
+                var viewModel = sample.ViewModel;
+                var channel = viewModel.VisibleChannels[from];
+
+                Assert.True(viewModel.ShowChannelDropPreview(channel.Channel.Id, slot));
+                var previewGhost = Placeholder(viewModel);
+                Assert.Equal(slot, viewModel.DropPreviewIndex);
+                Assert.Equal(
+                    Expected(5, from, slot),
+                    ListNames(viewModel).Select(name => name == "*" ? channel.DisplayName : name));
+
+                Assert.True(viewModel.CompleteChannelDropPreview());
+
+                Assert.False(previewGhost.IsDropPlaceholder);
+                Assert.Equal(-1, viewModel.DropPreviewIndex);
+                Assert.Equal(Expected(5, from, slot), VisibleNames(viewModel));
+                Assert.Equal(
+                    Expected(5, from, slot),
+                    ChannelOrdering.SortPersonalized(sample.Library)
+                        .Select(item => item.DisplayName));
+            }
+        }
     }
 
     [Theory]
-    [InlineData(3, new[] { "Bravo", "Charlie", "Alpha", "Delta", "Echo" })]
-    [InlineData(1, new[] { "Alpha", "Echo", "Bravo", "Charlie", "Delta" })]
-    [InlineData(5, new[] { "Bravo", "Charlie", "Delta", "Echo", "Alpha" })]
-    public void Completing_a_preview_persists_exactly_the_previewed_slot(
-        int slot,
-        string[] expected)
+    [InlineData(1, 5, false)]
+    [InlineData(7, 5, false)]
+    [InlineData(1, 5, true)]
+    [InlineData(7, 2, true)]
+    public void The_owner_examples_land_on_the_previewed_ghost(int from, int slot, bool listView)
     {
-        using var sample = new Sample(CreateChannels());
+        using var sample = new Sample(CreateChannels(9));
         var viewModel = sample.ViewModel;
-        var ids = sample.Library.ToDictionary(channel => channel.DisplayName, channel => channel.Id);
-        var movedId = slot == 1 ? ids["Echo"] : ids["Alpha"];
+        viewModel.GridColumns = 3;
 
-        Assert.True(viewModel.ShowChannelDropPreview(movedId, slot));
-        var previewGhost = Placeholder(viewModel);
-        var previewSlot = viewModel.DropPreviewIndex;
+        if (listView)
+        {
+            viewModel.SetListViewCommand.Execute(null);
+        }
+
+        var channel = viewModel.VisibleChannels[from];
+        Assert.True(viewModel.ShowChannelDropPreview(channel.Channel.Id, slot));
+        Assert.Equal(slot, viewModel.DropPreviewIndex);
+
+        var ghostIndex = viewModel.ListRows
+            .SelectMany(row => row.Channels)
+            .ToList()
+            .FindIndex(item => item.IsDropPlaceholder);
+        Assert.Equal(slot, ghostIndex);
 
         Assert.True(viewModel.CompleteChannelDropPreview());
-
-        Assert.False(previewGhost.IsDropPlaceholder);
-        Assert.Equal(-1, viewModel.DropPreviewIndex);
-        Assert.Equal(expected, VisibleNames(viewModel));
         Assert.Equal(
-            expected,
-            ChannelOrdering.SortPersonalized(sample.Library)
-                .Select(channel => channel.DisplayName));
+            slot,
+            viewModel.VisibleChannels
+                .ToList()
+                .FindIndex(item => item.Channel.Id == channel.Channel.Id));
+        Assert.Equal(Expected(9, from, slot), VisibleNames(viewModel));
+    }
 
-        // The persisted order agrees with the ghost's on-screen gap.
-        Assert.Equal(previewSlot, slot);
+    [Fact]
+    public void Every_source_slot_and_grid_column_count_lands_on_the_previewed_slot()
+    {
+        foreach (var count in new[] { 2, 3, 5, 9 })
+        {
+            foreach (var columns in new[] { 1, 2, 3, 4 })
+            {
+                for (var from = 0; from < count; from++)
+                {
+                    for (var slot = 0; slot < count; slot++)
+                    {
+                        using var sample = new Sample(CreateChannels(count));
+                        var viewModel = sample.ViewModel;
+                        viewModel.GridColumns = columns;
+                        var channel = viewModel.VisibleChannels[from];
+
+                        Assert.True(viewModel.ShowChannelDropPreview(channel.Channel.Id, slot));
+
+                        var cells = viewModel.ListRows
+                            .SelectMany(row => row.Channels)
+                            .ToList();
+                        Assert.Equal(slot, cells.FindIndex(item => item.IsDropPlaceholder));
+
+                        Assert.True(viewModel.CompleteChannelDropPreview());
+                        Assert.Equal(
+                            slot,
+                            viewModel.VisibleChannels
+                                .ToList()
+                                .FindIndex(item => item.Channel.Id == channel.Channel.Id));
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -196,10 +261,10 @@ public class ChannelDropPreviewTests
         viewModel.SortByNameAscendingCommand.Execute(null);
 
         Assert.False(viewModel.CanReorderChannels);
-        Assert.False(viewModel.ShowChannelDropPreview(ids["Alpha"], 3));
+        Assert.False(viewModel.ShowChannelDropPreview(ids["ChannelA"], 3));
         Assert.Equal(-1, viewModel.DropPreviewIndex);
         Assert.DoesNotContain(
-            viewModel.GridRows.SelectMany(row => row.Channels),
+            viewModel.ListRows.SelectMany(row => row.Channels),
             channel => channel.IsDropPlaceholder);
         Assert.False(viewModel.CompleteChannelDropPreview());
     }
@@ -213,7 +278,7 @@ public class ChannelDropPreviewTests
         using var sample = new Sample(sampleChannel, real);
         var viewModel = sample.ViewModel;
 
-        Assert.False(viewModel.ShowChannelDropPreview(sampleChannel.Id, 1));
+        Assert.False(viewModel.ShowChannelDropPreview(sampleChannel.Id, 0));
 
         // The only neighbouring anchor is the sample, so the real channel has nowhere legal to
         // land even though its own slot is valid.

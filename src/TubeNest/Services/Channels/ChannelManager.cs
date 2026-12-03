@@ -450,6 +450,173 @@ public sealed class ChannelManager
         return ChannelSaveResult.Success(moved);
     }
 
+    /// <summary>
+    /// Moves one or more real channels to a slot in the visible order. The target is an index in
+    /// the visible sequence with the moved channels removed; the group keeps its relative order and
+    /// lands consecutively there. One snapshot save covers the whole operation.
+    /// </summary>
+    public ChannelSaveResult MoveChannelsToSlot(
+        IReadOnlyCollection<Guid> movedIds,
+        int slot,
+        IReadOnlyCollection<Guid> visibleIds)
+    {
+        ArgumentNullException.ThrowIfNull(movedIds);
+        ArgumentNullException.ThrowIfNull(visibleIds);
+
+        var moved = new List<Channel>(movedIds.Count);
+        foreach (var id in movedIds.Distinct())
+        {
+            var channel = FindChannel(id);
+            if (channel is null)
+            {
+                return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+            }
+
+            if (channel.IsSample)
+            {
+                return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+            }
+
+            moved.Add(channel);
+        }
+
+        if (moved.Count == 0)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (!ChannelRanking.MoveToSlot(_library, visibleIds, movedIds, slot))
+        {
+            return ChannelSaveResult.Success(moved[0]);
+        }
+
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(moved[0]);
+    }
+
+    /// <summary>Moves several real channels to one category with a single snapshot save.</summary>
+    public ChannelSaveResult ChangeCategoryMany(IReadOnlyCollection<Guid> ids, string? categoryId)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        if (!IsKnownCategory(categoryId))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.CategoryNotFound);
+        }
+
+        var channels = ResolveModifiable(ids);
+        if (channels.Count == 0)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        var changed = false;
+        foreach (var channel in channels)
+        {
+            if (!string.Equals(channel.CategoryId, categoryId, StringComparison.Ordinal))
+            {
+                channel.CategoryId = categoryId;
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return ChannelSaveResult.Success(channels[0]);
+        }
+
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channels[0]);
+    }
+
+    /// <summary>Sets the favorite flag on several real channels with a single snapshot save.</summary>
+    public ChannelSaveResult SetFavoriteMany(IReadOnlyCollection<Guid> ids, bool isFavorite)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var channels = ResolveModifiable(ids);
+        if (channels.Count == 0)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        var changed = false;
+        foreach (var channel in channels)
+        {
+            if (channel.IsFavorite != isFavorite)
+            {
+                channel.IsFavorite = isFavorite;
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return ChannelSaveResult.Success(channels[0]);
+        }
+
+        _ = _persistence.SaveSnapshotAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return ChannelSaveResult.Success(channels[0]);
+    }
+
+    /// <summary>
+    /// Deletes several real channels at once. The library is replaced in one reset notification, so
+    /// one snapshot save covers the whole operation; cached avatars are removed afterwards only
+    /// when the final state no longer references them.
+    /// </summary>
+    public async Task<ChannelSaveResult> DeleteManyAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var channels = ResolveModifiable(ids);
+        if (channels.Count == 0)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        var removedIds = channels.Select(channel => channel.Id).ToHashSet();
+        var thumbnails = channels
+            .Select(channel => channel.ThumbnailPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var remaining = _library
+            .Where(channel => !removedIds.Contains(channel.Id))
+            .ToList();
+        _library.Replace(remaining);
+        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+
+        foreach (var thumbnail in thumbnails)
+        {
+            DeleteAvatarIfUnreferenced(thumbnail);
+        }
+
+        return ChannelSaveResult.Success(channels[0]);
+    }
+
+    private List<Channel> ResolveModifiable(IReadOnlyCollection<Guid> ids)
+    {
+        var result = new List<Channel>(ids.Count);
+        foreach (var id in ids.Distinct())
+        {
+            var channel = FindChannel(id);
+            if (channel is null || channel.IsSample)
+            {
+                continue;
+            }
+
+            result.Add(channel);
+        }
+
+        return result;
+    }
+
     /// <summary>Waits for every queued channel write.</summary>
     public Task FlushAsync(CancellationToken cancellationToken = default) =>
         _persistence.FlushAsync(cancellationToken);

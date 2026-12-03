@@ -36,7 +36,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private ChannelViewModel? _dropPreviewChannel;
     private ChannelViewModel? _dropPlaceholder;
     private IReadOnlyList<ChannelViewModel>? _dropPreviewOrder;
+    private IReadOnlyList<Guid> _dropPreviewMovedIds = Array.Empty<Guid>();
     private int _dropPreviewIndex = -1;
+
+    // The single shared selection used by both the grid and the list. It is transient: a reload
+    // rebuilds the view models and the ids are re-projected onto the new instances.
+    private readonly HashSet<Guid> _selectedIds = new();
+    private Guid? _selectionAnchorId;
+    private bool _updatingSelection;
 
     private NavigationItemViewModel _selectedNavigation;
     private CancellationTokenSource? _notificationExpiry;
@@ -243,6 +250,31 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// <summary>The transient ghost channel, exposed to tests through <c>InternalsVisibleTo</c>.</summary>
     internal ChannelViewModel? DropPlaceholder => _dropPlaceholder;
 
+    /// <summary>Number of cells in the projected preview order (remaining channels plus one ghost).</summary>
+    public int DropPreviewOrderCount => _dropPreviewOrder?.Count ?? 0;
+
+    /// <summary>How many channels are in the shared selection set.</summary>
+    public int SelectedCount => _selectedIds.Count;
+
+    /// <summary>True when at least one channel is selected.</summary>
+    public bool HasSelection => _selectedIds.Count > 0;
+
+    /// <summary>True when more than one channel is selected, enabling the group actions.</summary>
+    public bool HasMultipleSelection => _selectedIds.Count > 1;
+
+    /// <summary>Localized "N selected" summary for the selection indicator.</summary>
+    public string SelectionSummary => LocalizedFormat.Format(
+        _localization,
+        "Selection.Count",
+        _selectedIds.Count);
+
+    /// <summary>Selected channels in the current visible order, used by every group action.</summary>
+    public IReadOnlyList<ChannelViewModel> SelectedChannels =>
+        VisibleChannels.Where(channel => _selectedIds.Contains(channel.Channel.Id)).ToList();
+
+    /// <summary>True when the channel id belongs to the shared selection set.</summary>
+    public bool IsSelected(Guid channelId) => _selectedIds.Contains(channelId);
+
     /// <summary>True when the search box contains text (the clear button and no-results state).</summary>
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
 
@@ -423,57 +455,101 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     }
 
     /// <summary>
-    /// Projects a ghost card into the row at <paramref name="slot"/>, a gap index in
-    /// <see cref="VisibleChannels"/> (<c>0..Count</c>). Nothing persisted changes: the rows are
-    /// rebuilt from a presentation-only copy and the dragged card stays in its origin slot while
-    /// the ghost marks the landing place. Returns <c>false</c> when reordering is unavailable, the
-    /// source is locked, or the slot has no modifiable anchor to persist against.
+    /// Projects one ghost into the presentation rows at <paramref name="slot"/>. The slot is an
+    /// index in the visible sequence with the dragged channels removed; the ghost occupies exactly
+    /// one cell and the same index is written by <see cref="CompleteChannelDropPreview"/>. Nothing
+    /// persisted changes and <see cref="VisibleChannels"/> keeps its full order.
     /// </summary>
-    public bool ShowChannelDropPreview(Guid movedId, int slot)
+    public bool ShowChannelDropPreview(Guid movedId, int slot) =>
+        ShowChannelDropPreview(new[] { movedId }, slot);
+
+    /// <summary>
+    /// Projects a group drag: the moved channels are removed from the displayed layout, one ghost
+    /// with a count badge is inserted at <paramref name="slot"/>, and every other channel keeps its
+    /// relative order. Calling this again with the same slot is a no-op so a stationary pointer
+    /// never rebuilds the rows.
+    /// </summary>
+    public bool ShowChannelDropPreview(IReadOnlyCollection<Guid> movedIds, int slot)
     {
-        if (!CanReorderChannels)
+        ArgumentNullException.ThrowIfNull(movedIds);
+
+        if (!CanReorderChannels || _channelManager is null)
         {
             return false;
         }
 
-        var moved = VisibleChannels.FirstOrDefault(channel => channel.Channel.Id == movedId);
-        if (moved is null || !moved.CanModify)
+        var movedSet = new HashSet<Guid>(movedIds);
+        if (movedSet.Count == 0)
         {
             return false;
         }
 
-        slot = Math.Clamp(slot, 0, VisibleChannels.Count);
-        var origin = VisibleChannels.IndexOf(moved);
-        var finalIndex = slot <= origin ? slot : slot - 1;
-        if (!TryResolveDropAnchor(movedId, finalIndex, out _, out _))
+        var moved = VisibleChannels
+            .Where(channel => movedSet.Contains(channel.Channel.Id))
+            .ToList();
+        if (moved.Count != movedSet.Count || moved.Any(channel => !channel.CanModify))
         {
             return false;
         }
 
-        if (_dropPlaceholder is null || !ReferenceEquals(_dropPreviewChannel, moved))
+        var rest = VisibleChannels
+            .Where(channel => !movedSet.Contains(channel.Channel.Id))
+            .ToList();
+        slot = Math.Clamp(slot, 0, rest.Count);
+
+        // A drop needs at least one real neighbour to order against; a library made only of
+        // development samples must stay fixed.
+        if (!rest.Any(channel => channel.CanModify))
+        {
+            return false;
+        }
+
+        var orderedMovedIds = moved.Select(channel => channel.Channel.Id).ToArray();
+        if (_dropPlaceholder is not null &&
+            _dropPreviewIndex == slot &&
+            _dropPreviewMovedIds.SequenceEqual(orderedMovedIds))
+        {
+            return true;
+        }
+
+        var sameGroup = _dropPlaceholder is not null &&
+                        _dropPreviewMovedIds.Count == orderedMovedIds.Length &&
+                        _dropPreviewMovedIds.All(movedSet.Contains);
+
+        if (!sameGroup)
         {
             ResetDropPreviewState();
+        }
+
+        if (_dropPlaceholder is null)
+        {
+            var first = moved[0];
             _dropPlaceholder = new ChannelViewModel(
-                moved.Channel,
+                first.Channel,
                 interaction: null,
                 avatars: _avatars,
                 localization: _localization)
             {
                 IsDropPlaceholder = true,
                 CanReorder = false,
-                CategoryName = moved.CategoryName,
+                CategoryName = first.CategoryName,
             };
         }
 
-        _dropPreviewChannel = moved;
+        _dropPlaceholder.DropCount = moved.Count;
+        _dropPreviewChannel = moved[0];
+        _dropPreviewMovedIds = orderedMovedIds;
         _dropPreviewIndex = slot;
 
-        var order = VisibleChannels.ToList();
-        order.Insert(slot, _dropPlaceholder);
+        var order = new List<ChannelViewModel>(rest.Count + 1);
+        order.AddRange(rest.Take(slot));
+        order.Add(_dropPlaceholder);
+        order.AddRange(rest.Skip(slot));
         _dropPreviewOrder = order;
         RebuildRows();
 
         OnPropertyChanged(nameof(DropPreviewIndex));
+        OnPropertyChanged(nameof(DropPreviewOrderCount));
         OnPropertyChanged(nameof(HasChannelDropPreview));
         return true;
     }
@@ -491,64 +567,26 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     }
 
     /// <summary>
-    /// Writes the slot the ghost was showing. The presentation ghost is removed first so the
-    /// reorder refresh cannot observe a mixed preview, then the usual rank validation runs.
+    /// Writes the slot the ghost was showing, using the same shared definition as the preview. The
+    /// presentation ghost is removed first so the reorder refresh cannot observe a mixed preview.
     /// </summary>
     public bool CompleteChannelDropPreview()
     {
-        if (_dropPreviewChannel is not { } moved || _dropPreviewIndex < 0)
-        {
-            return false;
-        }
-
-        var movedId = moved.Channel.Id;
-        var origin = VisibleChannels.IndexOf(moved);
-        if (origin < 0)
+        if (_channelManager is null ||
+            !CanReorderChannels ||
+            _dropPreviewMovedIds.Count == 0 ||
+            _dropPreviewIndex < 0)
         {
             ClearChannelDropPreview();
             return false;
         }
 
-        var finalIndex = _dropPreviewIndex <= origin ? _dropPreviewIndex : _dropPreviewIndex - 1;
-        var resolved = TryResolveDropAnchor(movedId, finalIndex, out var targetId, out var placeAfter);
+        var movedIds = _dropPreviewMovedIds;
+        var slot = _dropPreviewIndex;
+        var visibleIds = VisibleChannels.Select(channel => channel.Channel.Id).ToList();
         ClearChannelDropPreview();
 
-        return resolved && ReorderChannel(movedId, targetId, placeAfter);
-    }
-
-    /// <summary>
-    /// Maps a final index in "every visible channel except the dragged one" to the neighbour and
-    /// side expected by <see cref="ReorderChannel"/>. Samples are fixed slots and cannot anchor a
-    /// drop, matching the existing card drop rule.
-    /// </summary>
-    private bool TryResolveDropAnchor(
-        Guid movedId,
-        int finalIndex,
-        out Guid targetId,
-        out bool placeAfter)
-    {
-        targetId = Guid.Empty;
-        placeAfter = false;
-
-        var rest = VisibleChannels
-            .Where(channel => channel.Channel.Id != movedId)
-            .ToList();
-        var index = Math.Clamp(finalIndex, 0, rest.Count);
-
-        if (index < rest.Count && rest[index].CanModify)
-        {
-            targetId = rest[index].Channel.Id;
-            return true;
-        }
-
-        if (index > 0 && rest[index - 1].CanModify)
-        {
-            targetId = rest[index - 1].Channel.Id;
-            placeAfter = true;
-            return true;
-        }
-
-        return false;
+        return _channelManager.MoveChannelsToSlot(movedIds, slot, visibleIds).IsSuccess;
     }
 
     private void ResetDropPreviewState()
@@ -561,9 +599,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _dropPlaceholder = null;
         _dropPreviewChannel = null;
         _dropPreviewOrder = null;
+        _dropPreviewMovedIds = Array.Empty<Guid>();
         _dropPreviewIndex = -1;
 
         OnPropertyChanged(nameof(DropPreviewIndex));
+        OnPropertyChanged(nameof(DropPreviewOrderCount));
         OnPropertyChanged(nameof(HasChannelDropPreview));
     }
 
@@ -629,6 +669,81 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         return _channelManager.ChangeCategory(channelId, categoryId).IsSuccess;
     }
 
+    /// <summary>
+    /// Moves the whole group one step through the visible order. The moved channels keep their
+    /// relative order and one shared definition places them after the neighbour they pass, so a
+    /// group move can never split the selection.
+    /// </summary>
+    public bool MoveChannelsByOffset(IReadOnlyCollection<Guid> ids, int offset)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        if (!CanReorderChannels || _channelManager is null || offset == 0 || ids.Count == 0)
+        {
+            return false;
+        }
+
+        var set = new HashSet<Guid>(ids);
+        var moved = VisibleChannels
+            .Where(channel => set.Contains(channel.Channel.Id))
+            .ToList();
+        if (moved.Count == 0 || moved.Any(channel => !channel.CanModify))
+        {
+            return false;
+        }
+
+        var firstIndex = VisibleChannels.IndexOf(moved[0]);
+        var restBefore = 0;
+        for (var index = 0; index < firstIndex; index++)
+        {
+            if (!set.Contains(VisibleChannels[index].Channel.Id))
+            {
+                restBefore++;
+            }
+        }
+
+        var visibleIds = VisibleChannels.Select(channel => channel.Channel.Id).ToList();
+        var slot = restBefore + Math.Sign(offset);
+        return _channelManager
+            .MoveChannelsToSlot(moved.Select(channel => channel.Channel.Id).ToArray(), slot, visibleIds)
+            .IsSuccess;
+    }
+
+    /// <summary>
+    /// Moves several selected channels to a sidebar category (<c>null</c> = Uncategorized) with a
+    /// single save. Samples are ignored by the manager.
+    /// </summary>
+    public bool MoveChannelsToCategory(IReadOnlyCollection<Guid> ids, string? categoryId)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        if (_channelManager is null || ids.Count == 0)
+        {
+            return false;
+        }
+
+        return _channelManager.ChangeCategoryMany(ids, categoryId).IsSuccess;
+    }
+
+    /// <summary>Sets the favorite flag on several selected channels with a single save.</summary>
+    public bool SetChannelsFavorite(IReadOnlyCollection<Guid> ids, bool isFavorite)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        if (_channelManager is null || ids.Count == 0)
+        {
+            return false;
+        }
+
+        return _channelManager.SetFavoriteMany(ids, isFavorite).IsSuccess;
+    }
+
+    /// <summary>Deletes several selected channels in one library reset and one save.</summary>
+    public Task<ChannelSaveResult> DeleteChannelsAsync(IReadOnlyCollection<Guid> ids) =>
+        _channelManager is null || ids.Count == 0
+            ? Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.NotFound))
+            : _channelManager.DeleteManyAsync(ids);
+
     /// <summary>Category choices shared by the editor and the change-category dialog.</summary>
     public IReadOnlyList<ChannelCategoryOption> CreateCategoryOptions()
     {
@@ -647,17 +762,186 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         return options;
     }
 
-    partial void OnSelectedChannelChanged(ChannelViewModel? oldValue, ChannelViewModel? newValue)
+    /// <summary>
+    /// Replaces the selection with one channel. This is the plain-click behaviour: only the
+    /// clicked card is selected and it becomes the anchor for a later Shift+click.
+    /// </summary>
+    public void SelectOnly(ChannelViewModel channel)
     {
-        if (oldValue is not null)
+        ArgumentNullException.ThrowIfNull(channel);
+
+        _selectionAnchorId = channel.Channel.Id;
+        ApplySelectionSet(new[] { channel.Channel.Id });
+    }
+
+    /// <summary>Toggles one channel in the set, the Ctrl+click behaviour, and moves the anchor.</summary>
+    public void ToggleSelection(ChannelViewModel channel)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+
+        var id = channel.Channel.Id;
+        if (!_selectedIds.Remove(id))
         {
-            oldValue.IsSelected = false;
+            _selectedIds.Add(id);
+            _selectionAnchorId = id;
+        }
+        else if (_selectionAnchorId == id)
+        {
+            _selectionAnchorId = _selectedIds.FirstOrDefault();
+            if (_selectionAnchorId == Guid.Empty)
+            {
+                _selectionAnchorId = null;
+            }
         }
 
-        if (newValue is not null)
+        ApplySelectionSet(_selectedIds.ToList());
+    }
+
+    /// <summary>
+    /// Extends the selection from the anchor to <paramref name="channel"/> in visible order.
+    /// Ctrl+A and Shift+Arrow share this range definition.
+    /// </summary>
+    public void ExtendSelectionTo(ChannelViewModel channel)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+
+        var targetIndex = VisibleChannels.IndexOf(channel);
+        if (targetIndex < 0)
         {
-            newValue.IsSelected = true;
+            SelectOnly(channel);
+            return;
         }
+
+        var anchorId = _selectionAnchorId ?? SelectedChannel?.Channel.Id ?? channel.Channel.Id;
+        var anchorIndex = -1;
+        for (var index = 0; index < VisibleChannels.Count; index++)
+        {
+            if (VisibleChannels[index].Channel.Id == anchorId)
+            {
+                anchorIndex = index;
+                break;
+            }
+        }
+
+        if (anchorIndex < 0)
+        {
+            _selectionAnchorId = channel.Channel.Id;
+            ApplySelectionSet(new[] { channel.Channel.Id });
+            return;
+        }
+
+        var from = Math.Min(anchorIndex, targetIndex);
+        var to = Math.Max(anchorIndex, targetIndex);
+        var ids = new List<Guid>(to - from + 1);
+        for (var index = from; index <= to; index++)
+        {
+            ids.Add(VisibleChannels[index].Channel.Id);
+        }
+
+        _selectionAnchorId = anchorId;
+        ApplySelectionSet(ids);
+    }
+
+    /// <summary>Selects every currently visible channel (Ctrl+A).</summary>
+    public void SelectAllVisible()
+    {
+        var ids = VisibleChannels.Select(channel => channel.Channel.Id).ToList();
+        _selectionAnchorId = ids.Count > 0 ? ids[0] : null;
+        ApplySelectionSet(ids);
+    }
+
+    /// <summary>Clears the whole selection (Escape after a drag has been cancelled).</summary>
+    public void ClearSelection()
+    {
+        _selectionAnchorId = null;
+        ApplySelectionSet(Array.Empty<Guid>());
+    }
+
+    /// <summary>
+    /// Resolves the payload of a drag started on <paramref name="channel"/>. A selected card drags
+    /// the whole selection; dragging an unselected card first makes it the only selection.
+    /// </summary>
+    public IReadOnlyList<Guid> BeginChannelDrag(ChannelViewModel channel)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+
+        if (!_selectedIds.Contains(channel.Channel.Id) || _selectedIds.Count == 0)
+        {
+            SelectOnly(channel);
+        }
+
+        _selectionAnchorId ??= channel.Channel.Id;
+        return SelectedChannels
+            .Where(item => item.CanModify)
+            .Select(item => item.Channel.Id)
+            .ToArray();
+    }
+
+    private void ApplySelectionSet(IReadOnlyCollection<Guid> ids)
+    {
+        var set = new HashSet<Guid>(ids);
+        _updatingSelection = true;
+        try
+        {
+            _selectedIds.Clear();
+            _selectedIds.UnionWith(set);
+
+            var multi = _selectedIds.Count > 1;
+            foreach (var item in _allChannels)
+            {
+                item.IsSelected = _selectedIds.Contains(item.Channel.Id);
+                item.IsInMultiSelection = multi && item.IsSelected;
+            }
+
+            ChannelViewModel? selected = null;
+            var currentId = SelectedChannel?.Channel.Id;
+            if (currentId is not null && _selectedIds.Contains(currentId.Value))
+            {
+                selected = _allChannels.FirstOrDefault(item => item.Channel.Id == currentId.Value);
+            }
+
+            selected ??= VisibleChannels.FirstOrDefault(item => _selectedIds.Contains(item.Channel.Id));
+            selected ??= _allChannels.FirstOrDefault(item => _selectedIds.Contains(item.Channel.Id));
+
+            if (!ReferenceEquals(SelectedChannel, selected))
+            {
+                SelectedChannel = selected;
+            }
+        }
+        finally
+        {
+            _updatingSelection = false;
+        }
+
+        RaiseSelectionChanged();
+    }
+
+    private void RaiseSelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(HasMultipleSelection));
+        OnPropertyChanged(nameof(SelectionSummary));
+        OnPropertyChanged(nameof(SelectedChannels));
+        UpdateChannelMoveState();
+    }
+
+    /// <summary>Clears the selection from the "N selected" indicator's action.</summary>
+    [RelayCommand]
+    private void ClearSelectionAction() => ClearSelection();
+
+    partial void OnSelectedChannelChanged(ChannelViewModel? oldValue, ChannelViewModel? newValue)
+    {
+        // Direct assignments keep the historical single-select behaviour used by dialogs and
+        // callers that only know about one channel. Selection helpers go through ApplySelectionSet
+        // with the guard set, which handles the visuals and the set together.
+        if (_updatingSelection)
+        {
+            return;
+        }
+
+        _selectionAnchorId = newValue?.Channel.Id;
+        ApplySelectionSet(newValue is null ? Array.Empty<Guid>() : new[] { newValue.Channel.Id });
     }
 
     partial void OnViewModeChanged(LibraryViewMode value)
@@ -891,8 +1175,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     void IChannelInteraction.ChangeCategory(ChannelViewModel channel) =>
         ChangeChannelCategoryRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
 
-    void IChannelInteraction.ToggleFavorite(ChannelViewModel channel) =>
+    void IChannelInteraction.ToggleFavorite(ChannelViewModel channel)
+    {
+        if (HasMultipleSelection && IsSelected(channel.Channel.Id))
+        {
+            SetChannelsFavorite(_selectedIds.ToList(), !channel.IsFavorite);
+            return;
+        }
+
         _channelManager?.ToggleFavorite(channel.Channel.Id);
+    }
 
     void IChannelInteraction.Delete(ChannelViewModel channel) =>
         DeleteChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
@@ -900,9 +1192,27 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     void IChannelInteraction.RefreshMetadata(ChannelViewModel channel) =>
         _ = RefreshMetadataAsync(channel);
 
-    void IChannelInteraction.MoveUp(ChannelViewModel channel) => MoveChannel(channel, -1);
+    void IChannelInteraction.MoveUp(ChannelViewModel channel)
+    {
+        if (HasMultipleSelection && IsSelected(channel.Channel.Id))
+        {
+            MoveChannelsByOffset(_selectedIds.ToList(), -1);
+            return;
+        }
 
-    void IChannelInteraction.MoveDown(ChannelViewModel channel) => MoveChannel(channel, 1);
+        MoveChannel(channel, -1);
+    }
+
+    void IChannelInteraction.MoveDown(ChannelViewModel channel)
+    {
+        if (HasMultipleSelection && IsSelected(channel.Channel.Id))
+        {
+            MoveChannelsByOffset(_selectedIds.ToList(), 1);
+            return;
+        }
+
+        MoveChannel(channel, 1);
+    }
 
     /// <summary>
     /// Refreshes API metadata for one channel. The first call only resolves and diffs the values;
@@ -1157,7 +1467,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void ReloadChannels()
     {
-        var selectedChannelId = SelectedChannel?.Channel.Id;
+        var selectedIds = _selectedIds.ToList();
 
         _allChannels.Clear();
         foreach (var channel in ChannelOrdering.SortPersonalized(_library))
@@ -1168,9 +1478,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             });
         }
 
-        SelectedChannel = selectedChannelId is null
-            ? null
-            : _allChannels.FirstOrDefault(item => item.Channel.Id == selectedChannelId);
+        ApplySelectionSet(selectedIds);
 
         UpdateCounts();
         RefreshVisibleChannels();
@@ -1215,9 +1523,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         BuildGroups(ordered);
         UpdateChannelMoveState();
 
-        if (SelectedChannel is not null && !VisibleChannels.Contains(SelectedChannel))
+        var visibleIds = ordered.Select(item => item.Channel.Id).ToHashSet();
+        if (_selectedIds.RemoveWhere(id => !visibleIds.Contains(id)) > 0)
         {
-            SelectedChannel = null;
+            if (_selectionAnchorId is { } anchor && !visibleIds.Contains(anchor))
+            {
+                _selectionAnchorId = null;
+            }
+
+            ApplySelectionSet(_selectedIds.ToList());
+        }
+        else if (SelectedChannel is not null && !VisibleChannels.Contains(SelectedChannel))
+        {
+            ApplySelectionSet(_selectedIds.ToList());
         }
 
         UpdateEmptyState();
@@ -1230,12 +1548,51 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     /// </summary>
     private void UpdateChannelMoveState()
     {
+        var groupUp = HasMultipleSelection && CanMoveSelection(-1);
+        var groupDown = HasMultipleSelection && CanMoveSelection(1);
+
         for (var index = 0; index < VisibleChannels.Count; index++)
         {
             var channel = VisibleChannels[index];
-            channel.CanMoveUp = CanReorderChannels && channel.CanModify && HasModifiableNeighbour(index, -1);
-            channel.CanMoveDown = CanReorderChannels && channel.CanModify && HasModifiableNeighbour(index, 1);
+            var useGroup = HasMultipleSelection && channel.IsSelected;
+            channel.CanMoveUp = CanReorderChannels && channel.CanModify &&
+                                 (useGroup ? groupUp : HasModifiableNeighbour(index, -1));
+            channel.CanMoveDown = CanReorderChannels && channel.CanModify &&
+                                   (useGroup ? groupDown : HasModifiableNeighbour(index, 1));
         }
+    }
+
+    /// <summary>True when the whole selection can move one step in <paramref name="step"/>.</summary>
+    private bool CanMoveSelection(int step)
+    {
+        var first = -1;
+        var last = -1;
+        for (var index = 0; index < VisibleChannels.Count; index++)
+        {
+            if (!_selectedIds.Contains(VisibleChannels[index].Channel.Id))
+            {
+                continue;
+            }
+
+            if (first < 0)
+            {
+                first = index;
+            }
+
+            last = index;
+        }
+
+        if (first < 0 || last < 0)
+        {
+            return false;
+        }
+
+        if (step < 0)
+        {
+            return VisibleChannels.Take(first).Any(channel => channel.CanModify);
+        }
+
+        return VisibleChannels.Skip(last + 1).Any(channel => channel.CanModify);
     }
 
     private bool HasModifiableNeighbour(int index, int step)
@@ -1517,6 +1874,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         OnPropertyChanged(nameof(SortLabel));
         OnPropertyChanged(nameof(CategorySortTooltip));
+        OnPropertyChanged(nameof(SelectionSummary));
         ApplyCategorySort();
         ApplyCategoryFilter();
         RefreshVisibleChannels();

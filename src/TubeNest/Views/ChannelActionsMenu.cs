@@ -23,10 +23,16 @@ public static class ChannelActionsMenuDefinition
     {
         ArgumentNullException.ThrowIfNull(menu);
 
-        menu.Items.Add(CreateItem("Channel.OpenOnYouTube", nameof(ChannelViewModel.OpenCommand)));
-        menu.Items.Add(CreateItem("Channel.CopyUrl", nameof(ChannelViewModel.CopyUrlCommand)));
+        menu.Items.Add(CreateSingleActionItem(
+            "Channel.OpenOnYouTube",
+            nameof(ChannelViewModel.OpenCommand)));
+        menu.Items.Add(CreateSingleActionItem(
+            "Channel.CopyUrl",
+            nameof(ChannelViewModel.CopyUrlCommand)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(CreateItem("Channel.Edit", nameof(ChannelViewModel.EditCommand)));
+        menu.Items.Add(CreateSingleActionItem(
+            "Channel.Edit",
+            nameof(ChannelViewModel.EditCommand)));
         menu.Items.Add(CreateItem(
             "Channel.ChangeCategory",
             nameof(ChannelViewModel.ChangeCategoryCommand)));
@@ -72,13 +78,28 @@ public static class ChannelActionsMenuDefinition
 
         menu.Items.Add(new Separator());
 
-        var refresh = CreateItem(
+        var refresh = CreateSingleActionItem(
             "Channel.RefreshMetadata",
-            nameof(ChannelViewModel.RefreshMetadataCommand));
-        refresh.Bind(ToolTip.TipProperty, LocalizedBinding("Tooltip.RefreshMetadata"));
+            nameof(ChannelViewModel.RefreshMetadataCommand),
+            nameof(ChannelViewModel.RefreshMetadataTooltip));
         menu.Items.Add(refresh);
 
         menu.Items.Add(CreateItem("Channel.Delete", nameof(ChannelViewModel.DeleteCommand)));
+    }
+
+    /// <summary>
+    /// An action that only makes sense for one channel. When a group is selected the command is
+    /// disabled and its tooltip explains why, instead of silently doing nothing.
+    /// </summary>
+    private static MenuItem CreateSingleActionItem(
+        string headerKey,
+        string commandProperty,
+        string tooltipProperty = nameof(ChannelViewModel.SingleActionDisabledTooltip))
+    {
+        var item = CreateItem(headerKey, commandProperty);
+        item.SetValue(ToolTip.ShowOnDisabledProperty, true);
+        item.Bind(ToolTip.TipProperty, new Binding(tooltipProperty));
+        return item;
     }
 
     private static MenuItem CreateItem(string headerKey, string commandProperty)

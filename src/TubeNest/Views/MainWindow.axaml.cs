@@ -76,7 +76,10 @@ public partial class MainWindow : Window
     private NavigationItemViewModel? _dropTarget;
 
     private Guid? _draggedChannelId;
+    private IReadOnlyList<Guid> _draggedChannelIds = Array.Empty<Guid>();
+    private readonly List<ChannelViewModel> _draggedChannels = new();
     private ChannelViewModel? _draggedChannel;
+    private ChannelDropLayout? _dropLayout;
     private ScrollViewer? _dropScroll;
     private Point _dropPointerInScroll;
     private double _dropAutoScrollSpeed;
@@ -193,6 +196,17 @@ public partial class MainWindow : Window
     {
         Classes.Set("compact", e.NewSize.Width < CompactToolbarWidth);
         UpdateGridColumns(e.NewSize.Width);
+
+        // A column change invalidates the fixed capture. The next DragOver rebuilds it from the
+        // freshly laid-out cards; the ghost is cleared so no stale slot survives the resize.
+        if (_draggedChannelIds.Count > 0)
+        {
+            _dropLayout = null;
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                viewModel.ClearChannelDropPreview();
+            }
+        }
     }
 
     /// <summary>
@@ -224,6 +238,7 @@ public partial class MainWindow : Window
         }
 
         var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var textInputFocused = IsTextInputFocused();
         switch (e.Key)
         {
             case Key.F when control:
@@ -235,6 +250,10 @@ public partial class MainWindow : Window
                 viewModel.AddChannelCommand.Execute(null);
                 e.Handled = true;
                 break;
+            case Key.A when control && !textInputFocused:
+                viewModel.SelectAllVisible();
+                e.Handled = true;
+                break;
             case Key.Escape when viewModel.HasCategorySearchText &&
                                  CategorySearchBox.IsKeyboardFocusWithin:
                 viewModel.CategorySearchText = string.Empty;
@@ -244,13 +263,20 @@ public partial class MainWindow : Window
                 viewModel.ClearSearchCommand.Execute(null);
                 e.Handled = true;
                 break;
+            case Key.Escape when viewModel.HasSelection:
+                viewModel.ClearSelection();
+                e.Handled = true;
+                break;
         }
     }
 
+    private bool IsTextInputFocused() =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+
     /// <summary>
-    /// Keyboard contract of a channel card or row: Enter opens, Space selects, Delete asks for
-    /// the existing confirmation, Menu or Shift+F10 opens the context menu, and the arrows move
-    /// focus through the visible items.
+    /// Keyboard contract of a channel card or row: Enter opens, Space selects, Ctrl+Space toggles,
+    /// Delete asks for the existing confirmation, Menu or Shift+F10 opens the context menu, and the
+    /// arrows move focus through the visible items. Shift+arrows extend the selection.
     /// </summary>
     private void OnChannelKeyDown(object? sender, KeyEventArgs e)
     {
@@ -271,8 +297,12 @@ public partial class MainWindow : Window
 
                 e.Handled = true;
                 break;
+            case Key.Space when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                viewModel.ToggleSelection(channel);
+                e.Handled = true;
+                break;
             case Key.Space:
-                viewModel.SelectedChannel = channel;
+                viewModel.SelectOnly(channel);
                 e.Handled = true;
                 break;
             case Key.Delete:
@@ -292,13 +322,19 @@ public partial class MainWindow : Window
             case Key.Right:
             case Key.Up:
             case Key.Down:
-                MoveChannelFocus(border, viewModel, e.Key);
+                var target = MoveChannelFocus(border, viewModel, e.Key);
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) &&
+                    target?.DataContext is ChannelViewModel targetChannel)
+                {
+                    viewModel.ExtendSelectionTo(targetChannel);
+                }
+
                 e.Handled = true;
                 break;
         }
     }
 
-    private static void MoveChannelFocus(Border current, MainWindowViewModel viewModel, Key key)
+    private static Border? MoveChannelFocus(Border current, MainWindowViewModel viewModel, Key key)
     {
         var isList = current.Classes.Contains("channelRow");
         var className = isList ? "channelRow" : "channelCard";
@@ -314,7 +350,7 @@ public partial class MainWindow : Window
         var index = items.IndexOf(current);
         if (index < 0)
         {
-            return;
+            return null;
         }
 
         var step = key switch
@@ -331,14 +367,17 @@ public partial class MainWindow : Window
 
         if (key is Key.Left or Key.Right && isList)
         {
-            return;
+            return null;
         }
 
         var target = index + step;
         if (target >= 0 && target < items.Count)
         {
             items[target].Focus();
+            return items[target];
         }
+
+        return null;
     }
 
     /// <summary>
@@ -563,6 +602,31 @@ public partial class MainWindow : Window
             return;
         }
 
+        var ids = shell.HasMultipleSelection && shell.IsSelected(e.ChannelId)
+            ? shell.SelectedChannels
+                .Where(item => item.CanModify)
+                .Select(item => item.Channel.Id)
+                .Distinct()
+                .ToArray()
+            : new[] { channel.Id };
+
+        if (ids.Length > 1)
+        {
+            var channels = ids
+                .Select(shell.FindChannel)
+                .Where(item => item is { IsSample: false })
+                .Select(item => item!)
+                .ToList();
+
+            var bulk = ChannelDeleteViewModel.ForChannels(
+                _localization,
+                channels,
+                () => shell.DeleteChannelsAsync(ids));
+
+            await ShowChannelDialogAsync(new ChannelDeleteDialog(bulk));
+            return;
+        }
+
         var viewModel = new ChannelDeleteViewModel(
             _localization,
             channel,
@@ -584,6 +648,33 @@ public partial class MainWindow : Window
         var channel = shell.FindChannel(e.ChannelId);
         if (channel is null || channel.IsSample)
         {
+            return;
+        }
+
+        if (shell.HasMultipleSelection && shell.IsSelected(e.ChannelId))
+        {
+            var ids = shell.SelectedChannels
+                .Where(item => item.CanModify)
+                .Select(item => item.Channel.Id)
+                .Distinct()
+                .ToArray();
+            var first = shell.FindChannel(ids[0]);
+            if (first is null)
+            {
+                return;
+            }
+
+            var group = new ChannelCategoryViewModel(
+                _localization,
+                shell.CreateCategoryOptions(),
+                currentCategoryId: null,
+                shell.SelectionSummary,
+                categoryId => Task.FromResult(
+                    shell.MoveChannelsToCategory(ids, categoryId)
+                        ? ChannelSaveResult.Success(first)
+                        : ChannelSaveResult.Fail(ChannelValidationError.NotFound)));
+
+            await ShowChannelDialogAsync(new ChannelCategoryDialog(group));
             return;
         }
 
@@ -699,7 +790,21 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel &&
             sender is Control { DataContext: ChannelViewModel channel })
         {
-            viewModel.SelectedChannel = channel;
+            var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+            if (control)
+            {
+                viewModel.ToggleSelection(channel);
+            }
+            else if (shift)
+            {
+                viewModel.ExtendSelectionTo(channel);
+            }
+            else
+            {
+                viewModel.SelectOnly(channel);
+            }
 
             var point = e.GetCurrentPoint(this);
             if (point.Properties.IsLeftButtonPressed && channel.CanModify && _channelManager is not null)
@@ -740,14 +845,32 @@ public partial class MainWindow : Window
         var pressedEvent = _pressedChannelEvent;
         ClearPendingChannelDrag();
 
-        if (!channel.CanModify || _channelManager is null)
+        if (!channel.CanModify || _channelManager is null ||
+            DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var draggedIds = viewModel.BeginChannelDrag(channel);
+        if (draggedIds.Count == 0)
         {
             return;
         }
 
         _draggedChannelId = channel.Channel.Id;
+        _draggedChannelIds = draggedIds;
         _draggedChannel = channel;
-        channel.IsDragging = true;
+        _dropLayout = null;
+        _draggedChannels.Clear();
+        foreach (var id in draggedIds)
+        {
+            var item = viewModel.VisibleChannels.FirstOrDefault(candidate => candidate.Channel.Id == id);
+            if (item is not null)
+            {
+                item.IsDragging = true;
+                _draggedChannels.Add(item);
+            }
+        }
 
         var data = new DataTransfer();
         data.Add(DataTransferItem.Create(ChannelIdFormat, channel.Channel.Id.ToString("D")));
@@ -759,7 +882,6 @@ public partial class MainWindow : Window
         finally
         {
             // Escape cancels the operation without a Drop event; always restore the layout here.
-            channel.IsDragging = false;
             EndChannelDragFeedback();
         }
     }
@@ -786,13 +908,13 @@ public partial class MainWindow : Window
         OnChannelDrop(ListScroll, e);
 
     /// <summary>
-    /// Tracks a channel drag over either library view. The card bounds are the source of truth:
-    /// they are fed to <see cref="ChannelDropIndex"/> so the ghost lands in the exact gap, wrapped
-    /// rows included, instead of overlapping a card with a floating line.
+    /// Tracks a channel drag over either library view. The slot comes from the fixed grid captured
+    /// at drag start, never from the cards that the ghost itself moves, so the ghost can never feed
+    /// back into its own position and flicker.
     /// </summary>
     private void OnChannelDragOver(ScrollViewer scroll, DragEventArgs e)
     {
-        if (_draggedChannelId is not Guid movedId ||
+        if (_draggedChannelIds.Count == 0 ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized ||
             scroll.Content is not ItemsControl items)
@@ -811,7 +933,7 @@ public partial class MainWindow : Window
                       (slot != viewModel.DropPreviewIndex || !viewModel.HasChannelDropPreview);
         var origins = changed ? CaptureCardOrigins(items) : null;
 
-        if (slot >= 0 && viewModel.ShowChannelDropPreview(movedId, slot))
+        if (slot >= 0 && viewModel.ShowChannelDropPreview(_draggedChannelIds, slot))
         {
             if (origins is not null)
             {
@@ -849,7 +971,7 @@ public partial class MainWindow : Window
 
     private void OnChannelDrop(ScrollViewer scroll, DragEventArgs e)
     {
-        if (_draggedChannelId is not Guid movedId ||
+        if (_draggedChannelIds.Count == 0 ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized ||
             scroll.Content is not ItemsControl items)
@@ -860,7 +982,7 @@ public partial class MainWindow : Window
         }
 
         var slot = ComputeChannelDropSlot(items, scroll, viewModel, e.GetPosition(scroll));
-        var accepted = slot >= 0 && viewModel.ShowChannelDropPreview(movedId, slot);
+        var accepted = slot >= 0 && viewModel.ShowChannelDropPreview(_draggedChannelIds, slot);
         if (accepted)
         {
             viewModel.CompleteChannelDropPreview();
@@ -878,94 +1000,115 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Converts the pointer to a gap index in <see cref="MainWindowViewModel.VisibleChannels"/>.
-    /// Only realized cards exist under virtualization; because the virtualizing panel realizes a
-    /// contiguous block, the first realized card's index plus the local geometry result gives the
-    /// global gap. The ghost itself is part of the geometry (and skipped again when mapping), so
-    /// inserting it never shifts the row chunking.
+    /// Converts a viewport point to a ghost slot using the fixed uniform grid captured at drag
+    /// start. The number of cells is the remaining channels plus the ghost, so the result is the
+    /// same <c>k</c> the view model previews and the manager writes.
     /// </summary>
-    private static int ComputeChannelDropSlot(
+    private int ComputeChannelDropSlot(
         ItemsControl items,
         ScrollViewer scroll,
         MainWindowViewModel viewModel,
         Point pointerInScroll)
     {
-        var ghostIndex = viewModel.HasChannelDropPreview ? viewModel.DropPreviewIndex : -1;
-        var entries = new List<(int Slot, Rect Bounds)>();
+        var movedCount = _draggedChannelIds.Count;
+        var previewing = movedCount > 0 || viewModel.HasChannelDropPreview;
+        var restCount = movedCount > 0
+            ? Math.Max(0, viewModel.VisibleChannels.Count - movedCount)
+            : previewing
+                ? Math.Max(0, viewModel.DropPreviewOrderCount - 1)
+                : viewModel.VisibleChannels.Count;
 
+        var cellCount = previewing ? restCount + 1 : restCount;
+        if (cellCount <= 0)
+        {
+            return -1;
+        }
+
+        _dropLayout ??= CaptureDropLayout(items, viewModel);
+        var layout = _dropLayout;
+        if (layout is null)
+        {
+            return -1;
+        }
+
+        var columns = viewModel.IsGridView ? Math.Max(1, viewModel.GridColumns) : 1;
+        if (layout.Columns != columns)
+        {
+            // The window resized mid-drag; rebuild from the current realized cards.
+            layout = CaptureDropLayout(items, viewModel);
+            _dropLayout = layout;
+            if (layout is null)
+            {
+                return -1;
+            }
+        }
+
+        var contentOrigin = items.TranslatePoint(default, scroll) ?? default;
+        var pointer = new Point(
+            pointerInScroll.X - contentOrigin.X,
+            pointerInScroll.Y - contentOrigin.Y);
+        var previous = viewModel.HasChannelDropPreview ? viewModel.DropPreviewIndex : -1;
+        return layout.ComputeSlot(pointer, cellCount, previous, hysteresis: 6);
+    }
+
+    /// <summary>
+    /// Captures the uniform cell geometry once. The presentation index comes from the flattened
+    /// rows, which works whether or not a preview is currently projected.
+    /// </summary>
+    private static ChannelDropLayout? CaptureDropLayout(
+        ItemsControl items,
+        MainWindowViewModel viewModel)
+    {
         foreach (var card in items.GetVisualDescendants().OfType<Border>())
         {
             if (card.DataContext is not ChannelViewModel channel ||
                 !(card.Classes.Contains("channelCard") || card.Classes.Contains("channelRow")) ||
                 card.Bounds.Width <= 0 ||
-                card.Bounds.Height <= 0)
+                card.Bounds.Height <= 0 ||
+                card.TranslatePoint(default, items) is not { } translated)
             {
                 continue;
             }
 
-            int slot;
-            if (channel.IsDropPlaceholder)
-            {
-                if (ghostIndex < 0)
-                {
-                    continue;
-                }
-
-                slot = ghostIndex;
-            }
-            else
-            {
-                var visible = viewModel.VisibleChannels.IndexOf(channel);
-                if (visible < 0)
-                {
-                    continue;
-                }
-
-                slot = ghostIndex >= 0 && visible >= ghostIndex ? visible + 1 : visible;
-            }
-
-            if (card.TranslatePoint(default, items) is not { } translated)
+            var index = PresentationIndex(viewModel, channel);
+            if (index < 0)
             {
                 continue;
             }
 
-            // The shift animation offsets the render transform. Geometry must use the laid-out
-            // position, otherwise a mid-animation card would pull the insertion point with it.
             var shift = card.RenderTransform as TranslateTransform;
             var origin = shift is null
                 ? translated
                 : new Point(translated.X - shift.X, translated.Y - shift.Y);
-
-            entries.Add((slot, new Rect(origin, card.Bounds.Size)));
+            var columns = viewModel.IsGridView ? Math.Max(1, viewModel.GridColumns) : 1;
+            return ChannelDropLayout.Capture(
+                columns,
+                card.Bounds.Size,
+                card.Margin,
+                index,
+                origin);
         }
 
-        if (entries.Count == 0)
+        return null;
+    }
+
+    private static int PresentationIndex(MainWindowViewModel viewModel, ChannelViewModel channel)
+    {
+        var index = 0;
+        foreach (var row in viewModel.ListRows)
         {
-            return -1;
+            foreach (var item in row.Channels)
+            {
+                if (ReferenceEquals(item, channel))
+                {
+                    return index;
+                }
+
+                index++;
+            }
         }
 
-        entries.Sort((left, right) => left.Slot.CompareTo(right.Slot));
-        var firstSlot = entries[0].Slot;
-        var bounds = new Rect[entries.Count];
-        for (var index = 0; index < entries.Count; index++)
-        {
-            bounds[index] = entries[index].Bounds;
-        }
-
-        var contentOrigin = items.TranslatePoint(default, scroll) ?? default;
-        var point = new Point(pointerInScroll.X - contentOrigin.X, pointerInScroll.Y - contentOrigin.Y);
-        var columns = viewModel.IsGridView ? Math.Max(1, viewModel.GridColumns) : 1;
-        var previewSlot = firstSlot + ChannelDropIndex.Compute(bounds, point, columns);
-
-        if (ghostIndex < 0)
-        {
-            return Math.Clamp(previewSlot, 0, viewModel.VisibleChannels.Count);
-        }
-
-        // Remove the ghost from the preview index: both sides of the ghost map to its current gap,
-        // which keeps the slot from oscillating while the pointer sits exactly on the ghost.
-        var realSlot = previewSlot <= ghostIndex ? previewSlot : previewSlot - 1;
-        return Math.Clamp(realSlot, 0, viewModel.VisibleChannels.Count);
+        return -1;
     }
 
     private static Dictionary<Guid, Point> CaptureCardOrigins(ItemsControl items)
@@ -1118,7 +1261,7 @@ public partial class MainWindow : Window
 
     private void OnDropAutoScrollTick(object? sender, EventArgs e)
     {
-        if (_draggedChannelId is not Guid movedId ||
+        if (_draggedChannelIds.Count == 0 ||
             _dropScroll is not { } scroll ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized)
@@ -1140,13 +1283,13 @@ public partial class MainWindow : Window
         // New rows realize after the scroll. Recompute once that layout pass has run so the ghost
         // follows the cards, not the stale viewport.
         Dispatcher.UIThread.Post(
-            () => RefreshDropPreviewAfterScroll(movedId),
+            RefreshDropPreviewAfterScroll,
             DispatcherPriority.Loaded);
     }
 
-    private void RefreshDropPreviewAfterScroll(Guid movedId)
+    private void RefreshDropPreviewAfterScroll()
     {
-        if (_draggedChannelId != movedId ||
+        if (_draggedChannelIds.Count == 0 ||
             _dropScroll is not { } scroll ||
             DataContext is not MainWindowViewModel viewModel ||
             !viewModel.IsSortPersonalized ||
@@ -1156,7 +1299,7 @@ public partial class MainWindow : Window
         }
 
         var slot = ComputeChannelDropSlot(items, scroll, viewModel, _dropPointerInScroll);
-        if (slot >= 0 && viewModel.ShowChannelDropPreview(movedId, slot))
+        if (slot >= 0 && viewModel.ShowChannelDropPreview(_draggedChannelIds, slot))
         {
             return;
         }
@@ -1181,9 +1324,17 @@ public partial class MainWindow : Window
         ClearChannelDropPreviewFeedback();
         ClearCategoryDropIndicators();
         _draggedChannelId = null;
-        if (_draggedChannel is { } dragged)
+        _draggedChannelIds = Array.Empty<Guid>();
+        _dropLayout = null;
+        foreach (var dragged in _draggedChannels)
         {
             dragged.IsDragging = false;
+        }
+
+        _draggedChannels.Clear();
+        if (_draggedChannel is { } draggedChannel)
+        {
+            draggedChannel.IsDragging = false;
             _draggedChannel = null;
         }
     }
@@ -1218,10 +1369,19 @@ public partial class MainWindow : Window
             : -1;
 
     /// <summary>Applies a sidebar category drop through the shell; exposed to headless tests.</summary>
-    internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target) =>
-        target.Kind == NavigationKind.Category &&
-        DataContext is MainWindowViewModel viewModel &&
-        viewModel.MoveChannelToCategory(channelId, target.CategoryId);
+    internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target)
+    {
+        if (target.Kind != NavigationKind.Category ||
+            DataContext is not MainWindowViewModel viewModel)
+        {
+            return false;
+        }
+
+        var ids = _draggedChannelIds.Count > 0
+            ? _draggedChannelIds
+            : new[] { channelId };
+        return viewModel.MoveChannelsToCategory(ids, target.CategoryId);
+    }
 
     private void ClearPendingChannelDrag()
     {
@@ -1423,10 +1583,20 @@ public partial class MainWindow : Window
             ? _channelManager?.FindChannel(channelId)
             : null;
 
-        if (dragged is null ||
-            dragged.IsSample ||
+        var ids = _draggedChannelIds.Count > 0
+            ? _draggedChannelIds
+            : dragged is null
+                ? Array.Empty<Guid>()
+                : new[] { dragged.Id };
+        var moving = ids
+            .Select(id => _channelManager?.FindChannel(id))
+            .Where(item => item is { IsSample: false })
+            .Select(item => item!)
+            .ToList();
+
+        if (moving.Count == 0 ||
             target.Kind != NavigationKind.Category ||
-            string.Equals(dragged.CategoryId, target.CategoryId, StringComparison.Ordinal))
+            moving.All(item => string.Equals(item.CategoryId, target.CategoryId, StringComparison.Ordinal)))
         {
             ClearCategoryDropIndicators();
             e.DragEffects = DragDropEffects.None;

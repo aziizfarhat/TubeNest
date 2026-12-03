@@ -11,6 +11,7 @@ public sealed partial class ChannelDeleteViewModel : ViewModelBase
 {
     private readonly ILocalizationService _localization;
     private readonly Func<Task<ChannelSaveResult>> _delete;
+    private readonly string? _titleOverride;
 
     [ObservableProperty]
     private string _errorMessage = string.Empty;
@@ -25,13 +26,28 @@ public sealed partial class ChannelDeleteViewModel : ViewModelBase
         ILocalizationService localization,
         Channel channel,
         Func<Task<ChannelSaveResult>> delete)
+        : this(
+            localization,
+            channel?.DisplayName ?? throw new ArgumentNullException(nameof(channel)),
+            channel?.Url ?? string.Empty,
+            delete,
+            titleOverride: null)
+    {
+    }
+
+    private ChannelDeleteViewModel(
+        ILocalizationService localization,
+        string channelName,
+        string url,
+        Func<Task<ChannelSaveResult>> delete,
+        string? titleOverride)
     {
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
-        ArgumentNullException.ThrowIfNull(channel);
         _delete = delete ?? throw new ArgumentNullException(nameof(delete));
+        _titleOverride = titleOverride;
 
-        ChannelName = channel.DisplayName;
-        Url = channel.Url;
+        ChannelName = channelName;
+        Url = url;
     }
 
     public event EventHandler<bool>? CloseRequested;
@@ -40,11 +56,32 @@ public sealed partial class ChannelDeleteViewModel : ViewModelBase
 
     public string Url { get; }
 
-    public string Title => LocalizedFormat.Format(_localization, "Channel.DeleteTitle", ChannelName);
+    public string Title => _titleOverride ??
+        LocalizedFormat.Format(_localization, "Channel.DeleteTitle", ChannelName);
 
     public string Warning => _localization.Get("Channel.DeleteWarning");
 
     public string ConfirmLabel => _localization.Get("Channel.DeleteConfirm");
+
+    /// <summary>
+    /// Builds a confirmation for a multi-selection delete. The title, summary and accessible text
+    /// state the exact count so the dialog can never be mistaken for a single-channel delete.
+    /// </summary>
+    public static ChannelDeleteViewModel ForChannels(
+        ILocalizationService localization,
+        IReadOnlyCollection<Channel> channels,
+        Func<Task<ChannelSaveResult>> delete)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(delete);
+
+        var count = channels.Count;
+        var names = string.Join(", ", channels.Select(channel => channel.DisplayName));
+        var title = LocalizedFormat.Format(localization, "Channel.DeleteManyTitle", count);
+        var summary = LocalizedFormat.Format(localization, "Channel.DeleteManySummary", count);
+        return new ChannelDeleteViewModel(localization, names, summary, delete, title);
+    }
 
     [RelayCommand]
     private async Task DeleteAsync()
