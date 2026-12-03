@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:TubeNest.Helpers"
+             x:Class="TubeNest.Views.ClearableSearchBox"
+             x:Name="SearchRoot">
+
+    <!-- One reusable search field: a text box plus a clear button that only appears when the
+         field contains text. The button is focusable, so it can be reached with Tab and
+         activated with Space or Enter; clearing returns focus to the text box. -->
+    <Grid>
+        <TextBox x:Name="SearchTextBox"
+                 Padding="10,8,36,8"
+                 Text="{Binding #SearchRoot.Text, Mode=TwoWay}"
+                 PlaceholderText="{Binding #SearchRoot.Watermark}"
+                 ToolTip.Tip="{Binding #SearchRoot.TooltipText}"
+                 AutomationProperties.Name="{Binding #SearchRoot.Watermark}" />
+        <Button x:Name="ClearButton"
+                Classes="iconGhost"
+                Width="26"
+                Height="26"
+                Margin="0,0,6,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                IsVisible="False"
+                ToolTip.Tip="{loc:Tr Search.Clear}"
+                AutomationProperties.Name="{loc:Tr Search.Clear}">
+            <PathIcon Width="9"
+                      Height="9"
+                      Data="M2,2 L10,10 M10,2 L2,10" />
+        </Button>
+    </Grid>
+
+</UserControl>

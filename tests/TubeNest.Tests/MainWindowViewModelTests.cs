@@ -496,6 +496,57 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void Uncategorized_uses_the_folder_icon_in_the_sidebar_and_picker()
+    {
+        using var viewModel = TestData.CreateViewModel();
+
+        var sidebar = Category(viewModel, null);
+        Assert.Equal(CategoryIcons.UncategorizedKey, sidebar.IconKey);
+
+        var options = viewModel.CreateCategoryOptions();
+        var uncategorized = options[^1];
+        Assert.True(uncategorized.IsUncategorized);
+        Assert.Equal(CategoryIcons.UncategorizedKey, uncategorized.IconKey);
+        Assert.True(uncategorized.HasIcon);
+    }
+
+    [Fact]
+    public void Category_picker_options_carry_their_category_icon()
+    {
+        using var viewModel = TestData.CreateViewModel();
+
+        var science = viewModel.CreateCategoryOptions()
+            .Single(option => option.Id == BuiltInCategories.ScienceId);
+
+        Assert.Equal("flask", science.IconKey);
+        Assert.False(science.IsUncategorized);
+    }
+
+    [Fact]
+    public void Category_sections_show_their_icon_and_uncategorized_uses_the_folder()
+    {
+        using var viewModel = TestData.CreateViewModel(
+            TestData.CreateLibrary(
+                TestData.CreateChannel("Echo", BuiltInCategories.ScienceId, sortOrder: 0),
+                TestData.CreateChannel("Delta", categoryId: null, sortOrder: 1)));
+
+        viewModel.SortByCategoryCommand.Execute(null);
+
+        var science = viewModel.VisibleGroups.Single(group => group.Title == "Science");
+        Assert.Equal("flask", science.IconKey);
+        Assert.True(science.HasIcon);
+        Assert.False(science.IsUncategorized);
+
+        var uncategorized = viewModel.VisibleGroups.Single(group => group.IsUncategorized);
+        Assert.Equal(CategoryIcons.UncategorizedKey, uncategorized.IconKey);
+        Assert.True(uncategorized.HasIcon);
+
+        var header = viewModel.GridRows.Single(row => row.IsHeader && row.HeaderText == "Science");
+        Assert.Equal("flask", header.IconKey);
+        Assert.True(header.HasIcon);
+    }
+
+    [Fact]
     public void Adding_a_category_rebuilds_the_sidebar_and_keeps_the_selection()
     {
         var catalog = TestData.CreateCatalog();
@@ -504,7 +555,7 @@ public class MainWindowViewModelTests
 
         Assert.True(catalog.Add(new Category { Id = "custom-new", BaseName = "New topic" }));
 
-        Assert.Equal(22, viewModel.Categories.Count);
+        Assert.Equal(BuiltInCategories.Create().Count + 2, viewModel.Categories.Count);
         Assert.Equal("custom-new", viewModel.Categories[^2].CategoryId);
         Assert.Equal(BuiltInCategories.GamingId, viewModel.SelectedNavigation.CategoryId);
         Assert.True(Category(viewModel, BuiltInCategories.GamingId).IsSelected);
@@ -716,6 +767,95 @@ public class MainWindowViewModelTests
         item.ToggleFavoriteCommand.Execute(null);
 
         Assert.False(sample.IsFavorite);
+    }
+
+    [Fact]
+    public void Category_search_filters_by_displayed_name_case_and_accents()
+    {
+        var localization = TestData.CreateLocalization();
+        using var viewModel = TestData.CreateViewModel(localization: localization);
+
+        viewModel.CategorySearchText = "HIST";
+        Assert.Equal(new[] { "History" }, viewModel.VisibleCategories.Select(item => item.DisplayName));
+
+        localization.SetLanguage("fr");
+        viewModel.CategorySearchText = "actualites";
+        Assert.Equal(new[] { "Actualités" }, viewModel.VisibleCategories.Select(item => item.DisplayName));
+    }
+
+    [Fact]
+    public void Category_search_keeps_the_selected_category_when_it_is_filtered_out()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var history = Category(viewModel, BuiltInCategories.HistoryId);
+        history.SelectCommand.Execute(null);
+
+        viewModel.CategorySearchText = "mus";
+
+        Assert.DoesNotContain(history, viewModel.VisibleCategories);
+        Assert.Same(history, viewModel.SelectedNavigation);
+        Assert.True(history.IsSelected);
+
+        viewModel.CategorySearchText = string.Empty;
+
+        Assert.Contains(history, viewModel.VisibleCategories);
+        Assert.Same(history, viewModel.SelectedNavigation);
+    }
+
+    [Fact]
+    public void Category_search_keeps_uncategorized_only_when_it_matches_and_always_last()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var uncategorized = Category(viewModel, null);
+
+        viewModel.CategorySearchText = "uncat";
+
+        Assert.Same(uncategorized, viewModel.VisibleCategories[^1]);
+        Assert.Single(viewModel.VisibleCategories);
+
+        viewModel.CategorySearchText = "mus";
+
+        Assert.DoesNotContain(viewModel.VisibleCategories, item => item.IsUncategorized);
+    }
+
+    [Fact]
+    public void Category_search_has_a_localized_placeholder_and_empty_state()
+    {
+        var localization = TestData.CreateLocalization();
+        using var viewModel = TestData.CreateViewModel(localization: localization);
+
+        viewModel.CategorySearchText = "no-such-category";
+
+        Assert.True(viewModel.HasCategorySearchText);
+        Assert.True(viewModel.IsCategorySearching);
+        Assert.True(viewModel.ShowCategorySearchEmptyState);
+        Assert.Empty(viewModel.VisibleCategories);
+
+        localization.SetLanguage("fr");
+
+        Assert.Equal("Aucune catégorie correspondante", localization.Get("Nav.CategorySearchNoResults"));
+
+        viewModel.CategorySearchText = string.Empty;
+
+        Assert.False(viewModel.ShowCategorySearchEmptyState);
+        Assert.NotEmpty(viewModel.VisibleCategories);
+    }
+
+    [Fact]
+    public void Category_search_disables_reordering_with_an_explanation()
+    {
+        using var viewModel = TestData.CreateViewModel();
+        var history = Category(viewModel, BuiltInCategories.HistoryId);
+        Assert.True(history.CanReorder);
+
+        viewModel.CategorySearchText = "his";
+
+        Assert.False(history.CanReorder);
+        Assert.False(string.IsNullOrWhiteSpace(history.ReorderTooltip));
+
+        viewModel.CategorySearchText = string.Empty;
+
+        Assert.True(history.CanReorder);
     }
 
     [Fact]

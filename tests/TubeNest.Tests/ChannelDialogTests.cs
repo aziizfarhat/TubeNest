@@ -77,6 +77,35 @@ public class ChannelDialogTests
     }
 
     [AvaloniaFact]
+    public void The_editor_fields_follow_the_text_direction()
+    {
+        var localization = PrepareLocalization();
+        var viewModel = NewEditor(localization);
+        viewModel.Name = "قرية الجدة";
+        viewModel.Handle = "@قريةالجدة";
+        viewModel.Description = "قناة عربية";
+
+        var dialog = new ChannelEditorDialog(viewModel);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(FlowDirection.RightToLeft, dialog.FindControl<TextBox>("ChannelNameBox")!.FlowDirection);
+        Assert.Equal(FlowDirection.RightToLeft, dialog.FindControl<TextBox>("ChannelHandleBox")!.FlowDirection);
+        Assert.Equal(
+            FlowDirection.RightToLeft,
+            dialog.GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single(box => box.AcceptsReturn && box.Height == 72 && box.Text == "قناة عربية")
+                .FlowDirection);
+
+        viewModel.Name = "Deep Field";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(FlowDirection.LeftToRight, dialog.FindControl<TextBox>("ChannelNameBox")!.FlowDirection);
+
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
     public void The_editor_dialog_shows_a_localized_duplicate_error()
     {
         var localization = PrepareLocalization();

@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -166,7 +167,7 @@ public class ShellTests
 
         var items = categories!.ItemsSource!.Cast<NavigationItemViewModel>().ToArray();
         Assert.Equal(viewModel.Categories.Count, items.Length);
-        Assert.Equal(21, items.Length);
+        Assert.Equal(BuiltInCategories.Create().Count + 1, items.Length);
         Assert.Equal("Gaming", items[0].DisplayName);
         Assert.Null(items[^1].CategoryId);
         Assert.Equal("Uncategorized", items[^1].DisplayName);
@@ -333,19 +334,60 @@ public class ShellTests
     }
 
     [AvaloniaFact]
+    public void Arabic_channel_text_renders_right_to_left_with_ellipsis()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("قرية الجدة", handle: "@قريةالجدة"),
+            TestData.CreateChannel("Astro Fécond", handle: "@AstroFécond"));
+
+        var window = shell.Window;
+        var name = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(text => text.Text == "قرية الجدة");
+
+        Assert.Equal(FlowDirection.RightToLeft, name.FlowDirection);
+        Assert.Equal(TextTrimming.CharacterEllipsis, name.TextTrimming);
+
+        var tip = Assert.IsType<TextBlock>(ToolTip.GetTip(name));
+        Assert.Equal(FlowDirection.RightToLeft, tip.FlowDirection);
+
+        var latin = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(text => text.Text == "Astro Fécond");
+        Assert.Equal(FlowDirection.LeftToRight, latin.FlowDirection);
+
+        shell.ViewModel.SetListViewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var handle = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(text => text.Text == "@قريةالجدة");
+        Assert.Equal(FlowDirection.RightToLeft, handle.FlowDirection);
+        Assert.Equal(TextAlignment.Right, handle.TextAlignment);
+
+        var latinName = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(text => text.Text == "Astro Fécond");
+        Assert.Equal(FlowDirection.LeftToRight, latinName.FlowDirection);
+    }
+
+    [AvaloniaFact]
     public void Search_is_enabled_and_explains_what_it_searches()
     {
         using var temp = new TempDirectory();
         using var services = BuildServices(temp);
         var window = OpenSeededShell(services);
 
-        var search = window.FindControl<TextBox>("SearchBox");
+        var search = window.FindControl<ClearableSearchBox>("ChannelSearchBox");
         var addChannel = window.FindControl<Button>("AddChannelButton");
         Assert.NotNull(search);
         Assert.NotNull(addChannel);
 
-        Assert.True(search!.IsEnabled);
-        Assert.Equal("Search by name, handle, description or notes (Ctrl+F).", ToolTip.GetTip(search));
+        Assert.True(search!.Input.IsEnabled);
+        Assert.Equal(
+            "Search by name, handle, description or notes (Ctrl+F).",
+            ToolTip.GetTip(search.Input));
 
         Assert.True(addChannel!.IsEnabled);
         Assert.Equal("Add a channel manually (Ctrl+N).", ToolTip.GetTip(addChannel));
@@ -832,19 +874,18 @@ public class ShellTests
             TestData.CreateChannel("Beta"));
 
         var window = shell.Window;
-        var search = window.FindControl<TextBox>("SearchBox");
-        var clear = window.FindControl<Button>("ClearSearchButton");
+        var search = window.FindControl<ClearableSearchBox>("ChannelSearchBox");
         var emptyState = window.FindControl<StackPanel>("EmptyState");
         var clearFromEmpty = window.FindControl<Button>("ClearSearchEmptyButton");
         Assert.NotNull(search);
-        Assert.NotNull(clear);
         Assert.NotNull(emptyState);
         Assert.NotNull(clearFromEmpty);
+        var clear = search!.ClearButtonControl;
 
-        Assert.False(clear!.IsVisible);
+        Assert.False(clear.IsVisible);
         Assert.False(emptyState!.IsVisible);
 
-        search!.Text = "telescope";
+        search.Text = "telescope";
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(
@@ -867,6 +908,37 @@ public class ShellTests
         Assert.False(shell.ViewModel.IsEmpty);
         Assert.False(clearFromEmpty.IsVisible);
         Assert.False(clear.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Clear_button_appears_only_with_text_and_returns_focus_to_the_field()
+    {
+        using var shell = new ShellHost(
+            isDevelopmentSeed: false,
+            TestData.CreateChannel("Alpha"));
+
+        var search = shell.Window.FindControl<ClearableSearchBox>("ChannelSearchBox");
+        Assert.NotNull(search);
+        var clear = search!.ClearButtonControl;
+
+        Assert.False(clear.IsVisible);
+        Assert.Equal("Clear search", AutomationProperties.GetName(clear));
+
+        search.Input.Focus();
+        search.Text = "alpha";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(search.HasText);
+        Assert.True(clear.IsVisible);
+
+        Assert.True(clear.Focus());
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(search.HasText);
+        Assert.False(clear.IsVisible);
+        Assert.Equal(string.Empty, shell.ViewModel.SearchText);
+        Assert.True(search.Input.IsFocused);
     }
 
     [AvaloniaFact]

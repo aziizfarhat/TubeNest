@@ -184,6 +184,22 @@ public class LocalizationAuditTests
     }
 
     [Fact]
+    public void Every_icon_has_a_localized_label_in_every_language()
+    {
+        var catalogs = LoadCatalogs();
+
+        foreach (var icon in TubeNest.Services.Categories.CategoryIcons.All)
+        {
+            foreach (var catalog in catalogs)
+            {
+                Assert.True(
+                    catalog.Strings.ContainsKey("Category.Icon." + icon.Key),
+                    $"{catalog.Info.Code} is missing 'Category.Icon.{icon.Key}'.");
+            }
+        }
+    }
+
+    [Fact]
     public void Colors_only_live_in_the_token_dictionary()
     {
         var offenders = new List<string>();

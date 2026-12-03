@@ -51,8 +51,9 @@ user profile.
 
 - [x] Models for the library: `Channel`, `ChannelMetadata`, `Category`
 - [x] In-memory `ChannelLibrary` (`ObservableCollection`) with a single-reset `Replace`
-- [x] 20 built-in categories with stable IDs, English/French names and sort order
-- [x] `CategoryCatalog` for ID-based lookup (the 21st sidebar entry is the virtual *Uncategorized*)
+- [x] 35 built-in categories with stable IDs, English/French names and sort order (20 at Phase 2;
+       Pass A appends 15 more)
+- [x] `CategoryCatalog` for ID-based lookup (the final sidebar entry is the virtual *Uncategorized*)
 - [x] Debug-only `DevSeedData`: 16 fictional channels, never compiled into release builds
 - [x] Sidebar: All Channels, Favorites, every category and Uncategorized, each with a live count
 - [x] Sidebar navigation filters the channel set and updates the header and empty state
@@ -227,9 +228,10 @@ catalogs.
       working / invalid key / API not enabled / quota / network / timeout without leaking the key
 - [x] `YouTubeService` behind `IYouTubeService`, with `HttpClient` injected through a factory so no
       test needs the network or a real key; 15 s per-call timeout and cancellation throughout
-- [x] Resolution strategy: `/channel/UC…` → `channels.list?id`, `@handle` →
-      `channels.list?forHandle`, `/user/…` → `channels.list?forUsername`; `/c/…` uses `search.list`
-      only because no cheaper path exists, and the dialog warns that it spends search quota
+- [x] Resolution strategy: `/channel/UC…` → `channels.list?id`; `@handle` →
+      `channels.list?forHandle`; `/user/…`, `/c/…` and bare legacy names try `forHandle`, then
+      `forUsername`, then `search.list`, stopping at the first verified match. The dialog shows a
+      quota warning whenever the chain may reach `search.list` (100 calls/day, separate bucket).
 - [x] `ChannelMetadata` holds the channel ID, name, handle, description, avatar URL, canonical URL
       and retrieval time; adding only fills empty fields, while an explicit refresh imports the live
       name, description, handle and ID without touching notes, category, favorite, order or URL
@@ -251,13 +253,15 @@ catalogs.
       (valid/empty/malformed), every error type, key redaction, refresh import and preservation of
       user-owned fields, avatar cache and duplicate detection by API ID. All HTTP is mocked.
 
-### YouTube API facts (verified 2026-11-30)
+### YouTube API facts (verified 2026-12-02)
 
 | Fact | Verified behaviour |
 |---|---|
 | `channels.list` cost | 1 quota unit; exactly one filter parameter (`id`, `forHandle` or `forUsername`) is accepted per call |
-| `forHandle` format | Accepts the handle with or without a leading `@` |
-| `search.list` cost | 100 calls/day in a **separate** search bucket; other endpoints share 10,000 units/day |
+| `forHandle` format | Accepts the handle with or without a leading `@`; values are percent-encoded before sending so Unicode handles survive |
+| `search.list` cost | 100 calls/day in a **separate** search bucket; each call costs 1, and paging costs another call |
+| Legacy name resolution | No dedicated endpoint exists; TubeNest tries `forHandle`, then `forUsername`, then `search.list`, and accepts a search hit only when the returned handle or custom URL matches the request (case- and accent-insensitive) |
+| Diacritics fallback | If `forHandle` fails for an accented name, TubeNest retries once with combining marks stripped but still verifies the original name before accepting the result; a different channel is never added silently |
 | Avatar thumbnails | Served over HTTPS from `yt3.ggpht.com` / `yt3.googleusercontent.com` |
 | Invalid key | HTTP 400 `INVALID_ARGUMENT`, `details[0].reason = API_KEY_INVALID` |
 | Missing key | HTTP 403 `PERMISSION_DENIED`, `details[0].reason = ACCESS_DENIED` |
@@ -428,10 +432,12 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       independently scrolling category list, then a pinned footer. The footer uses the new
       `SidebarFooterColor`/`SidebarFooterBrush` token (light `#F7F8FA`, dark `#191D26`) and a subtle
       top border, so Settings and About stay reachable while the list scrolls.
-- [x] Two new built-in categories: **Cooking/Cuisine** (`cooking`, icon `pot`, `#E4572E`) and
-      **Tutorials/Tutoriels** (`tutorials`, icon `graduation`, `#F08C00`). There are now **20**
-      built-ins and **21** sidebar entries including Uncategorized. Every built-in now carries a
-      distinct palette color, and `CategoryColors.Palette` grew from 12 to 20 swatches.
+- [x] Two new built-in categories in that pass: **Cooking/Cuisine** (`cooking`, icon `pot`,
+      `#E4572E`) and **Tutorials/Tutoriels** (`tutorials`, icon `graduation`, `#F08C00`). It brought
+      the count to **20** built-ins and **21** sidebar entries including Uncategorized; Pass A adds
+      15 more for a current total of **35** built-ins and **36** sidebar entries. Every built-in
+      carries a distinct palette color, and `CategoryColors.Palette` grew from 12 to 20 swatches in
+      Phase 7 and to 35 in Pass A.
 - [x] Startup migration: built-ins missing from a stored `categories.json` are inserted after the
       last built-in already in `categoryOrder`. Existing built-in and custom order is preserved;
       unmentioned customs still append at the end. A present file that gains entries is backed up
@@ -837,6 +843,62 @@ adds 20 tests: keyboard/focus (10), accessible-name and live-region audits (4), 
 (4) and layout/long-text checks (2). The workflow YAML was parsed locally; the workflow itself
 cannot be run from this machine and will be exercised on the first push.
 
+## Pass A — categories, search, URL and RTL fixes (DONE)
+
+An improvement and bug-fix pass after Phase 9b, without starting Phase 10. It keeps the UI-thread
+rule, token-only colors, localization parity and the contrast/accessibility audits green.
+
+**15 new built-in categories.** Travel, Movies & Series, Design, Mythology, Thriller & Crime, Books &
+Stories, ASMR, Vlogs, Animated Backgrounds, Podcasts, Arts, Magic Tricks, Audiobooks, PC & Consoles,
+and Restoration & Repair bring the total from 20 to **35** built-ins (36 sidebar entries with
+Uncategorized). IDs are stable (`travel`, `movies-series`, …), English/French names ship in both
+catalogs, and sort orders 20–34 append after the existing built-ins. Each has a fitting icon and a
+distinct palette color; `CategoryColors.Palette` now has 35 entries. Startup migration inserts only
+the missing built-ins after the last present built-in, so the user's existing order is preserved.
+Custom categories may still share a built-in display name (kept, never merged), as documented.
+
+**Uncategorized icon.** The virtual filter now shows a folder icon in the sidebar, in every category
+picker and in category section headers, while staying `null`-backed, last and non-reorderable.
+
+**Category search.** A live filter sits above the category list (below All Channels/Favorites). It
+matches the displayed localized name case- and accent-insensitively, keeps the current selection
+even when filtered out, shows a localized "No matching categories" state, and keeps Uncategorized
+only when it matches and always last. While filtering, drag reordering is disabled with a localized
+tooltip; channel drops onto visible categories still work. `Esc` clears the filter when it has focus.
+The filter is transient and never persisted.
+
+**Reusable clearable search.** `ClearableSearchBox` is now used by the channel toolbar, the sidebar
+category filter and the category picker. Its clear button appears only when the field has text, has a
+localized tooltip and automation name, is reachable with Tab and activated with Space/Enter, and
+returns focus to the field after clearing.
+
+**YouTube URL fixes.** `YouTubeUrlParser` now percent-decodes and NFC-normalizes handles and legacy
+names, accepts Unicode in both raw and encoded form, tolerates query strings and trailing tabs, and
+still rejects videos, shorts, live, embeds, playlists, `youtu.be` and non-YouTube hosts. A single
+non-reserved path segment is treated as a legacy custom name using a documented reserved list.
+`YouTubeService` verifies `@handle` with `channels.list?forHandle` (properly encoded); `/user/`,
+`/c/` and legacy names try `forHandle`, then `forUsername`, then `search.list`, stopping at the first
+verified match. An accented handle gets one `forHandle` retry with combining marks stripped, but the
+returned handle/custom URL must still match the original case- and accent-insensitively, so a
+different channel is never added. Duplicates treat raw, percent-encoded, NFC and NFD forms as the
+same URL identity; the real `ChannelId` remains the primary key once the API returns it. Manual add
+works for every accepted form offline and stores a decoded NFC URL. Localized errors distinguish
+unsupported URL type, not found (with an `@handle` / `/channel/UC…` suggestion), quota, network and
+invalid key; the API key is never logged or shown. Official API behavior was re-verified on
+2026-12-02 (see the Phase 5b facts table).
+
+**Right-to-left text.** `TextDirection` implements the browser `dir="auto"` first-strong rule for
+Arabic, Hebrew and neighbouring RTL scripts, ignoring leading spaces, digits, punctuation and emoji.
+Channel names, handles and category names in cards, lists and tooltips, every editor field and the
+lookup preview bind their `FlowDirection`; a `ContentFontFamily` fallback chain covers Arabic glyphs.
+Ellipsis and right alignment are preserved and covered by headless tests.
+
+**Verification (2026-12-02).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **1035 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1028 passed**. The pass
+adds 100 tests covering built-ins, migration/import, category search, the clearable search control,
+URL parsing and resolution (mocked HTTP only), duplicate normalization, localized errors, key
+redaction and RTL rendering.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -856,7 +918,7 @@ cannot be run from this machine and will be exercised on the first push.
 | Client-area title bar | Every window draws one themed title bar through `WindowDecorationsTheme` while Win32 keeps the native frame, resize borders, Snap Layouts and system menu. Modals hide minimize/maximize and keep only close. On platforms without the extension the reusable theme is not instantiated and the OS decorations remain; Linux and macOS are unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row and the three Library buttons wrap, and both are guarded by French headless layout tests. Other languages with even longer labels use the same styles but have no dedicated layout test. |
-| Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. Sidebar search is not implemented yet. |
+| Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. A live filter above the list narrows it by displayed name; filtering is transient, keeps the current selection, and disables drag reordering with an explanatory tooltip until cleared. |
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
 | Windows executable icon only | `logo.ico` sets the Windows `ApplicationIcon`; Linux icon themes and the macOS `.icns` bundle are deferred to Phase 10. |
 | Linux and macOS untested at runtime | CI builds and runs the headless suite on Ubuntu and macOS; the real desktop window, native menus, DPI scaling and screen-reader bridges remain unverified. See `docs/PLATFORMS.md`. |

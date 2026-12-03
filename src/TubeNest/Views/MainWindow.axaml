@@ -23,6 +23,8 @@
                     Command="{Binding SelectCommand}">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding DisplayName}"
+                               FlowDirection="{Binding DisplayNameFlowDirection}"
+                               FontFamily="{DynamicResource ContentFontFamily}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
                     <Border Grid.Column="1" Classes="countPill">
@@ -81,6 +83,8 @@
                             </Panel>
                             <TextBlock Grid.Column="1"
                                        Text="{Binding DisplayName}"
+                                       FlowDirection="{Binding DisplayNameFlowDirection}"
+                                       FontFamily="{DynamicResource ContentFontFamily}"
                                        VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
                             <Border Grid.Column="2" Classes="countPill">
@@ -121,13 +125,20 @@
 
                 <!-- Navigation and the independently scrolling category list -->
                 <Grid Grid.Row="1"
-                      RowDefinitions="Auto,Auto,Auto,*"
+                      RowDefinitions="Auto,Auto,Auto,Auto,*"
                       Margin="14,0,14,0">
 
                     <ItemsControl ItemsSource="{Binding PrimaryNavigation}"
                                   ItemTemplate="{StaticResource NavItemTemplate}" />
 
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="12,18,4,2">
+                    <views:ClearableSearchBox x:Name="CategorySearchBox"
+                                              Grid.Row="1"
+                                              Margin="12,10,8,2"
+                                              Text="{Binding CategorySearchText, Mode=TwoWay}"
+                                              Watermark="{loc:Tr Nav.CategorySearchPlaceholder}"
+                                              TooltipText="{loc:Tr Tooltip.CategorySearch}" />
+
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="12,8,4,2">
                         <TextBlock Classes="eyebrow"
                                    VerticalAlignment="Center"
                                    Text="{loc:Tr Nav.Categories}" />
@@ -172,21 +183,30 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock Grid.Row="2"
+                    <TextBlock Grid.Row="3"
                                Classes="caption"
                                Margin="12,0,8,8"
                                TextTrimming="None"
                                TextWrapping="Wrap"
                                Text="{loc:Tr Category.ReorderHint}" />
 
-                    <ScrollViewer Grid.Row="3"
+                    <ScrollViewer Grid.Row="4"
                                   x:Name="CategoriesScroll"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="CategoriesItems"
-                                      ItemsSource="{Binding Categories}"
-                                      ItemTemplate="{StaticResource CategoryNavItemTemplate}"
-                                      Margin="0,0,4,8" />
+                        <StackPanel>
+                            <TextBlock x:Name="CategorySearchEmptyState"
+                                       Classes="caption"
+                                       Margin="12,6,8,8"
+                                       TextTrimming="None"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding ShowCategorySearchEmptyState}"
+                                       Text="{loc:Tr Nav.CategorySearchNoResults}" />
+                            <ItemsControl x:Name="CategoriesItems"
+                                          ItemsSource="{Binding VisibleCategories}"
+                                          ItemTemplate="{StaticResource CategoryNavItemTemplate}"
+                                          Margin="0,0,4,8" />
+                        </StackPanel>
                     </ScrollViewer>
 
                 </Grid>
@@ -247,27 +267,10 @@
                           MaxWidth="420"
                           HorizontalAlignment="Stretch"
                           VerticalAlignment="Center">
-                        <TextBox x:Name="SearchBox"
-                                 Padding="10,8,36,8"
-                                 Text="{Binding SearchText, Mode=TwoWay}"
-                                 PlaceholderText="{loc:Tr Toolbar.SearchWatermark}"
-                                 ToolTip.Tip="{loc:Tr Tooltip.Search}"
-                                 AutomationProperties.Name="{loc:Tr Toolbar.SearchWatermark}" />
-                        <Button x:Name="ClearSearchButton"
-                                Classes="iconGhost"
-                                Width="26"
-                                Height="26"
-                                Margin="0,0,6,0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding HasSearchText}"
-                                Command="{Binding ClearSearchCommand}"
-                                ToolTip.Tip="{loc:Tr Search.Clear}"
-                                AutomationProperties.Name="{loc:Tr Search.Clear}">
-                            <PathIcon Width="9"
-                                      Height="9"
-                                      Data="M2,2 L10,10 M10,2 L2,10" />
-                        </Button>
+                        <views:ClearableSearchBox x:Name="ChannelSearchBox"
+                                                  Text="{Binding SearchText, Mode=TwoWay}"
+                                                  Watermark="{loc:Tr Toolbar.SearchWatermark}"
+                                                  TooltipText="{loc:Tr Tooltip.Search}" />
                     </Grid>
 
                     <Button x:Name="AddChannelButton"
@@ -501,10 +504,23 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:LibraryRowViewModel">
                                 <StackPanel>
-                                    <TextBlock Classes="eyebrow"
-                                               Margin="0,0,0,10"
-                                               Text="{Binding HeaderText}"
-                                               IsVisible="{Binding IsHeader}" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="7"
+                                                Margin="0,0,0,10"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding IsHeader}">
+                                        <PathIcon Width="13"
+                                                  Height="13"
+                                                  VerticalAlignment="Center"
+                                                  Data="{Binding IconGeometry}"
+                                                  IsVisible="{Binding HasIcon}" />
+                                        <TextBlock Classes="eyebrow"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding IsHeader}"
+                                                   FlowDirection="{Binding HeaderFlowDirection}"
+                                                   FontFamily="{DynamicResource ContentFontFamily}"
+                                                   Text="{Binding HeaderText}" />
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Channels}"
                                                   IsVisible="{Binding HasChannels}">
                                         <ItemsControl.ItemsPanel>
@@ -624,13 +640,24 @@
                                                                         Spacing="3"
                                                                         VerticalAlignment="Bottom"
                                                                         Margin="0,12,0,0">
-                                                                <TextBlock Classes="h2"
+                                                                <TextBlock x:Name="CardNameText"
+                                                                           Classes="h2"
                                                                            MaxLines="2"
                                                                            TextTrimming="CharacterEllipsis"
-                                                                           ToolTip.Tip="{Binding DisplayName}"
-                                                                           Text="{Binding DisplayName}" />
+                                                                           FlowDirection="{Binding DisplayNameFlowDirection}"
+                                                                           FontFamily="{DynamicResource ContentFontFamily}"
+                                                                           Text="{Binding DisplayName}">
+                                                                    <ToolTip.Tip>
+                                                                        <TextBlock Text="{Binding DisplayName}"
+                                                                                   FlowDirection="{Binding #CardNameText.FlowDirection}"
+                                                                                   FontFamily="{DynamicResource ContentFontFamily}"
+                                                                                   TextWrapping="Wrap" />
+                                                                    </ToolTip.Tip>
+                                                                </TextBlock>
                                                                 <TextBlock Classes="caption"
                                                                            TextTrimming="CharacterEllipsis"
+                                                                           FlowDirection="{Binding CategoryNameFlowDirection}"
+                                                                           FontFamily="{DynamicResource ContentFontFamily}"
                                                                            Text="{Binding CategoryName}" />
                                                             </StackPanel>
                                                         </Grid>
@@ -658,10 +685,23 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:LibraryRowViewModel">
                                 <StackPanel>
-                                    <TextBlock Classes="eyebrow"
-                                               Margin="0,0,0,10"
-                                               Text="{Binding HeaderText}"
-                                               IsVisible="{Binding IsHeader}" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="7"
+                                                Margin="0,0,0,10"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding IsHeader}">
+                                        <PathIcon Width="13"
+                                                  Height="13"
+                                                  VerticalAlignment="Center"
+                                                  Data="{Binding IconGeometry}"
+                                                  IsVisible="{Binding HasIcon}" />
+                                        <TextBlock Classes="eyebrow"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding IsHeader}"
+                                                   FlowDirection="{Binding HeaderFlowDirection}"
+                                                   FontFamily="{DynamicResource ContentFontFamily}"
+                                                   Text="{Binding HeaderText}" />
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Channels}"
                                                   IsVisible="{Binding HasChannels}">
                                         <ItemsControl.ItemTemplate>
@@ -712,12 +752,23 @@
                                                                 </Panel>
                                                             </Border>
                                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                                <TextBlock Classes="h2"
+                                                                <TextBlock x:Name="ListNameText"
+                                                                           Classes="h2"
                                                                            TextTrimming="CharacterEllipsis"
-                                                                           ToolTip.Tip="{Binding DisplayName}"
-                                                                           Text="{Binding DisplayName}" />
+                                                                           FlowDirection="{Binding DisplayNameFlowDirection}"
+                                                                           FontFamily="{DynamicResource ContentFontFamily}"
+                                                                           Text="{Binding DisplayName}">
+                                                                    <ToolTip.Tip>
+                                                                        <TextBlock Text="{Binding DisplayName}"
+                                                                                   FlowDirection="{Binding #ListNameText.FlowDirection}"
+                                                                                   FontFamily="{DynamicResource ContentFontFamily}"
+                                                                                   TextWrapping="Wrap" />
+                                                                    </ToolTip.Tip>
+                                                                </TextBlock>
                                                                 <TextBlock Classes="caption"
                                                                            TextTrimming="CharacterEllipsis"
+                                                                           FlowDirection="{Binding CategoryNameFlowDirection}"
+                                                                           FontFamily="{DynamicResource ContentFontFamily}"
                                                                            Text="{Binding CategoryName}" />
                                                             </StackPanel>
                                                             <Button Grid.Column="2"
@@ -747,6 +798,8 @@
                                                                        Classes="caption"
                                                                        MinWidth="120"
                                                                        TextAlignment="Right"
+                                                                       FlowDirection="{Binding HandleFlowDirection}"
+                                                                       FontFamily="{DynamicResource ContentFontFamily}"
                                                                        VerticalAlignment="Center"
                                                                        Text="{Binding Handle}" />
                                                             <Panel Grid.Column="4"

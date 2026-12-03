@@ -67,7 +67,7 @@ public partial class CategoryPicker : UserControl
     public void Open()
     {
         _model.IsOpen = true;
-        Dispatcher.UIThread.Post(() => CategorySearchBox.Focus(), DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => CategorySearchBox.FocusInput(), DispatcherPriority.Input);
     }
 
     public void Close() => _model.IsOpen = false;
@@ -78,7 +78,7 @@ public partial class CategoryPicker : UserControl
     {
         if (_model.IsOpen)
         {
-            CategorySearchBox.Focus();
+            CategorySearchBox.FocusInput();
         }
     }
 

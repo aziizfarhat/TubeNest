@@ -2,6 +2,7 @@ using System.IO.Compression;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
+using TubeNest.Services.Categories;
 using TubeNest.Services.Library;
 using TubeNest.Services.Themes;
 using TubeNest.Services.Channels;
@@ -50,7 +51,7 @@ public class LibraryArchiveExportTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Channels);
-        Assert.Equal(21, result.Categories);
+        Assert.Equal(BuiltInCategories.Create().Count + 1, result.Categories);
         Assert.Equal(1, result.CustomCategories);
         Assert.Equal(1, result.Avatars);
         Assert.Equal(1, result.MissingAvatars);
@@ -73,7 +74,7 @@ public class LibraryArchiveExportTests
         Assert.Equal(LibraryArchiveFormat.CurrentVersion, manifest.FormatVersion);
         Assert.Equal(AppInfo.Version, manifest.AppVersion);
         Assert.Equal(2, manifest.ChannelCount);
-        Assert.Equal(21, manifest.CategoryCount);
+        Assert.Equal(BuiltInCategories.Create().Count + 1, manifest.CategoryCount);
         Assert.Equal(1, manifest.CustomCategoryCount);
         Assert.Equal(1, manifest.AvatarCount);
 

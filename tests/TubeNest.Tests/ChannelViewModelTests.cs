@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
@@ -24,6 +25,57 @@ public class ChannelViewModelTests
 
         Assert.Equal("@alpha", viewModel.Handle);
         Assert.True(viewModel.IsFavorite);
+    }
+
+    [Fact]
+    public void Display_name_and_handle_direction_follow_the_text()
+    {
+        var latin = new ChannelViewModel(TestData.CreateChannel("Deep Field", handle: "@deep"));
+        Assert.Equal(FlowDirection.LeftToRight, latin.DisplayNameFlowDirection);
+        Assert.Equal(FlowDirection.LeftToRight, latin.HandleFlowDirection);
+
+        var arabic = new ChannelViewModel(
+            TestData.CreateChannel("قرية الجدة", handle: "@قريةالجدة"));
+        Assert.Equal(FlowDirection.RightToLeft, arabic.DisplayNameFlowDirection);
+        Assert.Equal(FlowDirection.RightToLeft, arabic.HandleFlowDirection);
+
+        var noHandle = new ChannelViewModel(TestData.CreateChannel("Alpha"));
+        Assert.Equal(FlowDirection.LeftToRight, noHandle.HandleFlowDirection);
+    }
+
+    [Fact]
+    public void Category_direction_follows_the_category_name_and_notifies()
+    {
+        var viewModel = new ChannelViewModel(TestData.CreateChannel("Alpha"));
+        Assert.Equal(FlowDirection.LeftToRight, viewModel.CategoryNameFlowDirection);
+
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        viewModel.CategoryName = "ثقافة";
+
+        Assert.Equal(FlowDirection.RightToLeft, viewModel.CategoryNameFlowDirection);
+        Assert.Contains(nameof(ChannelViewModel.CategoryNameFlowDirection), changed);
+    }
+
+    [Fact]
+    public void Refreshing_text_updates_direction_after_a_metadata_import()
+    {
+        var channel = TestData.CreateChannel("Placeholder");
+        var viewModel = new ChannelViewModel(channel);
+        Assert.Equal(FlowDirection.LeftToRight, viewModel.DisplayNameFlowDirection);
+
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        channel.Name = "قناة";
+        channel.Handle = "@قناة";
+        viewModel.RefreshLocalizedText();
+
+        Assert.Equal(FlowDirection.RightToLeft, viewModel.DisplayNameFlowDirection);
+        Assert.Equal(FlowDirection.RightToLeft, viewModel.HandleFlowDirection);
+        Assert.Contains(nameof(ChannelViewModel.DisplayNameFlowDirection), changed);
+        Assert.Contains(nameof(ChannelViewModel.HandleFlowDirection), changed);
     }
 
     [Theory]

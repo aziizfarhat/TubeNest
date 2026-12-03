@@ -61,6 +61,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [ObservableProperty]
     private string _searchText = string.Empty;
 
+    /// <summary>Sidebar category filter. Transient: never written to settings.</summary>
+    [ObservableProperty]
+    private string _categorySearchText = string.Empty;
+
     [ObservableProperty]
     private bool _isEmpty;
 
@@ -188,6 +192,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     /// <summary>The catalog categories in display order, followed by the virtual Uncategorized filter.</summary>
     public ObservableCollection<NavigationItemViewModel> Categories { get; }
+
+    /// <summary>
+    /// The subset of <see cref="Categories"/> matching the sidebar filter, in the same order.
+    /// <see cref="Categories"/> stays the source of truth for selection, ordering and channel drops.
+    /// </summary>
+    public ObservableCollection<NavigationItemViewModel> VisibleCategories { get; } = new();
+
+    /// <summary>True when the sidebar category filter contains text.</summary>
+    public bool HasCategorySearchText => !string.IsNullOrWhiteSpace(CategorySearchText);
+
+    /// <summary>True while the sidebar category filter narrows the list.</summary>
+    public bool IsCategorySearching => HasCategorySearchText;
+
+    /// <summary>True when the filter hides every category, including Uncategorized.</summary>
+    public bool ShowCategorySearchEmptyState => IsCategorySearching && VisibleCategories.Count == 0;
 
     /// <summary>Channels matching the current navigation filter. Shared by the grid and the list.</summary>
     public ObservableCollection<ChannelViewModel> VisibleChannels { get; }
@@ -454,11 +473,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         var options = OrderedCategories()
             .Select(category => new ChannelCategoryOption(
                 category.Id,
-                category.GetDisplayName(_localization.CurrentLanguage)))
+                category.GetDisplayName(_localization.CurrentLanguage),
+                category.Icon))
             .ToList();
 
         // Uncategorized is always the last choice in every sort mode.
-        options.Add(new ChannelCategoryOption(null, _localization.Get("Nav.Uncategorized")));
+        options.Add(new ChannelCategoryOption(
+            null,
+            _localization.Get("Nav.Uncategorized"),
+            CategoryIcons.UncategorizedKey));
         return options;
     }
 
@@ -491,6 +514,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         OnPropertyChanged(nameof(HasSearchText));
         OnPropertyChanged(nameof(IsSearching));
         RefreshVisibleChannels();
+    }
+
+    partial void OnCategorySearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasCategorySearchText));
+        OnPropertyChanged(nameof(IsCategorySearching));
+        ApplyCategoryFilter();
     }
 
     partial void OnSortOptionChanged(ChannelSortOption value)
@@ -598,10 +628,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     private void UpdateCategoryReorderState()
     {
-        var canReorder = CategorySort == CategorySortOption.Personalized;
-        var tooltip = canReorder
-            ? null
-            : _localization.Get("Tooltip.ReorderCategoryDisabled");
+        var canReorder = CategorySort == CategorySortOption.Personalized && !IsCategorySearching;
+        var tooltip = IsCategorySearching
+            ? _localization.Get("Tooltip.ReorderCategorySearchActive")
+            : canReorder
+                ? null
+                : _localization.Get("Tooltip.ReorderCategoryDisabled");
 
         foreach (var item in Categories)
         {
@@ -891,6 +923,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
                 CanDelete = !category.IsBuiltIn,
                 IsBuiltIn = category.IsBuiltIn,
                 CanReorder = true,
+                IconKey = category.Icon,
                 IconGeometry = geometry,
                 HasIcon = geometry is not null,
                 ColorBrush = brush,
@@ -898,6 +931,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             });
         }
 
+        var uncategorizedGeometry = CategoryVisuals.GetGeometry(CategoryIcons.UncategorizedKey);
         Categories.Add(new NavigationItemViewModel(
             NavigationKind.Category,
             null,
@@ -905,8 +939,30 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             DisplayName = _localization.Get("Nav.Uncategorized"),
             CanReorder = false,
+            IconKey = CategoryIcons.UncategorizedKey,
+            IconGeometry = uncategorizedGeometry,
+            HasIcon = uncategorizedGeometry is not null,
         });
 
+        ApplyCategoryFilter();
+    }
+
+    /// <summary>
+    /// Rebuilds the visible category list from <see cref="Categories"/>. The source collection is
+    /// never reordered or trimmed here, so a filtered-out selection and channel drops stay valid.
+    /// </summary>
+    private void ApplyCategoryFilter()
+    {
+        VisibleCategories.Clear();
+        foreach (var item in Categories)
+        {
+            if (CategoryFilter.Matches(item.DisplayName, CategorySearchText))
+            {
+                VisibleCategories.Add(item);
+            }
+        }
+
+        OnPropertyChanged(nameof(ShowCategorySearchEmptyState));
         UpdateCategoryReorderState();
     }
 
@@ -1091,7 +1147,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
             VisibleGroups.Add(new ChannelGroupViewModel(
                 category.GetDisplayName(_localization.CurrentLanguage),
-                SortSection(bucket)));
+                SortSection(bucket),
+                category.Icon));
         }
 
         // A channel can reference a category that was removed from the catalog (for example a
@@ -1099,14 +1156,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         foreach (var (categoryId, bucket) in categorized
                      .OrderBy(pair => ResolveCategoryName(pair.Key), StringComparer.CurrentCultureIgnoreCase))
         {
-            VisibleGroups.Add(new ChannelGroupViewModel(ResolveCategoryName(categoryId), SortSection(bucket)));
+            VisibleGroups.Add(new ChannelGroupViewModel(
+                ResolveCategoryName(categoryId),
+                SortSection(bucket),
+                CategoryIcons.DefaultKey));
         }
 
         if (uncategorized.Count > 0)
         {
             VisibleGroups.Add(new ChannelGroupViewModel(
                 _localization.Get("Nav.Uncategorized"),
-                SortSection(uncategorized)));
+                SortSection(uncategorized),
+                CategoryIcons.UncategorizedKey,
+                isUncategorized: true));
         }
 
         RebuildRows();
@@ -1138,8 +1200,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             if (group.ShowHeader)
             {
-                GridRows.Add(LibraryRowViewModel.Header(group.Title));
-                ListRows.Add(LibraryRowViewModel.Header(group.Title));
+                GridRows.Add(LibraryRowViewModel.Header(group.Title, group.IconKey));
+                ListRows.Add(LibraryRowViewModel.Header(group.Title, group.IconKey));
             }
 
             for (var index = 0; index < group.Channels.Count; index += columns)
@@ -1270,6 +1332,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         OnPropertyChanged(nameof(SortLabel));
         OnPropertyChanged(nameof(CategorySortTooltip));
         ApplyCategorySort();
+        ApplyCategoryFilter();
         RefreshVisibleChannels();
     }
 

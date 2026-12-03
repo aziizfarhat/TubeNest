@@ -3,8 +3,9 @@ using TubeNest.Models;
 namespace TubeNest.Services.Categories;
 
 /// <summary>
-/// The 20 built-in categories. Their IDs are stable and must never change, because
+/// The 35 built-in categories. Their IDs are stable and must never change, because
 /// channels reference categories by ID only. Custom categories are merged on top.
+/// The last 15 were appended in a later release; existing IDs and order never move.
 /// </summary>
 public static class BuiltInCategories
 {
@@ -28,6 +29,22 @@ public static class BuiltInCategories
     public const string AnimalsId = "animals";
     public const string CookingId = "cooking";
     public const string TutorialsId = "tutorials";
+
+    public const string TravelId = "travel";
+    public const string MoviesSeriesId = "movies-series";
+    public const string DesignId = "design";
+    public const string MythologyId = "mythology";
+    public const string ThrillerCrimeId = "thriller-crime";
+    public const string BooksStoriesId = "books-stories";
+    public const string AsmrId = "asmr";
+    public const string VlogsId = "vlogs";
+    public const string AnimatedBackgroundsId = "animated-backgrounds";
+    public const string PodcastsId = "podcasts";
+    public const string ArtsId = "arts";
+    public const string MagicTricksId = "magic-tricks";
+    public const string AudiobooksId = "audiobooks";
+    public const string PcConsolesId = "pc-consoles";
+    public const string RestorationRepairId = "restoration-repair";
 
     /// <summary>Creates a fresh, ordered copy of the built-in categories.</summary>
     public static IReadOnlyList<Category> Create()
@@ -56,6 +73,23 @@ public static class BuiltInCategories
             Build(AnimalsId, "Animals", "Animaux", 17, "paw", CategoryColors.Palette[12]),
             Build(CookingId, "Cooking", "Cuisine", 18, "pot", CategoryColors.Palette[6]),
             Build(TutorialsId, "Tutorials", "Tutoriels", 19, "graduation", CategoryColors.Palette[14]),
+
+            // Appended in release order after the original 20. Never reorder or reuse an ID.
+            Build(TravelId, "Travel", "Voyages", 20, "plane", CategoryColors.Palette[20]),
+            Build(MoviesSeriesId, "Movies & Series", "Films et séries", 21, "clapper", CategoryColors.Palette[21]),
+            Build(DesignId, "Design", "Design", 22, "pen", CategoryColors.Palette[22]),
+            Build(MythologyId, "Mythology", "Mythologie", 23, "temple", CategoryColors.Palette[23]),
+            Build(ThrillerCrimeId, "Thriller & Crime", "Thriller et crime", 24, "magnifier", CategoryColors.Palette[24]),
+            Build(BooksStoriesId, "Books & Stories", "Livres et histoires", 25, "bookmark", CategoryColors.Palette[25]),
+            Build(AsmrId, "ASMR", "ASMR", 26, "wave", CategoryColors.Palette[26]),
+            Build(VlogsId, "Vlogs", "Vlogs", 27, "camera", CategoryColors.Palette[27]),
+            Build(AnimatedBackgroundsId, "Animated Backgrounds", "Fonds animés", 28, "image", CategoryColors.Palette[28]),
+            Build(PodcastsId, "Podcasts", "Podcasts", 29, "microphone", CategoryColors.Palette[29]),
+            Build(ArtsId, "Arts", "Arts", 30, "palette", CategoryColors.Palette[30]),
+            Build(MagicTricksId, "Magic & Tricks", "Magie et tours", 31, "wand", CategoryColors.Palette[31]),
+            Build(AudiobooksId, "Audiobooks", "Livres audio", 32, "headphones", CategoryColors.Palette[32]),
+            Build(PcConsolesId, "PC & Consoles", "PC et consoles", 33, "monitor", CategoryColors.Palette[33]),
+            Build(RestorationRepairId, "Restoration & Repair", "Restauration et réparation", 34, "wrench", CategoryColors.Palette[34]),
         };
     }
 

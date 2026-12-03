@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace TubeNest.Services.Channels;
 
 /// <summary>Reason a channel URL could not be accepted. Mapped to a localized message by the UI.</summary>
@@ -122,6 +125,73 @@ public static class YouTubeUrlParser
     };
 
     /// <summary>
+    /// Path roots that belong to YouTube itself. A single such segment (for example
+    /// <c>youtube.com/feed</c>) is a site page, never a legacy custom channel name.
+    /// </summary>
+    private static readonly HashSet<string> ReservedSegments = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "watch",
+        "playlist",
+        "shorts",
+        "live",
+        "embed",
+        "v",
+        "e",
+        "feed",
+        "results",
+        "channel",
+        "c",
+        "user",
+        "hashtag",
+        "premium",
+        "account",
+        "gaming",
+        "music",
+        "browse",
+        "trending",
+        "explore",
+        "subscriptions",
+        "history",
+        "library",
+        "upload",
+        "create",
+        "studio",
+        "kids",
+        "signin",
+        "logout",
+        "redirect",
+        "oembed",
+        "attribution_link",
+        "about",
+        "videos",
+        "streams",
+        "community",
+        "channels",
+        "featured",
+        "podcasts",
+        "releases",
+        "t",
+        "yt",
+        "api",
+        "sw.js",
+        "robots.txt",
+        "sitemap.xml",
+        "favicon.ico",
+        "manifest.json",
+        "reporthistory",
+        "paid_memberships",
+        "redeem",
+        "activate",
+        "new",
+        "howyoutubeworks",
+        "creators",
+        "ads",
+        "jobs",
+        "press",
+        "testtube",
+    };
+
+    /// <summary>
     /// Normalizes a user-entered handle to <c>@name</c>, or returns <c>null</c> when it is empty
     /// or invalid. Handles are stored with their leading <c>@</c> and original casing.
     /// </summary>
@@ -138,6 +208,7 @@ public static class YouTubeUrlParser
             trimmed = trimmed[1..];
         }
 
+        trimmed = DecodeAndCompose(trimmed);
         return IsValidName(trimmed) ? "@" + trimmed : null;
     }
 
@@ -253,7 +324,13 @@ public static class YouTubeUrlParser
             return YouTubeUrlParseResult.Fail(YouTubeUrlError.NotYouTube);
         }
 
-        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        // Percent-decoding before dispatch means an encoded reserved root (%77atch) can never be
+        // mistaken for a legacy custom name, and encoded handles/names compare as their real text.
+        var segments = uri.AbsolutePath
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(DecodeAndCompose)
+            .ToArray();
+
         if (segments.Length == 0)
         {
             return YouTubeUrlParseResult.Fail(YouTubeUrlError.Unsupported);
@@ -289,6 +366,18 @@ public static class YouTubeUrlParser
         if (head.Equals("c", StringComparison.OrdinalIgnoreCase))
         {
             return ParseLegacy(segments, "c", YouTubeReferenceKind.CustomName);
+        }
+
+        // A single non-reserved segment is the legacy "custom name" address form, the same
+        // shape as /c/name but without the /c/ prefix (for example youtube.com/gabby16bit).
+        if (!ReservedSegments.Contains(head) && HasOnlyAllowedTab(segments, 1))
+        {
+            return ParseCustomName(head, "");
+        }
+
+        if (segments.Length <= 2 && !ReservedSegments.Contains(head))
+        {
+            return YouTubeUrlParseResult.Fail(YouTubeUrlError.InvalidUserName);
         }
 
         return YouTubeUrlParseResult.Fail(YouTubeUrlError.Unsupported);
@@ -337,6 +426,25 @@ public static class YouTubeUrlParser
             Handle: null));
     }
 
+    private static YouTubeUrlParseResult ParseCustomName(string name, string segmentName)
+    {
+        if (!IsValidName(name))
+        {
+            return YouTubeUrlParseResult.Fail(YouTubeUrlError.InvalidUserName);
+        }
+
+        var path = string.IsNullOrEmpty(segmentName)
+            ? name
+            : segmentName + "/" + name;
+
+        return YouTubeUrlParseResult.Success(new YouTubeChannelReference(
+            YouTubeReferenceKind.CustomName,
+            "https://www.youtube.com/" + path,
+            "https://www.youtube.com/" + path.ToLowerInvariant(),
+            ChannelId: null,
+            Handle: null));
+    }
+
     private static YouTubeUrlParseResult ParseLegacy(
         string[] segments,
         string segmentName,
@@ -374,7 +482,35 @@ public static class YouTubeUrlParser
     private static bool IsValidName(string value) =>
         value.Length is > 0 and <= MaxNameLength &&
         value.All(character =>
-            char.IsAsciiLetterOrDigit(character) || character is '_' or '.' or '-');
+            char.IsLetterOrDigit(character)
+            || character is '_' or '.' or '-'
+            || CharUnicodeInfo.GetUnicodeCategory(character)
+                is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark);
+
+    /// <summary>
+    /// Percent-decodes a path segment and composes it to NFC. Both the encoded and raw forms of
+    /// a handle or legacy name therefore yield the same stored text and duplicate identity.
+    /// </summary>
+    private static string DecodeAndCompose(string value)
+    {
+        if (value.IndexOf('%') >= 0)
+        {
+            try
+            {
+                value = Uri.UnescapeDataString(value);
+            }
+            catch (ArgumentException)
+            {
+                // Leave a malformed escape sequence untouched; validation decides its fate.
+            }
+            catch (UriFormatException)
+            {
+                // Same: an undecodable segment is simply not a valid name.
+            }
+        }
+
+        return value.Normalize(NormalizationForm.FormC);
+    }
 
     private static bool IsValidChannelId(string value)
     {

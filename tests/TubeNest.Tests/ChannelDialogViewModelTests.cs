@@ -71,6 +71,74 @@ public class ChannelDialogViewModelTests
     }
 
     [Fact]
+    public void Editor_field_directions_follow_the_text_and_notify()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.NameFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.UrlFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.HandleFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.DescriptionFlowDirection);
+
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        viewModel.Name = "قرية الجدة";
+        viewModel.Handle = "@قريةالجدة";
+        viewModel.Description = "قناة عربية";
+        viewModel.Url = "https://www.youtube.com/@AstroFécond";
+
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.NameFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.HandleFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.DescriptionFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.UrlFlowDirection);
+        Assert.Contains(nameof(ChannelEditorViewModel.NameFlowDirection), changed);
+        Assert.Contains(nameof(ChannelEditorViewModel.HandleFlowDirection), changed);
+        Assert.Contains(nameof(ChannelEditorViewModel.DescriptionFlowDirection), changed);
+    }
+
+    [Fact]
+    public void Preview_directions_follow_the_preview_text()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+
+        viewModel.PreviewName = "قناة";
+        viewModel.PreviewHandle = "@قناة";
+        viewModel.PreviewDescription = "وصف";
+        viewModel.PreviewUrl = "https://www.youtube.com/@قناة";
+
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.PreviewNameFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.PreviewHandleFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.RightToLeft, viewModel.PreviewDescriptionFlowDirection);
+        Assert.Equal(Avalonia.Media.FlowDirection.LeftToRight, viewModel.PreviewUrlFlowDirection);
+    }
+
+    [Fact]
+    public void Editor_category_options_carry_icons_and_the_folder_for_uncategorized()
+    {
+        var viewModel = new ChannelEditorViewModel(
+            Localization(),
+            BuiltInCategories.Create(),
+            existing: null,
+            (_, _) => Task.FromResult(ChannelSaveResult.Fail(ChannelValidationError.None)));
+
+        Assert.Equal(
+            "flask",
+            viewModel.Categories.Single(option => option.Id == BuiltInCategories.ScienceId).IconKey);
+        Assert.True(viewModel.Categories[^1].IsUncategorized);
+        Assert.Equal(CategoryIcons.UncategorizedKey, viewModel.Categories[^1].IconKey);
+        Assert.True(viewModel.Categories[^1].HasIcon);
+    }
+
+    [Fact]
     public void An_existing_channel_prefills_every_editable_field_and_its_category()
     {
         var localization = Localization();

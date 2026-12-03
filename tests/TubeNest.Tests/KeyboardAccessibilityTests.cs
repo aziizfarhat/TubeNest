@@ -87,14 +87,14 @@ public class KeyboardAccessibilityTests
         Press(shell.Window, Key.F, RawInputModifiers.Control);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(shell.Window.FindControl<TextBox>("SearchBox")!.IsFocused);
+        Assert.True(shell.Window.FindControl<ClearableSearchBox>("ChannelSearchBox")!.Input.IsFocused);
     }
 
     [AvaloniaFact]
     public void Escape_clears_the_search_without_touching_navigation()
     {
         using var shell = new ShellHost(TestData.CreateChannel("Alpha"));
-        var search = shell.Window.FindControl<TextBox>("SearchBox")!;
+        var search = shell.Window.FindControl<ClearableSearchBox>("ChannelSearchBox")!.Input;
         search.Focus();
         shell.ViewModel.SearchText = "alpha";
         Dispatcher.UIThread.RunJobs();
@@ -105,6 +105,25 @@ public class KeyboardAccessibilityTests
 
         Assert.False(shell.ViewModel.HasSearchText);
         Assert.Single(shell.ViewModel.VisibleChannels);
+    }
+
+    [AvaloniaFact]
+    public void Escape_clears_the_focused_sidebar_category_filter()
+    {
+        using var shell = new ShellHost(TestData.CreateChannel("Alpha"));
+        var filter = shell.Window.FindControl<ClearableSearchBox>("CategorySearchBox");
+        Assert.NotNull(filter);
+
+        filter!.Input.Focus();
+        shell.ViewModel.CategorySearchText = "no-such-category";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.ViewModel.HasCategorySearchText);
+
+        Press(shell.Window, Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(shell.ViewModel.HasCategorySearchText);
+        Assert.True(filter.Input.IsFocused);
     }
 
     [AvaloniaFact]

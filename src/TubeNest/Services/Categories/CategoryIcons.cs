@@ -13,6 +13,9 @@ public static class CategoryIcons
 {
     public const string DefaultKey = "tag";
 
+    /// <summary>Icon of the virtual Uncategorized entry: a folder, not a catalog icon.</summary>
+    public const string UncategorizedKey = "folder";
+
     private static readonly CategoryIconDefinition[] Definitions =
     {
         new("tag", "M3,3 H11 L21,13 L13,21 L3,11 Z M7,6 A2,2 0 1 0 7,10 A2,2 0 1 0 7,6 Z"),
@@ -39,6 +42,23 @@ public static class CategoryIcons
         new("folder", "M2,4 H9 L11,7 H22 V20 H2 Z"),
         new("pot", "M4,10 H20 V15 C20,18.3 17.3,21 14,21 H10 C6.7,21 4,18.3 4,15 Z M2.5,10 H4 V13 H2.5 Z M20,10 H21.5 V13 H20 Z M6,8 H18 V10 H6 Z M11,5 H13 V8 H11 Z"),
         new("graduation", "M12,2 L23,8 L12,14 L1,8 Z M5,10.5 L12,14 L19,10.5 V15.5 C19,17.9 15.9,20 12,20 C8.1,20 5,17.9 5,15.5 Z M21,8.5 H22 V14 H21 Z M21.5,14 A1.5,1.5 0 1 0 21.5,17 A1.5,1.5 0 1 0 21.5,14 Z"),
+
+        // Added with the 15 appended built-ins. Keys are stable and stored in categories.json.
+        new("plane", "M2,11 L22,3 L14,21 L10.5,13.5 Z M10.5,13.5 L22,3 L10,12 Z"),
+        new("clapper", "M2,9 H22 V20 H2 Z M2,9 L4,4 H22 L20,9 Z"),
+        new("pen", "M3,17 L14,6 L18,10 L7,21 H3 Z M14,6 L16,4 C17.2,2.8 19,2.8 20.2,4 C21.4,5.2 21.4,7 20.2,8.2 L18,10 Z"),
+        new("temple", "M12,2 L22,8 H2 Z M5,9 H8 V18 H5 Z M10.5,9 H13.5 V18 H10.5 Z M16,9 H19 V18 H16 Z M2,20 H22 V22 H2 Z"),
+        new("magnifier", "M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 Z M10,5 A5,5 0 1 1 10,15 A5,5 0 1 1 10,5 Z M15.5,15.5 L21,21 L19.5,22.5 L14,17 Z"),
+        new("bookmark", "M5,2 H19 V22 L12,17 L5,22 Z"),
+        new("wave", "M3,9 H5 V15 H3 Z M7,6 H9 V18 H7 Z M11,3 H13 V21 H11 Z M15,7 H17 V17 H15 Z M19,10 H21 V14 H19 Z"),
+        new("camera", "M2,7 H15 V17 H2 Z M17,10 L22,7 V17 L17,14 Z M5,10 H12 V14 H5 Z"),
+        new("image", "M2,4 H22 V20 H2 Z M6,16 L9,12 L12,15 L14,13 L18,17 H6 Z M16,9 A1.5,1.5 0 1 0 16,6 A1.5,1.5 0 1 0 16,9 Z"),
+        new("microphone", "M12,2 A3,3 0 0 1 15,5 V12 A3,3 0 0 1 9,12 V5 A3,3 0 0 1 12,2 Z M5,11 H7 V12 A5,5 0 0 0 17,12 V11 H19 V12 A7,7 0 0 1 13,18.9 V22 H11 V18.9 A7,7 0 0 1 5,12 Z"),
+        new("palette", "M12,2 C6.5,2 2,6.5 2,12 C2,17.5 6.5,22 12,22 C13.7,22 15,20.7 15,19 C15,18.2 14.7,17.5 14.2,16.9 C13.7,16.3 13.4,15.6 13.4,14.8 C13.4,13.7 14.3,12.8 15.4,12.8 H18 C20.2,12.8 22,11 22,8.8 C22,5 17.5,2 12,2 Z M6,12 A1.5,1.5 0 1 0 6,9 A1.5,1.5 0 1 0 6,12 Z M9,8 A1.5,1.5 0 1 0 9,5 A1.5,1.5 0 1 0 9,8 Z M14,7 A1.5,1.5 0 1 0 14,4 A1.5,1.5 0 1 0 14,7 Z"),
+        new("wand", "M4,20 L16,8 L18,10 L6,22 Z M15,3 L15.8,5.2 L18,6 L15.8,6.8 L15,9 L14.2,6.8 L12,6 L14.2,5.2 Z M20,10 L20.6,11.7 L22.3,12.3 L20.6,12.9 L20,14.6 L19.4,12.9 L17.7,12.3 L19.4,11.7 Z"),
+        new("headphones", "M12,3 A9,9 0 0 0 3,12 V19 C3,20.7 4.3,22 6,22 H8 V14 H5 V12 A7,7 0 0 1 19,12 V14 H16 V22 H18 C19.7,22 21,20.7 21,19 V12 A9,9 0 0 0 12,3 Z"),
+        new("monitor", "M2,4 H22 V16 H2 Z M4,6 V14 H20 V6 Z M8,18 H16 V20 H8 Z M11,16 H13 V18 H11 Z"),
+        new("wrench", "M14.5,2 C11.5,2 9,4.5 9,7.5 C9,8.3 9.2,9 9.5,9.7 L2,17.2 L4.8,20 L12.3,12.5 C13,12.8 13.7,13 14.5,13 C17.5,13 20,10.5 20,7.5 C20,6.7 19.8,6 19.5,5.3 L16.5,8.3 L14.7,6.5 L17.7,3.5 C17,3.2 16.3,3 15.5,3 Z"),
     };
 
     private static readonly Dictionary<string, CategoryIconDefinition> ByKey =
@@ -78,6 +98,21 @@ public static class CategoryIcons
         BuiltInCategories.AnimalsId => "paw",
         BuiltInCategories.CookingId => "pot",
         BuiltInCategories.TutorialsId => "graduation",
+        BuiltInCategories.TravelId => "plane",
+        BuiltInCategories.MoviesSeriesId => "clapper",
+        BuiltInCategories.DesignId => "pen",
+        BuiltInCategories.MythologyId => "temple",
+        BuiltInCategories.ThrillerCrimeId => "magnifier",
+        BuiltInCategories.BooksStoriesId => "bookmark",
+        BuiltInCategories.AsmrId => "wave",
+        BuiltInCategories.VlogsId => "camera",
+        BuiltInCategories.AnimatedBackgroundsId => "image",
+        BuiltInCategories.PodcastsId => "microphone",
+        BuiltInCategories.ArtsId => "palette",
+        BuiltInCategories.MagicTricksId => "wand",
+        BuiltInCategories.AudiobooksId => "headphones",
+        BuiltInCategories.PcConsolesId => "monitor",
+        BuiltInCategories.RestorationRepairId => "wrench",
         _ => DefaultKey,
     };
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:TubeNest.ViewModels"
+             xmlns:views="using:TubeNest.Views"
              xmlns:loc="using:TubeNest.Helpers"
              x:Class="TubeNest.Views.CategoryPicker">
 
@@ -12,6 +13,8 @@
                 Click="OnToggleClick">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding SelectedDisplayName}"
+                           FlowDirection="{Binding SelectedDisplayNameFlowDirection}"
+                           FontFamily="{DynamicResource ContentFontFamily}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
                 <PathIcon Grid.Column="1"
@@ -37,11 +40,11 @@
                     MinWidth="260"
                     MaxWidth="420">
                 <StackPanel Spacing="6">
-                    <TextBox x:Name="CategorySearchBox"
-                             Text="{Binding FilterText, Mode=TwoWay}"
-                             PlaceholderText="{loc:Tr Channel.CategorySearchPlaceholder}"
-                             AutomationProperties.Name="{loc:Tr Channel.CategorySearchPlaceholder}"
-                             KeyDown="OnSearchKeyDown" />
+                    <views:ClearableSearchBox x:Name="CategorySearchBox"
+                                              Text="{Binding FilterText, Mode=TwoWay}"
+                                              Watermark="{loc:Tr Channel.CategorySearchPlaceholder}"
+                                              TooltipText="{loc:Tr Channel.CategorySearchPlaceholder}"
+                                              KeyDown="OnSearchKeyDown" />
                     <ListBox x:Name="CategoryOptionsList"
                              ItemsSource="{Binding FilteredOptions}"
                              SelectedItem="{Binding HighlightedOption, Mode=TwoWay}"
@@ -50,7 +53,19 @@
                              PointerReleased="OnListPointerReleased">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ChannelCategoryOption">
-                                <TextBlock Text="{Binding Name}" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center">
+                                    <PathIcon Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Data="{Binding IconGeometry}"
+                                              IsVisible="{Binding HasIcon}" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FlowDirection="{Binding NameFlowDirection}"
+                                               FontFamily="{DynamicResource ContentFontFamily}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

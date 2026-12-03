@@ -29,6 +29,24 @@ public static class CategoryColors
         "#364FC7",
         "#862E9C",
         "#5F3DC4",
+
+        // Appended for the 35 built-ins. Every entry stays visually distinct from the rest;
+        // the order above is a stable contract for the built-in color assignments.
+        "#C2410C",
+        "#0E7490",
+        "#7E22CE",
+        "#15803D",
+        "#B45309",
+        "#BE123C",
+        "#4338CA",
+        "#4D7C0F",
+        "#A21CAF",
+        "#0F766E",
+        "#B91C1C",
+        "#6D28D9",
+        "#0369A1",
+        "#854D0E",
+        "#DB2777",
     };
 
     /// <summary>Returns the normalized color, or <c>null</c> when the value is absent or invalid.</summary>

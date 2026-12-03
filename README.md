@@ -28,7 +28,7 @@ and keep everything on your own machine.
 > adding, metadata refresh, and remote avatar caching with your own API key), instant search,
 > filters and sorting with a persisted personalized order, drag-and-drop reordering, and theme
 > and localization polish (custom accent colors, an automated localization audit). A small Phase 7
-> polish pass added two built-in categories (20 in total), a pinned sidebar footer with a localized
+> polish pass added two built-in categories, a pinned sidebar footer with a localized
 > About window, a usable application icon, and aligned card actions. A second polish pass gives every
 > window and dialog a themed client-area title bar with the native Windows frame, resize borders and
 > Snap Layouts intact, distinct modal/form surfaces, a framed Add/Edit channel form, an always-visible
@@ -41,6 +41,12 @@ and keep everything on your own machine.
 > ([docs/QA.md](docs/QA.md)), a bounded rotating log, a global unexpected-error dialog, a
 > cross-platform single-instance guard, virtualized grid and list views for large libraries,
 > lazy avatars with a bounded cache, and integration tests over real temporary profiles.
+> Pass A expands the built-in set from 20 to **35** categories (Travel, Movies & Series, Design,
+> Mythology, Thriller & Crime, Books & Stories, ASMR, Vlogs, Animated Backgrounds, Podcasts, Arts,
+> Magic Tricks, Audiobooks, PC & Consoles, Restoration & Repair), adds a live category filter and a
+> single reusable clearable search box, accepts Unicode and percent-encoded YouTube URLs (including
+> Arabic handles and accented legacy names) with quota-aware resolution, and renders Arabic and
+> Hebrew names, handles and descriptions right-to-left in cards, lists and dialogs.
 > Phase 9b adds full keyboard operation (shortcuts, arrow navigation, context menus and
 > reordering without a mouse), screen-reader names and live regions, WCAG AA contrast checks,
 > non-color state cues, and a cross-platform GitHub Actions pipeline that builds and tests on
@@ -67,7 +73,7 @@ and keep everything on your own machine.
 | Instant language switching (English / French) | Working |
 | Light / dark / system themes from theme resources | Working |
 | Centralized color tokens (no colors in views) | Working |
-| Sidebar navigation: all, favorites, 20 built-in and custom categories, uncategorized | Working |
+| Sidebar navigation: all, favorites, 35 built-in and custom categories, uncategorized | Working |
 | Pinned sidebar footer with Settings and About | Working |
 | Localized About window (version, runtime, links, data folder, diagnostics) | Working |
 | Application logo, window icons and Windows executable icon | Working |
@@ -81,11 +87,15 @@ and keep everything on your own machine.
 | Grid and list views sharing one data source | Working |
 | Single-click channel selection shared by both views | Working |
 | Instant search by name, handle, description and notes | Working |
+| Live sidebar category filter (case- and accent-insensitive, localized empty state) | Working |
+| Reusable clearable search box with a keyboard-accessible clear button | Working |
 | Case- and accent-insensitive search combined with every navigation filter | Working |
 | Sort by personalized order, name, handle, date added or category | Working |
 | Category sections with localized headers and name A–Z inside | Working |
 | Selected sort and grid/list choice restored at startup | Working |
 | Add a channel manually from a YouTube channel URL | Working |
+| Unicode, percent-encoded and legacy YouTube URLs, including Arabic handles | Working |
+| Right-to-left rendering for Arabic and Hebrew names, handles and descriptions | Working |
 | Edit name, URL, handle, category, description and notes | Working |
 | Duplicate detection by channel ID or normalized URL | Working |
 | Delete a channel with confirmation (never touches YouTube) | Working |
@@ -127,7 +137,7 @@ and keep everything on your own machine.
 | Cross-platform single-instance guard (second launch shows a notice) | Working |
 | Virtualized grid and list views for large libraries | Working |
 | Lazy avatars decoded at display size with a bounded cache | Working |
-| Automated test suite (unit + headless UI) | Working, 915 tests (Debug) / 908 (Release) |
+| Automated test suite (unit + headless UI) | Working, 1035 tests (Debug) / 1028 (Release) |
 
 Everything listed as "working" is implemented and covered by tests. Search, filters and sorting
 are fully functional, and the personalized order can be rearranged by drag and drop. Adding and

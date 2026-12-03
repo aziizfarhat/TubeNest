@@ -53,6 +53,8 @@
                     <TextBlock Classes="h2" Text="{loc:Tr Channel.FieldName}" />
                     <TextBox x:Name="ChannelNameBox"
                              Text="{Binding Name, Mode=TwoWay}"
+                             FlowDirection="{Binding NameFlowDirection}"
+                             FontFamily="{DynamicResource ContentFontFamily}"
                              PlaceholderText="{loc:Tr Channel.NamePlaceholder}"
                              AutomationProperties.Name="{loc:Tr Channel.FieldName}" />
                     <TextBlock x:Name="ChannelNameError"
@@ -71,6 +73,8 @@
                                Text="{loc:Tr Channel.UrlHint}" />
                     <TextBox x:Name="ChannelUrlBox"
                              Text="{Binding Url, Mode=TwoWay}"
+                             FlowDirection="{Binding UrlFlowDirection}"
+                             FontFamily="{DynamicResource ContentFontFamily}"
                              PlaceholderText="{loc:Tr Channel.UrlPlaceholder}"
                              AutomationProperties.Name="{loc:Tr Channel.FieldUrl}" />
                     <TextBlock x:Name="ChannelUrlError"
@@ -112,15 +116,25 @@
                             IsVisible="{Binding HasPreview}">
                         <StackPanel Spacing="4">
                             <TextBlock Classes="h2" Text="{Binding PreviewTitle}" />
-                            <TextBlock FontWeight="SemiBold" Text="{Binding PreviewName}" />
-                            <TextBlock Classes="caption" Text="{Binding PreviewHandle}" />
+                            <TextBlock FontWeight="SemiBold"
+                                       Text="{Binding PreviewName}"
+                                       FlowDirection="{Binding PreviewNameFlowDirection}"
+                                       FontFamily="{DynamicResource ContentFontFamily}" />
+                            <TextBlock Classes="caption"
+                                       Text="{Binding PreviewHandle}"
+                                       FlowDirection="{Binding PreviewHandleFlowDirection}"
+                                       FontFamily="{DynamicResource ContentFontFamily}" />
                             <TextBlock Classes="caption"
                                        TextTrimming="CharacterEllipsis"
-                                       Text="{Binding PreviewUrl}" />
+                                       Text="{Binding PreviewUrl}"
+                                       FlowDirection="{Binding PreviewUrlFlowDirection}"
+                                       FontFamily="{DynamicResource ContentFontFamily}" />
                             <TextBlock TextWrapping="Wrap"
                                        MaxHeight="72"
                                        TextTrimming="CharacterEllipsis"
-                                       Text="{Binding PreviewDescription}" />
+                                       Text="{Binding PreviewDescription}"
+                                       FlowDirection="{Binding PreviewDescriptionFlowDirection}"
+                                       FontFamily="{DynamicResource ContentFontFamily}" />
                         </StackPanel>
                     </Border>
 
@@ -140,6 +154,8 @@
                                Text="{loc:Tr Channel.HandleHint}" />
                     <TextBox x:Name="ChannelHandleBox"
                              Text="{Binding Handle, Mode=TwoWay}"
+                             FlowDirection="{Binding HandleFlowDirection}"
+                             FontFamily="{DynamicResource ContentFontFamily}"
                              PlaceholderText="{loc:Tr Channel.HandlePlaceholder}"
                              AutomationProperties.Name="{loc:Tr Channel.FieldHandle}" />
                     <TextBlock x:Name="ChannelHandleError"
@@ -170,6 +186,8 @@
                              TextWrapping="Wrap"
                              Height="72"
                              VerticalContentAlignment="Top"
+                             FlowDirection="{Binding DescriptionFlowDirection}"
+                             FontFamily="{DynamicResource ContentFontFamily}"
                              AutomationProperties.Name="{loc:Tr Channel.FieldDescription}"
                              Text="{Binding Description, Mode=TwoWay}" />
                 </StackPanel>

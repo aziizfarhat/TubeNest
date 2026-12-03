@@ -137,4 +137,98 @@ public class ChannelDuplicateTests
         Assert.Equal(ChannelValidationError.Duplicate, result.Error);
         Assert.Single(context.Library);
     }
+
+    private static Channel ExistingUnicodeHandleChannel()
+    {
+        // A stored channel whose URL is the percent-encoded form, as pasted from a browser.
+        var channel = TestData.CreateChannel("Astro Fécond", handle: "@AstroFécond");
+        channel.Url = "https://www.youtube.com/@AstroF%C3%A9cond";
+        return channel;
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/@AstroF%C3%A9cond")]
+    [InlineData("https://www.youtube.com/@AstroFécond")]
+    [InlineData("https://www.youtube.com/@AstroFe\u0301cond")]
+    [InlineData("https://www.youtube.com/@astrof%C3%A9cond/videos")]
+    public async Task Raw_encoded_and_decomposed_handle_forms_are_the_same_channel(string secondUrl)
+    {
+        using var context = new Context(ExistingUnicodeHandleChannel());
+
+        var parsed = YouTubeUrlParser.Parse(secondUrl);
+        Assert.True(parsed.IsSuccess, $"{secondUrl} was refused with {parsed.Error}");
+
+        var result = await context.Manager.CreateAsync(
+            new ChannelDraft { Name = "Again", Url = secondUrl },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ChannelValidationError.Duplicate, result.Error);
+        Assert.Equal("Astro Fécond", result.ExistingChannelName);
+        Assert.Single(context.Library);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/c/LamaFach%C3%A9", "https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/c/LamaFaché", "https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/c/LamaFache\u0301", "https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/LamaFach%C3%A9", "https://www.youtube.com/LamaFaché")]
+    [InlineData("https://www.youtube.com/LamaFaché/videos", "https://www.youtube.com/LamaFaché")]
+    [InlineData("https://www.youtube.com/LamaFache\u0301", "https://www.youtube.com/LamaFaché")]
+    public async Task Raw_encoded_and_decomposed_legacy_names_are_the_same_channel(
+        string secondUrl,
+        string existingUrl)
+    {
+        var existing = TestData.CreateChannel("Lama Faché");
+        existing.Url = existingUrl;
+
+        using var context = new Context(existing);
+
+        var parsed = YouTubeUrlParser.Parse(secondUrl);
+        Assert.True(parsed.IsSuccess, $"{secondUrl} was refused with {parsed.Error}");
+
+        var result = await context.Manager.CreateAsync(
+            new ChannelDraft { Name = "Again", Url = secondUrl },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ChannelValidationError.Duplicate, result.Error);
+        Assert.Equal("Lama Faché", result.ExistingChannelName);
+        Assert.Single(context.Library);
+    }
+
+    [Fact]
+    public async Task A_new_channel_stores_a_percent_decoded_nfc_url()
+    {
+        using var context = new Context(TestData.CreateChannel("Placeholder"));
+
+        var result = await context.Manager.CreateAsync(
+            new ChannelDraft
+            {
+                Name = "Astro Fécond",
+                Url = "https://www.youtube.com/@AstroF%C3%A9cond",
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("https://www.youtube.com/@AstroFécond", result.Channel!.Url);
+        Assert.Equal(
+            "https://www.youtube.com/@AstroFécond",
+            result.Channel.Url.Normalize(System.Text.NormalizationForm.FormC));
+    }
+
+    [Fact]
+    public async Task A_new_legacy_channel_stores_a_percent_decoded_nfc_url()
+    {
+        using var context = new Context(TestData.CreateChannel("Placeholder"));
+
+        var result = await context.Manager.CreateAsync(
+            new ChannelDraft
+            {
+                Name = "Lama Faché",
+                Url = "https://www.youtube.com/c/LamaFach%C3%A9",
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("https://www.youtube.com/c/LamaFaché", result.Channel!.Url);
+    }
 }

@@ -90,6 +90,54 @@ public class CategoryCatalogFactoryTests
     }
 
     [Fact]
+    public void A_previous_version_document_gains_the_new_built_ins_after_the_last_built_in()
+    {
+        var current = BuiltInCategories.Create();
+        var original = current.Take(20).ToArray();
+        var custom = Custom("custom-after", "After");
+        var storedOrder = original.Select(category => category.Id)
+            .Append(custom.Id)
+            .ToArray();
+
+        var result = CategoryCatalogFactory.Create(
+            current,
+            DocumentWithOrder(storedOrder, custom));
+
+        Assert.True(result.Repaired);
+
+        var ids = result.Catalog.Categories.Select(category => category.Id).ToArray();
+        var expected = original.Select(category => category.Id)
+            .Concat(current.Skip(20).Select(category => category.Id))
+            .Append(custom.Id)
+            .ToArray();
+
+        Assert.Equal(expected, ids);
+        Assert.Equal(Enumerable.Range(0, 36), result.Catalog.Categories.Select(category => category.SortOrder));
+    }
+
+    [Fact]
+    public void A_previous_version_document_reports_new_built_ins_without_moving_existing_custom_order()
+    {
+        var current = BuiltInCategories.Create();
+        var original = current.Take(20).ToArray();
+        var first = Custom("custom-first", "First");
+        var second = Custom("custom-second", "Second");
+        var storedOrder = new[] { first.Id }
+            .Concat(original.Select(category => category.Id))
+            .Append(second.Id)
+            .ToArray();
+
+        var result = CategoryCatalogFactory.Create(
+            current,
+            DocumentWithOrder(storedOrder, first, second));
+
+        var ids = result.Catalog.Categories.Select(category => category.Id).ToArray();
+        Assert.Equal(first.Id, ids[0]);
+        Assert.Equal(second.Id, ids[^1]);
+        Assert.Equal(current.Skip(20).Select(category => category.Id), ids.Skip(21).Take(15));
+    }
+
+    [Fact]
     public void Unusable_custom_entries_are_dropped_and_repaired()
     {
         var builtIns = BuiltInCategories.Create();

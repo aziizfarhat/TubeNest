@@ -79,7 +79,7 @@ public class LayoutRefinementTests
 
     private static void AssertMinimumSize(Window window)
     {
-        var search = window.FindControl<TextBox>("SearchBox");
+        var search = window.FindControl<ClearableSearchBox>("ChannelSearchBox");
         var addChannel = window.FindControl<Button>("AddChannelButton");
         var addCategory = window.FindControl<Button>("AddCategoryButton");
         var settings = window.FindControl<Button>("SettingsButton");

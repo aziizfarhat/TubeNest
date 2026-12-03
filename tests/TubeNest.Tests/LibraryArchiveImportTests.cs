@@ -235,6 +235,43 @@ public class LibraryArchiveImportTests
     }
 
     [Fact]
+    public async Task An_archive_from_a_previous_version_without_the_new_built_ins_still_imports()
+    {
+        using var harness = new LibraryTestHarness();
+        var channel = LibraryArchiveTestSupport.Channel(
+            "Old channel",
+            categoryId: BuiltInCategories.GamingId);
+
+        // The archive predates the 15 appended built-ins: its stored order contains only the
+        // original 20. Import must keep working and the current catalog must fill the gap.
+        var previousVersion = new TubeNest.Persistence.CategoryDocument
+        {
+            CategoryOrder = BuiltInCategories.Create()
+                .Take(20)
+                .Select(category => category.Id)
+                .ToList(),
+        };
+
+        var path = LibraryArchiveTestSupport.WriteArchive(
+            harness.ArchivePath(),
+            new[] { channel },
+            previousVersion);
+
+        using var package = await harness.Reader.ReadAsync(
+            path,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var plan = harness.Planner.Plan(package, Options());
+
+        Assert.Equal(BuiltInCategories.GamingId, Assert.Single(plan.FinalChannels).CategoryId);
+        Assert.Equal(0, plan.UnknownCategoryReferences);
+        Assert.DoesNotContain(
+            plan.Warnings,
+            warning => warning.Code == LibraryArchiveWarningCode.UnknownBuiltInCategory);
+        Assert.Equal(35, plan.FinalCategories.Count(category => category.IsBuiltIn));
+    }
+
+    [Fact]
     public async Task New_channels_are_appended_after_the_current_rank_in_archive_order()
     {
         var existingA = LibraryArchiveTestSupport.Channel("Existing A", sortOrder: 0);

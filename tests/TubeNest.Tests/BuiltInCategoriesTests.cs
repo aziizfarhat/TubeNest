@@ -4,12 +4,35 @@ namespace TubeNest.Tests;
 
 public class BuiltInCategoriesTests
 {
+    /// <summary>
+    /// The appended built-ins, in shipping order. Their IDs are a stable contract: channels
+    /// reference categories by ID only, so neither the ID nor the order may ever change.
+    /// </summary>
+    public static readonly (string Id, string English, string French, string Icon)[] ExpectedNewBuiltIns =
+    {
+        (BuiltInCategories.TravelId, "Travel", "Voyages", "plane"),
+        (BuiltInCategories.MoviesSeriesId, "Movies & Series", "Films et séries", "clapper"),
+        (BuiltInCategories.DesignId, "Design", "Design", "pen"),
+        (BuiltInCategories.MythologyId, "Mythology", "Mythologie", "temple"),
+        (BuiltInCategories.ThrillerCrimeId, "Thriller & Crime", "Thriller et crime", "magnifier"),
+        (BuiltInCategories.BooksStoriesId, "Books & Stories", "Livres et histoires", "bookmark"),
+        (BuiltInCategories.AsmrId, "ASMR", "ASMR", "wave"),
+        (BuiltInCategories.VlogsId, "Vlogs", "Vlogs", "camera"),
+        (BuiltInCategories.AnimatedBackgroundsId, "Animated Backgrounds", "Fonds animés", "image"),
+        (BuiltInCategories.PodcastsId, "Podcasts", "Podcasts", "microphone"),
+        (BuiltInCategories.ArtsId, "Arts", "Arts", "palette"),
+        (BuiltInCategories.MagicTricksId, "Magic & Tricks", "Magie et tours", "wand"),
+        (BuiltInCategories.AudiobooksId, "Audiobooks", "Livres audio", "headphones"),
+        (BuiltInCategories.PcConsolesId, "PC & Consoles", "PC et consoles", "monitor"),
+        (BuiltInCategories.RestorationRepairId, "Restoration & Repair", "Restauration et réparation", "wrench"),
+    };
+
     [Fact]
-    public void Provides_the_twenty_built_in_categories()
+    public void Provides_the_thirty_five_built_in_categories()
     {
         var categories = BuiltInCategories.Create();
 
-        Assert.Equal(20, categories.Count);
+        Assert.Equal(35, categories.Count);
         Assert.All(categories, category => Assert.True(category.IsBuiltIn));
     }
 
@@ -30,6 +53,32 @@ public class BuiltInCategoriesTests
     }
 
     [Fact]
+    public void The_new_built_ins_have_stable_ids_and_localized_names()
+    {
+        var categories = BuiltInCategories.Create();
+
+        foreach (var (id, english, french, icon) in ExpectedNewBuiltIns)
+        {
+            var category = categories.Single(candidate => candidate.Id == id);
+            Assert.True(category.IsBuiltIn, id);
+            Assert.Equal(english, category.GetDisplayName("en"));
+            Assert.Equal(french, category.GetDisplayName("fr"));
+            Assert.Equal(icon, category.Icon);
+        }
+    }
+
+    [Fact]
+    public void New_built_ins_are_appended_after_the_original_twenty()
+    {
+        var categories = BuiltInCategories.Create();
+
+        var expectedOrder = ExpectedNewBuiltIns.Select(item => item.Id).ToArray();
+        Assert.Equal(expectedOrder, categories.Skip(20).Select(category => category.Id).ToArray());
+        Assert.Equal(Enumerable.Range(20, 15), categories.Skip(20).Select(category => category.SortOrder));
+        Assert.Equal(Enumerable.Range(0, 35), categories.Select(category => category.SortOrder));
+    }
+
+    [Fact]
     public void Every_built_in_has_a_known_icon_and_a_distinct_palette_color()
     {
         var categories = BuiltInCategories.Create();
@@ -39,6 +88,17 @@ public class BuiltInCategoriesTests
         Assert.Equal(
             categories.Count,
             categories.Select(category => category.Color).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public void Every_built_in_color_comes_from_the_shared_palette()
+    {
+        var palette = CategoryColors.Palette.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var category in BuiltInCategories.Create())
+        {
+            Assert.Contains(category.Color!, palette);
+        }
     }
 
     [Fact]

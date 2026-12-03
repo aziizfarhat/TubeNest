@@ -27,6 +27,10 @@ public sealed partial class CategoryPickerModel : ObservableObject
 
     public string SelectedDisplayName => SelectedOption?.Name ?? string.Empty;
 
+    /// <summary>Layout direction of the selected category, which may be an Arabic custom name.</summary>
+    public Avalonia.Media.FlowDirection SelectedDisplayNameFlowDirection =>
+        Helpers.TextDirection.FlowDirectionFor(SelectedDisplayName);
+
     public bool HasNoResults => FilteredOptions.Count == 0;
 
     partial void OnFilterTextChanged(string value) => Rebuild();
@@ -34,6 +38,7 @@ public sealed partial class CategoryPickerModel : ObservableObject
     partial void OnSelectedOptionChanged(ChannelCategoryOption? value)
     {
         OnPropertyChanged(nameof(SelectedDisplayName));
+        OnPropertyChanged(nameof(SelectedDisplayNameFlowDirection));
         HighlightSelected();
     }
 

@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
@@ -70,28 +72,143 @@ public sealed class YouTubeService : IYouTubeService
                 "This URL is not a supported YouTube channel address.");
         }
 
-        var query = YouTubeResolutionStrategy.BuildQuery(parsed.Channel!);
-        if (query is null)
+        var reference = parsed.Channel!;
+        var queries = YouTubeResolutionStrategy.BuildQueries(reference);
+        if (queries.Count == 0)
         {
             throw new YouTubeApiException(
                 YouTubeApiFailure.UnsupportedUrl,
                 "This URL cannot be resolved through the YouTube API.");
         }
 
-        var requestUri = BuildRequestUri(query);
-        var client = _clientFactory();
-
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         linked.CancelAfter(_timeout);
 
+        var requestedName = reference.RequestName;
+
+        foreach (var query in queries)
+        {
+            if (query.ForHandle is not null && requestedName is not null)
+            {
+                var metadata = await TryQueryAsync(query, key, linked.Token, cancellationToken)
+                    .ConfigureAwait(false);
+                if (metadata is not null && MatchesRequestedName(metadata, requestedName))
+                {
+                    return metadata;
+                }
+
+                // A handle with diacritics may be stored without them. Retry once with the marks
+                // removed, but still verify the answer against the original name; an unrelated
+                // channel must never be added silently.
+                var stripped = StripDiacritics(requestedName);
+                if (!string.Equals(stripped, requestedName, StringComparison.Ordinal))
+                {
+                    var retry = new YouTubeChannelQuery(null, stripped, null, null);
+                    var retried = await TryQueryAsync(retry, key, linked.Token, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (retried is not null && MatchesRequestedName(retried, requestedName))
+                    {
+                        return retried;
+                    }
+                }
+
+                continue;
+            }
+
+            var resolved = await TryQueryAsync(query, key, linked.Token, cancellationToken)
+                .ConfigureAwait(false);
+            if (resolved is null)
+            {
+                continue;
+            }
+
+            // search.list is broad; only accept a hit whose custom URL or handle matches the
+            // requested name. Otherwise a common name could resolve to a different channel.
+            if (query.UsesSearch &&
+                requestedName is not null &&
+                !MatchesRequestedName(resolved, requestedName))
+            {
+                continue;
+            }
+
+            return resolved;
+        }
+
+        throw new YouTubeApiException(
+            YouTubeApiFailure.ChannelNotFound,
+            "No matching channel was found on YouTube.");
+    }
+
+    /// <summary>
+    /// Runs one lookup. Returns <c>null</c> when the API answered successfully but no channel
+    /// matched, so the caller can try the next (possibly costlier) strategy. Real failures such
+    /// as quota, invalid key, timeout and network errors propagate immediately.
+    /// </summary>
+    private async Task<ChannelMetadata?> TryQueryAsync(
+        YouTubeChannelQuery query,
+        string key,
+        CancellationToken timeoutToken,
+        CancellationToken cancellationToken)
+    {
+        var client = _clientFactory();
+        var json = await SendAsync(client, BuildRequestUri(query), key, timeoutToken, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (query.UsesSearch)
+        {
+            // search.list returns channel IDs; resolve the ID with a second, cheap channels.list call.
+            var searchOutcome = YouTubeResponseParser.ParseSearchChannelId(json, out var channelId);
+            if (searchOutcome == YouTubeParseOutcome.Malformed)
+            {
+                AppLog.ApiFailed("youtube", "unexpected response");
+                throw new YouTubeApiException(
+                    YouTubeApiFailure.UnexpectedResponse,
+                    "The YouTube API returned an unexpected response.");
+            }
+
+            if (channelId is null)
+            {
+                return null;
+            }
+
+            var byId = new YouTubeChannelQuery(channelId, null, null, null);
+            json = await SendAsync(
+                _clientFactory(),
+                BuildRequestUri(byId),
+                key,
+                timeoutToken,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var outcome = YouTubeResponseParser.ParseChannel(json, out var metadata);
+        if (outcome == YouTubeParseOutcome.Malformed)
+        {
+            AppLog.ApiFailed("youtube", "unexpected response");
+            throw new YouTubeApiException(
+                YouTubeApiFailure.UnexpectedResponse,
+                "The YouTube API returned an unexpected response.");
+        }
+
+        return metadata;
+    }
+
+    /// <summary>Sends one API request and returns its body, mapping transport failures.</summary>
+    private async Task<string> SendAsync(
+        HttpClient client,
+        string requestUri,
+        string key,
+        CancellationToken timeoutToken,
+        CancellationToken cancellationToken)
+    {
         HttpResponseMessage response;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
             request.Headers.TryAddWithoutValidation("x-goog-api-key", key);
-            response = await client.SendAsync(request, linked.Token).ConfigureAwait(false);
+            response = await client.SendAsync(request, timeoutToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && linked.IsCancellationRequested)
+        catch (OperationCanceledException) when (
+            timeoutToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             AppLog.ApiFailed("youtube", "timeout");
             throw new YouTubeApiException(YouTubeApiFailure.Timeout, "The YouTube API request timed out.");
@@ -112,50 +229,71 @@ public sealed class YouTubeService : IYouTubeService
             throw new YouTubeApiException(failure, Describe(failure));
         }
 
-        var json = await response.Content.ReadAsStringAsync(linked.Token).ConfigureAwait(false);
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+    }
 
-        ChannelMetadata? metadata;
-        if (query.UsesSearch)
+    /// <summary>
+    /// True when the resolved channel's handle or custom URL names the requested channel after
+    /// case and accent normalization. Never used for channel-ID lookups.
+    /// </summary>
+    internal static bool MatchesRequestedName(ChannelMetadata metadata, string requested)
+    {
+        var target = NormalizeForComparison(requested);
+        if (target.Length == 0)
         {
-            // search.list returns channel IDs; resolve the ID with a second, cheap channels.list call.
-            var outcome = YouTubeResponseParser.ParseSearchChannelId(json, out var channelId);
-            if (outcome == YouTubeParseOutcome.Malformed)
-            {
-                AppLog.ApiFailed("youtube", "unexpected response");
-                throw new YouTubeApiException(
-                    YouTubeApiFailure.UnexpectedResponse,
-                    "The YouTube API returned an unexpected response.");
-            }
-
-            if (channelId is null)
-            {
-                throw new YouTubeApiException(
-                    YouTubeApiFailure.ChannelNotFound,
-                    "No matching channel was found on YouTube.");
-            }
-
-            metadata = await ResolveByIdAsync(channelId, key, linked.Token).ConfigureAwait(false);
-        }
-        else
-        {
-            var outcome = YouTubeResponseParser.ParseChannel(json, out metadata);
-            if (outcome == YouTubeParseOutcome.Malformed)
-            {
-                AppLog.ApiFailed("youtube", "unexpected response");
-                throw new YouTubeApiException(
-                    YouTubeApiFailure.UnexpectedResponse,
-                    "The YouTube API returned an unexpected response.");
-            }
-
-            if (metadata is null)
-            {
-                throw new YouTubeApiException(
-                    YouTubeApiFailure.ChannelNotFound,
-                    "No matching channel was found on YouTube.");
-            }
+            return false;
         }
 
-        return metadata;
+        if (metadata.Handle is { } handle &&
+            string.Equals(NormalizeForComparison(handle), target, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(metadata.CanonicalUrl))
+        {
+            return false;
+        }
+
+        var path = metadata.CanonicalUrl.TrimEnd('/');
+        var lastSegment = path[(path.LastIndexOf('/') + 1)..];
+        return lastSegment.Length > 0 &&
+               string.Equals(NormalizeForComparison(lastSegment), target, StringComparison.Ordinal);
+    }
+
+    /// <summary>Lower-cases and removes combining marks so encoded/raw/NFC/NFD names compare equal.</summary>
+    internal static string NormalizeForComparison(string value)
+    {
+        var trimmed = value.Trim().TrimStart('@');
+        var decomposed = trimmed.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            builder.Append(char.ToLowerInvariant(character));
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>Removes combining marks while preserving case, for the one diacritics retry.</summary>
+    internal static string StripDiacritics(string value)
+    {
+        var decomposed = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     /// <inheritdoc/>
@@ -204,58 +342,6 @@ public sealed class YouTubeService : IYouTubeService
         }
 
         return true;
-    }
-
-    /// <summary>Second-pass resolution by channel ID after a search.list hit.</summary>
-    private async Task<ChannelMetadata> ResolveByIdAsync(
-        string channelId,
-        string key,
-        CancellationToken cancellationToken)
-    {
-        var requestUri = $"channels?part=snippet&id={Uri.EscapeDataString(channelId)}";
-        var client = _clientFactory();
-
-        HttpResponseMessage response;
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
-            request.Headers.TryAddWithoutValidation("x-goog-api-key", key);
-            response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            AppLog.ApiFailed("youtube", "timeout");
-            throw new YouTubeApiException(YouTubeApiFailure.Timeout, "The YouTube API request timed out.");
-        }
-        catch (HttpRequestException)
-        {
-            AppLog.ApiFailed("youtube", "network failure");
-            throw new YouTubeApiException(
-                YouTubeApiFailure.NetworkFailure,
-                "Could not reach the YouTube API. Check your internet connection.");
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            var failure = YouTubeApiErrors.Classify(response, body);
-            AppLog.ApiFailed("youtube", failure.ToString(), (int)response.StatusCode);
-            throw new YouTubeApiException(failure, Describe(failure));
-        }
-
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var outcome = YouTubeResponseParser.ParseChannel(json, out var metadata);
-        if (outcome == YouTubeParseOutcome.Malformed)
-        {
-            AppLog.ApiFailed("youtube", "unexpected response");
-            throw new YouTubeApiException(
-                YouTubeApiFailure.UnexpectedResponse,
-                "The YouTube API returned an unexpected response.");
-        }
-
-        return metadata ?? throw new YouTubeApiException(
-            YouTubeApiFailure.ChannelNotFound,
-            "No matching channel was found on YouTube.");
     }
 
     /// <summary>Builds the relative request URI for a resolution query.</summary>

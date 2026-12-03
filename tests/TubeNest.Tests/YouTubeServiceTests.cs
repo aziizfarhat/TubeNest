@@ -155,7 +155,7 @@ public class YouTubeServiceTests
     }
 
     [Fact]
-    public void Strategy_uses_search_only_for_custom_name_urls()
+    public void Strategy_tries_forHandle_then_forUsername_then_search_for_custom_names()
     {
         var reference = new YouTubeChannelReference(
             YouTubeReferenceKind.CustomName,
@@ -164,10 +164,47 @@ public class YouTubeServiceTests
             null,
             null);
 
-        var query = YouTubeResolutionStrategy.BuildQuery(reference)!;
+        var queries = YouTubeResolutionStrategy.BuildQueries(reference);
 
-        Assert.True(query.UsesSearch);
-        Assert.True(query.SearchQuery == "CustomName");
+        Assert.Equal(3, queries.Count);
+        Assert.Equal("CustomName", queries[0].ForHandle);
+        Assert.Equal("CustomName", queries[1].ForUsername);
+        Assert.True(queries[2].UsesSearch);
+        Assert.Equal("CustomName", queries[2].SearchQuery);
+    }
+
+    [Fact]
+    public void Strategy_keeps_handle_urls_to_a_single_cheap_lookup()
+    {
+        var reference = new YouTubeChannelReference(
+            YouTubeReferenceKind.Handle,
+            "https://www.youtube.com/@AstroFécond",
+            "https://www.youtube.com/@astrofécond",
+            null,
+            "@AstroFécond");
+
+        var queries = YouTubeResolutionStrategy.BuildQueries(reference);
+
+        Assert.Single(queries);
+        Assert.Equal("AstroFécond", queries[0].ForHandle);
+        Assert.False(queries[0].UsesSearch);
+    }
+
+    [Fact]
+    public void Strategy_tries_forUsername_then_search_for_user_urls()
+    {
+        var reference = new YouTubeChannelReference(
+            YouTubeReferenceKind.User,
+            "https://www.youtube.com/user/OldName",
+            "https://www.youtube.com/user/oldname",
+            null,
+            null);
+
+        var queries = YouTubeResolutionStrategy.BuildQueries(reference);
+
+        Assert.Equal(2, queries.Count);
+        Assert.Equal("OldName", queries[0].ForUsername);
+        Assert.True(queries[1].UsesSearch);
     }
 
     [Fact]
@@ -344,7 +381,7 @@ public class YouTubeServiceTests
         var handler = Respond(req =>
         {
             sentUri = req.RequestUri!.ToString();
-            return JsonResponse(HttpStatusCode.OK, ChannelsListResponse("UChandle", "Handle Channel"));
+            return JsonResponse(HttpStatusCode.OK, ChannelsListResponse("UChandle", "Handle Channel", "@SomeHandle"));
         });
 
         var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
@@ -376,25 +413,21 @@ public class YouTubeServiceTests
     }
 
     [Fact]
-    public async Task Service_resolves_custom_name_via_search_then_channels()
+    public async Task Service_tries_forHandle_then_forUsername_then_search_for_a_custom_name()
     {
-        var requests = 0;
-        string? firstUri = null;
-        string? secondUri = null;
+        var uris = new List<string>();
         var handler = Respond(req =>
         {
-            requests++;
-            if (requests == 1)
+            uris.Add(req.RequestUri!.ToString());
+            return uris.Count switch
             {
-                firstUri = req.RequestUri!.ToString();
-                // search.list returns a channel ID
-                return JsonResponse(HttpStatusCode.OK,
-                    "{\"items\":[{\"id\":{\"channelId\":\"UCfromsearch\"}}]}");
-            }
-
-            secondUri = req.RequestUri!.ToString();
-            // second call: channels.list for the ID
-            return JsonResponse(HttpStatusCode.OK, ChannelsListResponse("UCfromsearch", "Custom Channel"));
+                1 => JsonResponse(HttpStatusCode.OK, "{\"items\": []}"),
+                2 => JsonResponse(HttpStatusCode.OK, "{\"items\": []}"),
+                3 => JsonResponse(HttpStatusCode.OK,
+                    "{\"items\":[{\"id\":{\"channelId\":\"UCfromsearch\"}}]}"),
+                _ => JsonResponse(HttpStatusCode.OK,
+                    ChannelsListResponse("UCfromsearch", "Custom Channel", "@CustomName")),
+            };
         });
 
         var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
@@ -403,13 +436,126 @@ public class YouTubeServiceTests
 
         var result = await service.ResolveChannelAsync("https://www.youtube.com/c/CustomName");
 
-        Assert.Equal(2, requests);
-        Assert.NotNull(firstUri);
-        Assert.Contains("search?part=snippet&type=channel&maxResults=1&q=CustomName", firstUri!);
-        Assert.NotNull(secondUri);
-        Assert.Contains("channels?part=snippet&id=UCfromsearch", secondUri!);
+        Assert.Equal(4, uris.Count);
+        Assert.Contains("forHandle=CustomName", uris[0]);
+        Assert.Contains("forUsername=CustomName", uris[1]);
+        Assert.Contains("search?part=snippet&type=channel&maxResults=1&q=CustomName", uris[2]);
+        Assert.Contains("channels?part=snippet&id=UCfromsearch", uris[3]);
         Assert.Equal("UCfromsearch", result.ChannelId);
         Assert.Equal("Custom Channel", result.Name);
+    }
+
+    [Fact]
+    public async Task Service_stops_at_forHandle_without_spending_the_search_quota()
+    {
+        var uris = new List<string>();
+        var handler = Respond(req =>
+        {
+            uris.Add(req.RequestUri!.ToString());
+            return JsonResponse(HttpStatusCode.OK,
+                ChannelsListResponse("UChandle", "Handle Channel", "@gabby16bit"));
+        });
+
+        var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
+        await secrets.SaveAsync(WithKey("k"));
+        var service = CreateService(handler, secrets);
+
+        var result = await service.ResolveChannelAsync("https://www.youtube.com/gabby16bit");
+
+        Assert.Single(uris);
+        Assert.Contains("forHandle=gabby16bit", uris[0]);
+        Assert.Equal("UChandle", result.ChannelId);
+    }
+
+    [Fact]
+    public async Task Service_retries_forHandle_without_diacritics_and_accepts_an_accent_insensitive_match()
+    {
+        var queries = new List<string>();
+        var handler = Respond(req =>
+        {
+            queries.Add(req.RequestUri!.Query);
+            return queries.Count == 1
+                ? JsonResponse(HttpStatusCode.OK, "{\"items\": []}")
+                : JsonResponse(HttpStatusCode.OK,
+                    ChannelsListResponse("UCastro", "Astro", "@AstroFecond"));
+        });
+
+        var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
+        await secrets.SaveAsync(WithKey("k"));
+        var service = CreateService(handler, secrets);
+
+        var result = await service.ResolveChannelAsync("https://www.youtube.com/@AstroFécond");
+
+        Assert.Equal(2, queries.Count);
+        Assert.Contains("forHandle=AstroF%C3%A9cond", queries[0]);
+        Assert.Contains("forHandle=AstroFecond", queries[1]);
+        Assert.Equal("UCastro", result.ChannelId);
+    }
+
+    [Fact]
+    public async Task Service_rejects_a_forHandle_result_for_a_different_channel()
+    {
+        // A diacritics retry must never silently attach another channel.
+        var handler = Respond(req =>
+        {
+            var uri = req.RequestUri!.ToString();
+            return uri.Contains("AstroFecond", StringComparison.Ordinal)
+                ? JsonResponse(HttpStatusCode.OK, "{\"items\": []}")
+                : JsonResponse(HttpStatusCode.OK,
+                    ChannelsListResponse("UCother", "Other", "@SomeoneElse"));
+        });
+
+        var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
+        await secrets.SaveAsync(WithKey("k"));
+        var service = CreateService(handler, secrets);
+
+        var ex = await Assert.ThrowsAsync<YouTubeApiException>(
+            () => service.ResolveChannelAsync("https://www.youtube.com/@AstroFécond"));
+
+        Assert.Equal(YouTubeApiFailure.ChannelNotFound, ex.Failure);
+    }
+
+    [Fact]
+    public async Task Service_rejects_a_search_hit_whose_custom_url_does_not_match()
+    {
+        var requests = 0;
+        var handler = Respond(req =>
+        {
+            requests++;
+            return requests switch
+            {
+                1 or 2 => JsonResponse(HttpStatusCode.OK, "{\"items\": []}"),
+                3 => JsonResponse(HttpStatusCode.OK,
+                    "{\"items\":[{\"id\":{\"channelId\":\"UCwrong\"}}]}"),
+                _ => JsonResponse(HttpStatusCode.OK,
+                    ChannelsListResponse("UCwrong", "Wrong channel", "@Unrelated")),
+            };
+        });
+
+        var secrets = new SecretsStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "secrets.json"));
+        await secrets.SaveAsync(WithKey("k"));
+        var service = CreateService(handler, secrets);
+
+        var ex = await Assert.ThrowsAsync<YouTubeApiException>(
+            () => service.ResolveChannelAsync("https://www.youtube.com/c/CustomName"));
+
+        Assert.Equal(YouTubeApiFailure.ChannelNotFound, ex.Failure);
+        Assert.Equal(4, requests);
+    }
+
+    [Fact]
+    public void Name_matching_ignores_case_accents_and_encoding_artifacts()
+    {
+        var metadata = new ChannelMetadata
+        {
+            Handle = "@AstroFecond",
+            CanonicalUrl = "https://www.youtube.com/@AstroFecond",
+        };
+
+        Assert.True(YouTubeService.MatchesRequestedName(metadata, "AstroFécond"));
+        Assert.True(YouTubeService.MatchesRequestedName(metadata, "astrofecond"));
+        Assert.True(YouTubeService.MatchesRequestedName(metadata, "ASTROFÉCOND"));
+        Assert.False(YouTubeService.MatchesRequestedName(metadata, "AstroOther"));
     }
 
     // ── Service: failure paths ────────────────────────────────────────────────

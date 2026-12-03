@@ -188,12 +188,17 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.F when control:
-                SearchBox.Focus();
-                SearchBox.SelectAll();
+                ChannelSearchBox.FocusInput();
+                ChannelSearchBox.Input.SelectAll();
                 e.Handled = true;
                 break;
             case Key.N when control:
                 viewModel.AddChannelCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Escape when viewModel.HasCategorySearchText &&
+                                 CategorySearchBox.IsKeyboardFocusWithin:
+                viewModel.CategorySearchText = string.Empty;
                 e.Handled = true;
                 break;
             case Key.Escape when viewModel.HasSearchText:

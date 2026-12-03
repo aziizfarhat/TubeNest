@@ -161,6 +161,105 @@ public class YouTubeUrlParserTests
         Assert.False(YouTubeUrlParser.IsValidHandle("@"));
     }
 
+    [Theory]
+    [InlineData("https://www.youtube.com/@AstroF%C3%A9cond", "@AstroFécond")]
+    [InlineData("https://www.youtube.com/@AstroFécond", "@AstroFécond")]
+    [InlineData("https://www.youtube.com/@AstroFe\u0301cond", "@AstroFécond")]
+    [InlineData("https://www.youtube.com/@%D9%82%D8%B1%D9%8A%D8%A9%D8%A7%D9%84%D8%AC%D8%AF%D8%A9", "@قريةالجدة")]
+    [InlineData("https://www.youtube.com/@قريةالجدة", "@قريةالجدة")]
+    public void Unicode_handles_are_accepted_raw_or_percent_encoded(string input, string expectedHandle)
+    {
+        var result = YouTubeUrlParser.Parse(input);
+
+        Assert.True(result.IsSuccess, result.Error.ToString());
+        Assert.Equal(YouTubeReferenceKind.Handle, result.Channel!.Kind);
+        Assert.Equal(expectedHandle, result.Channel.Handle);
+        Assert.Equal("https://www.youtube.com/" + expectedHandle, result.Channel.CanonicalUrl);
+        Assert.Equal(
+            "https://www.youtube.com/" + expectedHandle.ToLowerInvariant(),
+            result.Channel.NormalizedUrl);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/gabby16bit", "gabby16bit", "https://www.youtube.com/gabby16bit")]
+    [InlineData("https://www.youtube.com/gabby16bit/videos?si=tracking", "gabby16bit", "https://www.youtube.com/gabby16bit")]
+    [InlineData("https://www.youtube.com/%67abby16bit", "gabby16bit", "https://www.youtube.com/gabby16bit")]
+    [InlineData("https://www.youtube.com/c/LamaFaché", "LamaFaché", "https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/c/LamaFach%C3%A9", "LamaFaché", "https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/c/LamaFache\u0301", "LamaFaché", "https://www.youtube.com/c/LamaFaché")]
+    public void Legacy_single_segment_and_c_names_are_accepted(
+        string input,
+        string expectedName,
+        string expectedCanonical)
+    {
+        var result = YouTubeUrlParser.Parse(input);
+
+        Assert.True(result.IsSuccess, result.Error.ToString());
+        Assert.Equal(YouTubeReferenceKind.CustomName, result.Channel!.Kind);
+        Assert.Equal(expectedName, result.Channel.RequestName);
+        Assert.Equal(expectedCanonical, result.Channel.CanonicalUrl);
+        Assert.Equal(expectedCanonical.ToLowerInvariant(), result.Channel.NormalizedUrl);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/@AstroF%C3%A9cond")]
+    [InlineData("https://www.youtube.com/@AstroFécond")]
+    [InlineData("https://www.youtube.com/@AstroFe\u0301cond")]
+    public void Encoded_raw_and_decomposed_handles_share_one_identity(string input)
+    {
+        var parsed = YouTubeUrlParser.Parse(input).Channel!;
+
+        Assert.Equal("https://www.youtube.com/@astrofécond", parsed.Identity);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/c/LamaFach%C3%A9")]
+    [InlineData("https://www.youtube.com/c/LamaFaché")]
+    [InlineData("https://www.youtube.com/c/LamaFache\u0301")]
+    public void Encoded_raw_and_decomposed_custom_names_share_one_identity(string input)
+    {
+        var parsed = YouTubeUrlParser.Parse(input).Channel!;
+
+        Assert.Equal("https://www.youtube.com/c/lamafaché", parsed.Identity);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/feed/trending")]
+    [InlineData("https://www.youtube.com/results")]
+    [InlineData("https://www.youtube.com/hashtag/travel")]
+    [InlineData("https://www.youtube.com/premium")]
+    [InlineData("https://www.youtube.com/account")]
+    [InlineData("https://www.youtube.com/gaming")]
+    [InlineData("https://www.youtube.com/music")]
+    [InlineData("https://www.youtube.com/about")]
+    [InlineData("https://www.youtube.com/videos")]
+    [InlineData("https://www.youtube.com/%77atch")]
+    public void A_reserved_single_segment_is_never_treated_as_a_custom_name(string input)
+    {
+        var result = YouTubeUrlParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/@bad%20handle")]
+    [InlineData("https://www.youtube.com/@bad%2Fhandle")]
+    [InlineData("https://www.youtube.com/@name%2Bplus")]
+    public void A_decoded_name_with_illegal_characters_is_refused(string input)
+    {
+        var result = YouTubeUrlParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Handle_normalization_decodes_and_composes_unicode()
+    {
+        Assert.Equal("@AstroFécond", YouTubeUrlParser.NormalizeHandle("AstroF%C3%A9cond"));
+        Assert.Equal("@AstroFécond", YouTubeUrlParser.NormalizeHandle("AstroFe\u0301cond"));
+        Assert.Equal("@قريةالجدة", YouTubeUrlParser.NormalizeHandle("@قريةالجدة"));
+    }
+
     [Fact]
     public void The_identity_prefers_the_channel_id_over_the_normalized_url()
     {

@@ -57,13 +57,14 @@ internal static class LibraryArchiveTestSupport
         };
     }
 
-    public static Category CustomCategory(string id, string baseName, int sortOrder = 20) => new()
+    public static Category CustomCategory(string id, string baseName, int? sortOrder = null) => new()
     {
         Id = id,
         BaseName = baseName,
         Icon = "tag",
         Color = "#112233",
-        SortOrder = sortOrder,
+        // Leave the custom category after every current built-in unless a test pins a position.
+        SortOrder = sortOrder ?? TubeNest.Services.Categories.BuiltInCategories.Create().Count,
         IsBuiltIn = false,
     };
 

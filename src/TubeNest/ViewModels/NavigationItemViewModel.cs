@@ -58,6 +58,12 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
     [ObservableProperty]
     private string _displayName = string.Empty;
 
+    /// <summary>Layout direction of the label, so Arabic and Hebrew category names read correctly.</summary>
+    public FlowDirection DisplayNameFlowDirection => Helpers.TextDirection.FlowDirectionFor(DisplayName);
+
+    partial void OnDisplayNameChanged(string value) =>
+        OnPropertyChanged(nameof(DisplayNameFlowDirection));
+
     [ObservableProperty]
     private int _count;
 
@@ -67,6 +73,9 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>Stable icon key, or <c>null</c> for entries without one.</summary>
+    public string? IconKey { get; init; }
 
     /// <summary>Vector icon of the category, or <c>null</c> for entries without one.</summary>
     [ObservableProperty]

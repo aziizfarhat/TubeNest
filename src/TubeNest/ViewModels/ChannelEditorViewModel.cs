@@ -1,6 +1,8 @@
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
@@ -9,8 +11,19 @@ using TubeNest.Services.Localization;
 namespace TubeNest.ViewModels;
 
 /// <summary>One entry of the category picker. A <c>null</c> id means Uncategorized.</summary>
-public sealed record ChannelCategoryOption(string? Id, string Name)
+public sealed record ChannelCategoryOption(string? Id, string Name, string? IconKey = null)
 {
+    /// <summary>True for the virtual Uncategorized choice, which always comes last.</summary>
+    public bool IsUncategorized => Id is null;
+
+    /// <summary>Vector icon for the row, resolved from the stable key.</summary>
+    public Avalonia.Media.Geometry? IconGeometry => CategoryVisuals.GetGeometry(IconKey);
+
+    public bool HasIcon => IconKey is not null;
+
+    /// <summary>Layout direction of the displayed name.</summary>
+    public FlowDirection NameFlowDirection => TextDirection.FlowDirectionFor(Name);
+
     public override string ToString() => Name;
 }
 
@@ -122,6 +135,35 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
     /// <summary>Raised when a rejected save should scroll to and focus a field.</summary>
     public event EventHandler<ChannelEditorField>? ValidationFailed;
 
+    /// <summary>Layout direction of the name field, so Arabic and Hebrew read correctly.</summary>
+    public Avalonia.Media.FlowDirection NameFlowDirection => TextDirection.FlowDirectionFor(Name);
+
+    /// <summary>Layout direction of the URL field; URLs are normally left-to-right.</summary>
+    public Avalonia.Media.FlowDirection UrlFlowDirection => TextDirection.FlowDirectionFor(Url);
+
+    /// <summary>Layout direction of the handle field.</summary>
+    public Avalonia.Media.FlowDirection HandleFlowDirection => TextDirection.FlowDirectionFor(Handle);
+
+    /// <summary>Layout direction of the description field.</summary>
+    public Avalonia.Media.FlowDirection DescriptionFlowDirection =>
+        TextDirection.FlowDirectionFor(Description);
+
+    /// <summary>Layout direction of the lookup preview name.</summary>
+    public Avalonia.Media.FlowDirection PreviewNameFlowDirection =>
+        TextDirection.FlowDirectionFor(PreviewName);
+
+    /// <summary>Layout direction of the lookup preview handle.</summary>
+    public Avalonia.Media.FlowDirection PreviewHandleFlowDirection =>
+        TextDirection.FlowDirectionFor(PreviewHandle);
+
+    /// <summary>Layout direction of the lookup preview description.</summary>
+    public Avalonia.Media.FlowDirection PreviewDescriptionFlowDirection =>
+        TextDirection.FlowDirectionFor(PreviewDescription);
+
+    /// <summary>Layout direction of the lookup preview URL; URLs are normally left-to-right.</summary>
+    public Avalonia.Media.FlowDirection PreviewUrlFlowDirection =>
+        TextDirection.FlowDirectionFor(PreviewUrl);
+
     public bool HasNameError => !string.IsNullOrEmpty(NameError);
 
     public bool HasUrlError => !string.IsNullOrEmpty(UrlError);
@@ -161,11 +203,15 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
             .Order(categories, categorySort, localization.CurrentLanguage)
             .Select(category => new ChannelCategoryOption(
                 category.Id,
-                category.GetDisplayName(localization.CurrentLanguage)))
+                category.GetDisplayName(localization.CurrentLanguage),
+                category.Icon))
             .ToList();
 
-        // Uncategorized is always the last choice in every sort mode.
-        options.Add(new ChannelCategoryOption(null, localization.Get("Nav.Uncategorized")));
+        // Uncategorized is always the last choice in every sort mode, with the folder icon.
+        options.Add(new ChannelCategoryOption(
+            null,
+            localization.Get("Nav.Uncategorized"),
+            CategoryIcons.UncategorizedKey));
         Categories = options;
 
         if (existing is not null)
@@ -472,7 +518,11 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
         AvatarError = string.Empty;
     }
 
-    partial void OnNameChanged(string value) => ClearErrorFor(ChannelEditorField.Name);
+    partial void OnNameChanged(string value)
+    {
+        ClearErrorFor(ChannelEditorField.Name);
+        OnPropertyChanged(nameof(NameFlowDirection));
+    }
 
     partial void OnUrlChanged(string value)
     {
@@ -490,11 +540,31 @@ public sealed partial class ChannelEditorViewModel : ViewModelBase
                           parsed.Channel!.Kind == YouTubeReferenceKind.CustomName;
 
         OnPropertyChanged(nameof(CanLookup));
+        OnPropertyChanged(nameof(UrlFlowDirection));
     }
 
     partial void OnIsLookingUpChanged(bool value) => OnPropertyChanged(nameof(CanLookup));
 
-    partial void OnHandleChanged(string value) => ClearErrorFor(ChannelEditorField.Handle);
+    partial void OnHandleChanged(string value)
+    {
+        ClearErrorFor(ChannelEditorField.Handle);
+        OnPropertyChanged(nameof(HandleFlowDirection));
+    }
+
+    partial void OnDescriptionChanged(string value) =>
+        OnPropertyChanged(nameof(DescriptionFlowDirection));
+
+    partial void OnPreviewNameChanged(string value) =>
+        OnPropertyChanged(nameof(PreviewNameFlowDirection));
+
+    partial void OnPreviewHandleChanged(string value) =>
+        OnPropertyChanged(nameof(PreviewHandleFlowDirection));
+
+    partial void OnPreviewDescriptionChanged(string value) =>
+        OnPropertyChanged(nameof(PreviewDescriptionFlowDirection));
+
+    partial void OnPreviewUrlChanged(string value) =>
+        OnPropertyChanged(nameof(PreviewUrlFlowDirection));
 
     partial void OnSelectedCategoryChanged(ChannelCategoryOption? value) =>
         ClearErrorFor(ChannelEditorField.Category);

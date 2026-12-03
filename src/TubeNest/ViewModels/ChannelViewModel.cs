@@ -1,6 +1,8 @@
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -77,6 +79,12 @@ public sealed partial class ChannelViewModel : ViewModelBase
 
     public string? Handle => Channel.Handle;
 
+    /// <summary>Layout direction of the display name, so Arabic and Hebrew read correctly.</summary>
+    public FlowDirection DisplayNameFlowDirection => TextDirection.FlowDirectionFor(DisplayName);
+
+    /// <summary>Layout direction of the handle, which may be Arabic even when the name is Latin.</summary>
+    public FlowDirection HandleFlowDirection => TextDirection.FlowDirectionFor(Handle);
+
     public bool IsFavorite => Channel.IsFavorite;
 
     /// <summary>Localized label for the favorite menu item, which switches with the state.</summary>
@@ -107,6 +115,9 @@ public sealed partial class ChannelViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(FavoriteActionLabel));
         OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(DisplayNameFlowDirection));
+        OnPropertyChanged(nameof(HandleFlowDirection));
+        OnPropertyChanged(nameof(CategoryNameFlowDirection));
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
     }
@@ -145,7 +156,14 @@ public sealed partial class ChannelViewModel : ViewModelBase
     [ObservableProperty]
     private string _categoryName = string.Empty;
 
-    partial void OnCategoryNameChanged(string value) => OnPropertyChanged(nameof(AccessibleName));
+    /// <summary>Layout direction of the localized category name.</summary>
+    public FlowDirection CategoryNameFlowDirection => TextDirection.FlowDirectionFor(CategoryName);
+
+    partial void OnCategoryNameChanged(string value)
+    {
+        OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(CategoryNameFlowDirection));
+    }
 
     /// <summary>True for the single selected channel. Drives the selection visuals in both views.</summary>
     [ObservableProperty]
