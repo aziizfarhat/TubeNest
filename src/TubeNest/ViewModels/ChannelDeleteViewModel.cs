@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
 using TubeNest.Services.Localization;
@@ -77,7 +78,9 @@ public sealed partial class ChannelDeleteViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(delete);
 
         var count = channels.Count;
-        var names = string.Join(", ", channels.Select(channel => channel.DisplayName));
+        var names = string.Join(
+            ", ",
+            channels.Select(channel => TextDirection.Isolate(channel.DisplayName)));
         var title = LocalizedFormat.Format(localization, "Channel.DeleteManyTitle", count);
         var summary = LocalizedFormat.Format(localization, "Channel.DeleteManySummary", count);
         return new ChannelDeleteViewModel(localization, names, summary, delete, title);

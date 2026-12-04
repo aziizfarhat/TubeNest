@@ -37,6 +37,22 @@ public static class TextDirection
     public static FlowDirection FlowDirectionFor(string? text) =>
         IsRightToLeft(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
+    /// <summary>
+    /// Wraps dynamic text in a Unicode directional isolate (LRI/RLI … PDI) chosen by its first
+    /// strong letter. Concatenated labels such as "name, category …" then keep their separators
+    /// in the surrounding paragraph direction instead of migrating across a script boundary.
+    /// </summary>
+    public static string Isolate(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text ?? string.Empty;
+        }
+
+        var open = IsRightToLeft(text) ? '\u2067' : '\u2066';
+        return string.Concat(open, text, '\u2069');
+    }
+
     private static bool IsLetter(Rune rune) =>
         Rune.GetUnicodeCategory(rune) is
             System.Globalization.UnicodeCategory.UppercaseLetter or

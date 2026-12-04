@@ -8,6 +8,12 @@ public interface ILocalizationService
     /// <summary>Code of the language currently displayed.</summary>
     string CurrentLanguage { get; }
 
+    /// <summary>Metadata of the language currently displayed, including its direction.</summary>
+    LanguageInfo CurrentLanguageInfo { get; }
+
+    /// <summary>Writing direction of the current language.</summary>
+    LanguageDirection Direction { get; }
+
     /// <summary>Languages discovered from the embedded catalogs, ordered by code.</summary>
     IReadOnlyList<LanguageInfo> AvailableLanguages { get; }
 
@@ -19,6 +25,15 @@ public interface ILocalizationService
 
     /// <summary>Current value for <paramref name="key"/>.</summary>
     string Get(string key);
+
+    /// <summary>
+    /// Resolves a counted string such as <c>Count.Channels</c> to its CLDR variant
+    /// (<c>.Zero</c> … <c>.Other</c>), falling back to <c>.Other</c> and then to English.
+    /// </summary>
+    string GetCounted(string keyBase, int count);
+
+    /// <summary>Resolves and formats a counted string with the active language's culture.</summary>
+    string FormatCounted(string keyBase, int count);
 
     /// <summary>Switches language. Throws when the code is not a loaded language.</summary>
     void SetLanguage(string languageCode);

@@ -49,6 +49,27 @@ public class CategoryTests
     }
 
     [Fact]
+    public void Display_name_inherits_the_base_language_for_a_region_code()
+    {
+        var category = WithTranslations(("fr", "Science française"), ("en", "Science"));
+
+        Assert.Equal("Science française", category.GetDisplayName("fr-CA"));
+        Assert.Equal("Science", category.GetDisplayName("en-GB"));
+        Assert.Equal("Science française", category.GetDisplayName("fr_CA"));
+    }
+
+    [Fact]
+    public void An_exact_region_translation_wins_over_the_base_language()
+    {
+        var category = WithTranslations(
+            ("fr", "Science française"),
+            ("fr-CA", "Science canadienne"));
+
+        Assert.Equal("Science canadienne", category.GetDisplayName("fr-CA"));
+        Assert.Equal("Science française", category.GetDisplayName("fr-BE"));
+    }
+
+    [Fact]
     public void Translation_lookup_ignores_case()
     {
         var category = WithTranslations(("fr", "Science"));

@@ -139,6 +139,15 @@ public partial class MainWindow : Window
         _youtube = youtube;
         _libraryTransfer = libraryTransfer;
         DataContext = viewModel;
+
+        // The shell owns the language switch, so it also drives the whole-window direction.
+        var directionSource = localization ?? LocalizationHost.CurrentOrDefault;
+        if (directionSource is not null)
+        {
+            AppDirection.Initialize(directionSource);
+        }
+
+        AppDirection.Apply(this);
         UpdateGridColumns(Bounds.Width > 0 ? Bounds.Width : Width);
 
         viewModel.SettingsRequested += OnSettingsRequested;
@@ -362,10 +371,15 @@ public partial class MainWindow : Window
             return null;
         }
 
+        // Columns advance right-to-left in an RTL grid, so Left must move to the next item and
+        // Right to the previous one. Up and Down keep their physical meaning.
+        var rightToLeft = viewModel.IsRightToLeft;
         var step = key switch
         {
-            Key.Left or Key.Up => -1,
-            Key.Right or Key.Down => 1,
+            Key.Left => rightToLeft ? 1 : -1,
+            Key.Right => rightToLeft ? -1 : 1,
+            Key.Up => -1,
+            Key.Down => 1,
             _ => 0,
         };
 
@@ -397,6 +411,7 @@ public partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(dialog);
 
+        AppDirection.Apply(dialog);
         var invoker = FocusManager?.GetFocusedElement() as Control;
         try
         {
@@ -412,6 +427,7 @@ public partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(dialog);
 
+        AppDirection.Apply(dialog);
         var invoker = FocusManager?.GetFocusedElement() as Control;
         try
         {
@@ -1197,7 +1213,8 @@ public partial class MainWindow : Window
                 card.Bounds.Size,
                 card.Margin,
                 index,
-                origin);
+                origin,
+                viewModel.IsRightToLeft);
         }
 
         return null;

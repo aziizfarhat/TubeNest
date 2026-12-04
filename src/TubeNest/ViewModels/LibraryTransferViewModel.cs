@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Helpers;
 using TubeNest.Infrastructure;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
@@ -13,7 +14,7 @@ public sealed class LibraryBackupOption
     public LibraryBackupOption(LibraryBackupInfo info)
     {
         Info = info ?? throw new ArgumentNullException(nameof(info));
-        DisplayName = $"{info.CreatedAt.LocalDateTime:g} · {info.FileName}";
+        DisplayName = $"{info.CreatedAt.LocalDateTime:g} · {TextDirection.Isolate(info.FileName)}";
     }
 
     public LibraryBackupInfo Info { get; }

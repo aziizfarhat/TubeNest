@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using TubeNest.Helpers;
 
 namespace TubeNest.ViewModels;
 
@@ -39,20 +38,6 @@ public static class CategoryFilter
             .Contains(Normalize(query), StringComparison.Ordinal);
     }
 
-    /// <summary>Lower-cases and strips combining marks (accents) for comparison.</summary>
-    private static string Normalize(string value)
-    {
-        var decomposed = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-
-        foreach (var character in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(char.ToLowerInvariant(character));
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
+    /// <summary>Lower-cases and strips Latin accents and Arabic harakat for comparison.</summary>
+    private static string Normalize(string value) => TextNormalization.NormalizeForSearch(value);
 }

@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using TubeNest.Helpers;
 using TubeNest.Infrastructure;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -133,6 +134,7 @@ public partial class App : Application
         }
 
         LocalizationHost.Initialize(localization);
+        AppDirection.Initialize(localization);
     }
 
     /// <summary>

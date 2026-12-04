@@ -1,3 +1,5 @@
+using Avalonia;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -284,6 +286,75 @@ public class ChannelDropPreviewTests
         // land even though its own slot is valid.
         Assert.False(viewModel.ShowChannelDropPreview(real.Id, 0));
         Assert.False(viewModel.CompleteChannelDropPreview());
+    }
+
+    [Fact]
+    public void Every_mirrored_pointer_lands_on_the_previewed_ghost_in_right_to_left()
+    {
+        const double cardWidth = 234;
+        const double cardHeight = 152;
+        const double gap = 16;
+
+        foreach (var columns in new[] { 1, 2, 3 })
+        {
+            foreach (var count in new[] { 3, 5 })
+            {
+                var containerWidth = (columns * cardWidth) + ((columns - 1) * gap);
+                var bounds = new Rect[count];
+                for (var index = 0; index < count; index++)
+                {
+                    var row = index / columns;
+                    var column = index % columns;
+                    bounds[index] = new Rect(
+                        containerWidth - cardWidth - (column * (cardWidth + gap)),
+                        row * (cardHeight + gap),
+                        cardWidth,
+                        cardHeight);
+                }
+
+                for (var from = 0; from < count; from++)
+                {
+                    foreach (var cell in bounds)
+                    {
+                        var centre = cell.Center;
+                        foreach (var x in new[]
+                                 {
+                                     centre.X,
+                                     centre.X - (cardWidth * 0.45),
+                                     centre.X + (cardWidth * 0.45),
+                                 })
+                        {
+                            using var sample = new Sample(CreateChannels(count));
+                            var viewModel = sample.ViewModel;
+                            viewModel.GridColumns = columns;
+                            var channel = viewModel.VisibleChannels[from];
+
+                            var slot = ChannelDropIndex.Compute(
+                                bounds,
+                                new Point(x, centre.Y),
+                                columns,
+                                rightToLeft: true);
+                            var expected = Math.Clamp(slot, 0, count - 1);
+
+                            Assert.True(viewModel.ShowChannelDropPreview(channel.Channel.Id, slot));
+                            Assert.Equal(expected, viewModel.DropPreviewIndex);
+
+                            var cells = viewModel.ListRows
+                                .SelectMany(row => row.Channels)
+                                .ToList();
+                            Assert.Equal(expected, cells.FindIndex(item => item.IsDropPlaceholder));
+
+                            Assert.True(viewModel.CompleteChannelDropPreview());
+                            Assert.Equal(
+                                expected,
+                                viewModel.VisibleChannels
+                                    .ToList()
+                                    .FindIndex(item => item.Channel.Id == channel.Channel.Id));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [Fact]

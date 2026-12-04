@@ -16,7 +16,8 @@ everything on your own machine.
 - **No account required** — no Google login, no OAuth.
 - **API key optional** — paste a channel URL and add it manually at any time; add a YouTube Data
   API key to look up metadata and avatars.
-- **English and French** — switch language instantly, no restart.
+- **English, French and Arabic** — switch language instantly, no restart. Arabic mirrors the
+  whole interface right to left.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 - **Portable data** — export and import the whole library as a ZIP, including cached avatars.
 
@@ -56,14 +57,15 @@ track what you watched, and does not require an Internet connection to open your
 
 ### Categories
 
-- **35 built-in categories** with stable IDs, English and French names, icons and colors.
+- **35 built-in categories** with stable IDs, English, French and Arabic names, icons and
+  colors.
 - Custom categories with a mandatory base name, optional per-language translations, an icon and a
   color. A missing translation falls back to the base name.
 - Create, edit and delete custom categories. Deleting a category reassigns its channels instead
   of deleting them.
 - Reorder categories by drag and drop; the order is restored across restarts.
 - A shared category sort menu (Personalized, Name A–Z, Name Z–A) in the sidebar and pickers.
-- 66 embedded vector icons, all labelled in English and French.
+- 66 embedded vector icons, all labelled in English, French and Arabic.
 
 ### Search, filters, sorting and selection
 
@@ -83,8 +85,18 @@ track what you watched, and does not require an Internet connection to open your
 
 - Light, dark and system themes, applied instantly.
 - Eight accent presets plus a custom `#RRGGBB` accent, with automatic readable text contrast.
-- English (default) and French, switchable at runtime. All UI text lives in embedded JSON
-  catalogs; adding a language is a file copy plus translation.
+- English (default), French and Arabic, switchable at runtime. The interface mirrors to
+  right-to-left as soon as Arabic is selected, including dialogs, menus, the sidebar, the channel
+  grid, drag-and-drop and keyboard Left/Right. All UI text lives in embedded JSON catalogs.
+- Adding a language is one JSON catalog plus one entry in `LanguageRegistry` (code, native
+  name, direction, CLDR plural rule and optional font fallback). Region-qualified codes such as
+  `ar-EG` inherit their base language.
+- CLDR plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) are resolved per
+  language rather than hardcoded per string. Missing variants fall back to the active language's
+  `other`, then to English.
+- Search is script-aware: Latin diacritics are removed for Latin text, Arabic harakat (tashkeel)
+  are stripped, and Japanese voiced/semi-voiced marks, Hangul and Cyrillic `й`/`ё`/`ї` are
+  preserved.
 - Keyboard-only operation for the shell, dialogs, menus and reordering.
 - Screen-reader names for icon-only controls, cards, rows and navigation entries; live regions
   for notifications and validation errors.
@@ -117,6 +129,14 @@ The CI workflow builds and runs the headless test suite on Windows, Ubuntu and m
 compilation and the headless UI tests, not a real desktop window. Linux and macOS remain
 **unverified at runtime** until someone launches the packaged build on real hardware and follows
 the manual checklist in [docs/PLATFORMS.md](docs/PLATFORMS.md).
+
+**Fonts and globalization.** No large font is bundled beyond the Latin Inter face. Arabic, CJK
+and Cyrillic user text falls back through the platform font stack; on Linux install the Noto
+families (for example `fonts-noto-core`, `fonts-noto-arabic`, `fonts-noto-cjk`). The app
+does not enable `InvariantGlobalization`, so Linux needs ICU (normally part of the .NET runtime
+dependencies) for CLDR plurals, culture-aware sorting and date/number formatting. Arabic UI
+numbers intentionally keep Western (ASCII) digits so they match the handles and URLs users type
+and paste; separators and dates still follow the `ar` culture.
 
 ### Published archive sizes
 
@@ -438,8 +458,9 @@ dragging an unselected one first makes it the only selection.
   conveyed by color alone: selection uses a thicker border, favorites switch between filled and
   outline stars, and notifications add a success/warning/error glyph.
 - **Layout** is tested at the 900×640 minimum window size in English and French, with very long
-  channel names. DPI scaling (100/125/150/200%) is not simulated by the headless tests and
-  remains a manual check.
+  channel names. A test-only right-to-left pseudo-language expands every label by about 40% and
+  proves the mirrored sidebar, grid order, arrow keys and every dialog at its minimum size.
+  DPI scaling (100/125/150/200%) is not simulated by the headless tests and remains a manual check.
 
 ## Troubleshooting
 

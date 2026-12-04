@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using TubeNest.Helpers;
 
 namespace TubeNest.Views;
 
@@ -9,6 +10,7 @@ public partial class SecondInstanceWindow : Window
     public SecondInstanceWindow()
     {
         InitializeComponent();
+        AppDirection.Apply(this);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

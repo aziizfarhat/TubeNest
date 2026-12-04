@@ -123,13 +123,25 @@ public class BuiltInCategoriesTests
     }
 
     [Fact]
-    public void Every_category_is_translated_to_english_and_french()
+    public void Every_category_is_translated_to_english_french_and_arabic()
     {
         foreach (var category in BuiltInCategories.Create())
         {
             Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("en")), category.Id);
             Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("fr")), category.Id);
+            Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("ar")), category.Id);
         }
+    }
+
+    [Fact]
+    public void Arabic_names_are_actually_localized_for_known_categories()
+    {
+        var categories = BuiltInCategories.Create();
+
+        Assert.Equal("التاريخ", categories.Single(c => c.Id == BuiltInCategories.HistoryId).GetDisplayName("ar"));
+        Assert.Equal("الأخبار", categories.Single(c => c.Id == BuiltInCategories.NewsId).GetDisplayName("ar"));
+        Assert.Equal("الذكاء الاصطناعي",
+            categories.Single(c => c.Id == BuiltInCategories.ArtificialIntelligenceId).GetDisplayName("ar"));
     }
 
     [Fact]

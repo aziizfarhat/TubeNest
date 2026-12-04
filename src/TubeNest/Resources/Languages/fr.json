@@ -54,7 +54,11 @@
     "Search.Clear": "Effacer la recherche",
     "Search.ClearAction": "Effacer la recherche",
 
+    "Count.Channels.Zero": "Aucune chaîne",
     "Count.Channels.One": "{0} chaîne",
+    "Count.Channels.Two": "Deux chaînes",
+    "Count.Channels.Few": "{0} chaînes",
+    "Count.Channels.Many": "{0} chaînes",
     "Count.Channels.Other": "{0} chaînes",
 
     "Empty.Library.Title": "Votre bibliothèque est vide",
@@ -198,7 +202,11 @@
     "Category.ReorderHint": "Faites glisser pour réordonner. Déposez une chaîne ici pour la déplacer. Clic droit pour les actions.",
     "Category.DeleteTitle": "Supprimer « {0} » ?",
     "Category.DeleteChannels.None": "Cette catégorie ne contient aucune chaîne.",
+    "Category.DeleteChannels.Zero": "Cette catégorie ne contient aucune chaîne.",
     "Category.DeleteChannels.One": "{0} chaîne se trouve dans cette catégorie et sera déplacée.",
+    "Category.DeleteChannels.Two": "Deux chaînes se trouvent dans cette catégorie et seront déplacées.",
+    "Category.DeleteChannels.Few": "{0} chaînes se trouvent dans cette catégorie et seront déplacées.",
+    "Category.DeleteChannels.Many": "{0} chaînes se trouvent dans cette catégorie et seront déplacées.",
     "Category.DeleteChannels.Other": "{0} chaînes se trouvent dans cette catégorie et seront déplacées.",
     "Category.DeleteTarget": "Déplacer les chaînes vers",
     "Category.DeleteWarning": "Aucune chaîne ne sera supprimée.",

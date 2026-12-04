@@ -1,6 +1,6 @@
 # Acceptance criteria — TubeNest 0.1.0
 
-Last updated: 2026-12-03 · Version: 0.1.0 · Status: **Phase 10 complete; release not tagged**
+Last updated: 2026-12-04 · Version: 0.1.0 · Status: **Phase 10 complete; release not tagged**
 
 This document checks the 0.1.0 acceptance criteria from the master prompt against the repository.
 The master prompt lists **23 semicolon-separated criteria**. To make each one independently
@@ -28,9 +28,9 @@ All other items map one-to-one. The original 23 items are covered without omissi
 | Date | 2026-12-03 |
 | Host | Windows 11 x64, .NET SDK 10.0.401 |
 | Debug build | `dotnet build TubeNest.sln --no-incremental` — **0 warnings, 0 errors** |
-| Debug tests | `dotnet test TubeNest.sln` — **1126 passed, 0 failed, 0 skipped** |
+| Debug tests | `dotnet test TubeNest.sln` - **1221 passed, 0 failed, 0 skipped** |
 | Release build | `dotnet build TubeNest.sln -c Release --no-incremental` — **0 warnings, 0 errors** |
-| Release tests | `dotnet test TubeNest.sln -c Release` — **1119 passed, 0 failed, 0 skipped** |
+| Release tests | `dotnet test TubeNest.sln -c Release` - **1214 passed, 0 failed, 0 skipped** |
 | Publish | All four RIDs published from Windows; archives and `SHA256SUMS` produced |
 | Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.1.0 starting`, icon 32×32, notices present |
 
@@ -43,8 +43,8 @@ out of Release. No test is skipped in either configuration.
 |---|---|---|---|
 | 1 | App named **TubeNest** showing version **0.1.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.1.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
 | 2 | C# + Avalonia + clean MVVM | **Met** | `src/TubeNest/TubeNest.csproj` (`net10.0`, Avalonia 12.1.6), `App.axaml`, `ViewModels/`, `Views/`, a single composition root in `Infrastructure/CompositionRoot.cs`; no service locator outside the documented localization host. Build is warning-free. |
-| 3 | English default and French available | **Met** | `Resources/Languages/en.json`, `fr.json`; `Services/Localization/`; `LocalizationAuditTests.cs` checks key parity and placeholders; `LocalizationTests.cs` and `ShellTests.cs` prove live switching. |
-| 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with English and French names. `BuiltInCategoriesTests.cs` asserts 35 and unique IDs. |
+| 3 | English default, French and Arabic available | **Met** | `Resources/Languages/en.json`, `fr.json`, `ar.json` (418 keys each); `LanguageRegistry.cs` declares direction, plural rule and font fallback for 12 languages; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, plural completeness, non-empty values and the untranslated allow-list; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback and region resolution. `RtlLayoutTests.cs` and `RtlDragDropTests.cs` prove live mirroring, drop parity and minimum-size layouts. |
+| 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with English, French and Arabic names plus all 66 icon labels in the three catalogs. `BuiltInCategoriesTests.cs` asserts 35, unique IDs and Arabic names; the localization audit covers the rest. |
 | 5 | Custom categories with mandatory BaseName and BaseName fallback | **Met** | `Models/Category.cs`, `Services/Categories/CategoryValidator.cs`, `CategoryCatalog.cs`; `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryDialogViewModelTests.cs`, `CategoryTests.cs` cover validation, translation lookup and fallback to BaseName. |
 | 6 | Automatic add with API and manual add always possible | **Met, with caveat** | Manual add is the default path and needs no key (`ChannelDialogViewModelTests.cs`, `ChannelManagerTests.cs`). Automatic lookup is tested with a fake API (`ChannelManagerYouTubeTests.cs`, `ChannelEditorYouTubeTests.cs`, `YouTubeServiceTests.cs`). The API path requires the user's own key; it degrades to manual add when absent. |
 | 7 | Metadata and avatars retrieved when the API works | **Met, with caveat** | `ChannelManagerYouTubeTests.cs`, `ChannelRefreshTests.cs`, `AvatarDownloaderTests.cs`; metadata refresh previews changes and preserves user notes/category. Requires a valid API key; without one the manual fields and local avatar remain available. |
@@ -67,7 +67,7 @@ out of Release. No test is skipped in either configuration.
 | 24 | Offline operation for local data | **Met** | `ChannelManagerTests.cs`, `ChannelDialogViewModelTests.cs`, `StartupPersistenceTests.cs`; the library opens, searches, edits, reorders, exports and imports with no network. `YouTubeServiceTests.cs` covers typed network failures without crashing. |
 | 25 | None of the excluded features | **Met** | A repository search for `TrayIcon`, `NotifyIcon`, `LastVisited`, `ViewingHistory`, `Reminder`, `BackgroundMonitor`, `OAuth` and `Login` in `src/` returns no matches. The data models contain no history or last-visited fields, and the app has no background monitor, tray icon or Google login. |
 | 26 | Publish configs for all four targets | **Met, with caveat** | Four `.pubxml` profiles, `scripts/publish.ps1`, `scripts/publish.sh`, and `.github/workflows/release.yml`. All four RIDs published successfully on Windows. Only the Windows build was launched; Linux and macOS runtime behavior is unverified. |
-| 27 | Tests pass with no known blocking errors | **Met** | 1126 Debug / 1119 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
+| 27 | Tests pass with no known blocking errors | **Met** | 1221 Debug / 1214 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
 | 28 | Platform support documented honestly | **Met** | [PLATFORMS.md](PLATFORMS.md), the README platform table and the DEVELOPMENT known-issues list state Windows as manually verified and Linux/macOS as build-only and unverified. Packaging and signing limits are explicit. |
 
 ## Packaging verification

@@ -343,6 +343,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
     public bool IsListView => ViewMode == LibraryViewMode.List;
 
+    /// <summary>True when the active interface language is written right-to-left.</summary>
+    public bool IsRightToLeft => _localization.CurrentLanguageInfo.IsRightToLeft;
+
     public bool ShowEmptyState => IsEmpty;
 
     public bool ShowGrid => !IsEmpty && ViewMode == LibraryViewMode.Grid;
@@ -1798,12 +1801,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     {
         foreach (var item in PrimaryNavigation)
         {
-            item.AccessibleName = $"{item.DisplayName}, {FormatChannelCount(item.Count)}";
+            item.AccessibleName =
+            $"{Helpers.TextDirection.Isolate(item.DisplayName)}, {FormatChannelCount(item.Count)}";
         }
 
         foreach (var item in Categories)
         {
-            item.AccessibleName = $"{item.DisplayName}, {FormatChannelCount(item.Count)}";
+            item.AccessibleName =
+            $"{Helpers.TextDirection.Isolate(item.DisplayName)}, {FormatChannelCount(item.Count)}";
         }
     }
 
@@ -1842,13 +1847,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         HeaderSubtitle = FormatChannelCount(VisibleChannels.Count);
     }
 
-    private string FormatChannelCount(int count)
-    {
-        var key = LocalizationPlural.IsSingular(_localization.CurrentLanguage, count)
-            ? "Count.Channels.One"
-            : "Count.Channels.Other";
-        return LocalizedFormat.Format(_localization, key, count);
-    }
+    private string FormatChannelCount(int count) =>
+        LocalizedFormat.FormatCounted(_localization, "Count.Channels", count);
 
     private void UpdateLocalizedText()
     {
@@ -1872,6 +1872,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         UpdateAccessibleNames();
 
+        OnPropertyChanged(nameof(IsRightToLeft));
         OnPropertyChanged(nameof(SortLabel));
         OnPropertyChanged(nameof(CategorySortTooltip));
         OnPropertyChanged(nameof(SelectionSummary));

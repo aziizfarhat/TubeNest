@@ -50,6 +50,30 @@ public class LocalizationAuditTests
         "CategoryColors.cs",
     };
 
+    /// <summary>
+    /// Keys whose value may legitimately stay identical to English: brands, product names,
+    /// format examples and words that are spelled the same in the translated language.
+    /// <c>Category.Icon.*</c> is allowed as a family because icon labels are single nouns that
+    /// often match across languages (for example "Design" or "Pizza").
+    /// </summary>
+    private static readonly HashSet<string> UntranslatedEnglishAllowed = new(StringComparer.Ordinal)
+    {
+        "App.Name",
+        "Common.Version",
+        "Channel.UrlPlaceholder",
+        "Channel.HandlePlaceholder",
+        "Channel.FieldDescription",
+        "Channel.Avatar",
+        "Selection.DropCount",
+        "Category.CustomColorHint",
+        "Settings.YouTube.Title",
+        "About.DotNet",
+        "About.Avalonia",
+        "Accent.Violet",
+        "Library.Preview.Mode",
+        "Library.Count.Avatars",
+    };
+
     [Fact]
     public void Placeholders_match_between_every_language_and_english()
     {
@@ -112,7 +136,7 @@ public class LocalizationAuditTests
             foreach (Match match in CodeKeyPattern.Matches(text))
             {
                 var key = match.Groups[1].Value;
-                if (!english.Contains(key))
+                if (!IsKnownKey(english, key))
                 {
                     missing.Add($"{Relative(file)} -> {key}");
                 }
@@ -236,6 +260,88 @@ public class LocalizationAuditTests
             "Color literals belong in Tokens.axaml:" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
+    [Fact]
+    public void Every_catalog_defines_exactly_the_english_keys()
+    {
+        var catalogs = LoadCatalogs();
+        var english = catalogs.Single(catalog => catalog.Info.Code == "en").Strings.Keys.ToHashSet(StringComparer.Ordinal);
+
+        foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
+        {
+            var missing = english.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
+            var extra = catalog.Strings.Keys.Except(english, StringComparer.Ordinal).ToArray();
+
+            Assert.True(missing.Length == 0, $"{catalog.Info.Code} is missing: {string.Join(", ", missing)}");
+            Assert.True(extra.Length == 0, $"{catalog.Info.Code} has unknown keys: {string.Join(", ", extra)}");
+        }
+    }
+
+    [Fact]
+    public void No_catalog_contains_an_empty_translation()
+    {
+        foreach (var catalog in LoadCatalogs())
+        {
+            foreach (var (key, value) in catalog.Strings)
+            {
+                Assert.False(
+                    string.IsNullOrWhiteSpace(value),
+                    $"{catalog.Info.Code} has an empty value for '{key}'.");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_counted_base_has_all_six_plural_variants_in_every_catalog()
+    {
+        foreach (var catalog in LoadCatalogs())
+        {
+            foreach (var keyBase in LocalizationPlural.CountedKeys)
+            {
+                foreach (var category in LocalizationPlural.Categories)
+                {
+                    var key = keyBase + "." + LocalizationPlural.Suffix(category);
+                    Assert.True(
+                        catalog.Strings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value),
+                        $"{catalog.Info.Code} is missing '{key}'.");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Only_allow_listed_values_are_left_untranslated()
+    {
+        var catalogs = LoadCatalogs();
+        var english = catalogs.Single(catalog => catalog.Info.Code == "en");
+        var offenders = new List<string>();
+
+        foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
+        {
+            foreach (var (key, value) in english.Strings)
+            {
+                if (!catalog.Strings.TryGetValue(key, out var translation) ||
+                    !string.Equals(value, translation, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (UntranslatedEnglishAllowed.Contains(key) ||
+                    key.StartsWith("Category.Icon.", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                offenders.Add($"{catalog.Info.Code} -> {key} = \"{translation}\"");
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Untranslated values (add a translation or extend the allow-list):" +
+            Environment.NewLine +
+            string.Join(Environment.NewLine, offenders));
+    }
+
     private static IReadOnlyList<LanguageCatalog> LoadCatalogs() =>
         LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly);
 
@@ -244,6 +350,13 @@ public class LocalizationAuditTests
         var english = LoadCatalogs().Single(catalog => catalog.Info.Code == "en");
         return english.Strings.Keys.ToHashSet(StringComparer.Ordinal);
     }
+
+    /// <summary>
+    /// A literal is a known key when it exists verbatim, or when it is a counted base whose
+    /// <c>.Other</c> variant exists. Counted strings are resolved through <c>GetCounted</c>.
+    /// </summary>
+    private static bool IsKnownKey(HashSet<string> english, string key) =>
+        english.Contains(key) || english.Contains(key + ".Other");
 
     private static IEnumerable<string> SourceFiles(string pattern)
     {

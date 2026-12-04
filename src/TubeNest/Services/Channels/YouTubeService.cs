@@ -1,8 +1,7 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http;
-using System.Text;
 using System.Text.Json;
+using TubeNest.Helpers;
 using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
@@ -261,40 +260,12 @@ public sealed class YouTubeService : IYouTubeService
                string.Equals(NormalizeForComparison(lastSegment), target, StringComparison.Ordinal);
     }
 
-    /// <summary>Lower-cases and removes combining marks so encoded/raw/NFC/NFD names compare equal.</summary>
-    internal static string NormalizeForComparison(string value)
-    {
-        var trimmed = value.Trim().TrimStart('@');
-        var decomposed = trimmed.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
+    /// <summary>Lower-cases and strips Latin accents and Arabic harakat so encoded/raw/NFC/NFD names compare equal.</summary>
+    internal static string NormalizeForComparison(string value) =>
+        TextNormalization.NormalizeForComparison(value);
 
-            builder.Append(char.ToLowerInvariant(character));
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
-
-    /// <summary>Removes combining marks while preserving case, for the one diacritics retry.</summary>
-    internal static string StripDiacritics(string value)
-    {
-        var decomposed = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(character);
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
+    /// <summary>Strips Latin accents and Arabic harakat while preserving case, for the one diacritics retry.</summary>
+    internal static string StripDiacritics(string value) => TextNormalization.StripDiacritics(value);
 
     /// <inheritdoc/>
     public async Task<bool> TestConnectionAsync(string? apiKey = null, CancellationToken cancellationToken = default)

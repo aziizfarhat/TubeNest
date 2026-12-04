@@ -27,15 +27,35 @@ public sealed class Category
 
     /// <summary>
     /// Name shown for <paramref name="languageCode"/>: the translation when present and
-    /// non-empty, otherwise <see cref="BaseName"/>.
+    /// non-empty, otherwise the base language for a regional code (<c>fr-CA</c> → <c>fr</c>),
+    /// otherwise <see cref="BaseName"/>.
     /// </summary>
     public string GetDisplayName(string? languageCode)
     {
-        if (!string.IsNullOrWhiteSpace(languageCode) &&
-            Translations.TryGetValue(languageCode, out var translated) &&
-            !string.IsNullOrWhiteSpace(translated))
+        if (!string.IsNullOrWhiteSpace(languageCode))
         {
-            return translated;
+            var candidate = languageCode.Trim();
+            while (candidate.Length > 0)
+            {
+                if (Translations.TryGetValue(candidate, out var translated) &&
+                    !string.IsNullOrWhiteSpace(translated))
+                {
+                    return translated;
+                }
+
+                var separator = candidate.LastIndexOf('-');
+                if (separator < 0)
+                {
+                    separator = candidate.LastIndexOf('_');
+                }
+
+                if (separator <= 0)
+                {
+                    break;
+                }
+
+                candidate = candidate[..separator];
+            }
         }
 
         return BaseName;

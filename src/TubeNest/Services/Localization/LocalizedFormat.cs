@@ -37,4 +37,15 @@ public static class LocalizedFormat
             localization.Get(key),
             arguments);
     }
+
+    /// <summary>Resolves the CLDR variant of a counted string and formats it.</summary>
+    public static string FormatCounted(ILocalizationService localization, string keyBase, int count)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+
+        return string.Format(
+            CultureFor(localization.CurrentLanguage),
+            localization.GetCounted(keyBase, count),
+            count);
+    }
 }

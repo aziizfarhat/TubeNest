@@ -10,7 +10,7 @@ public sealed class LocalizationService : ILocalizationService
 
     private readonly Dictionary<string, LanguageCatalog> _catalogs;
     private readonly Dictionary<string, LocalizedString> _strings = new(StringComparer.Ordinal);
-    private string _currentLanguage;
+    private LanguageInfo _currentLanguageInfo;
 
     public LocalizationService(IEnumerable<LanguageCatalog> catalogs, string? initialLanguage = null)
     {
@@ -40,9 +40,9 @@ public sealed class LocalizationService : ILocalizationService
             .OrderBy(info => info.Code, StringComparer.Ordinal)
             .ToArray();
 
-        _currentLanguage = initialLanguage is not null && _catalogs.TryGetValue(initialLanguage, out var initial)
-            ? initial.Info.Code
-            : FallbackLanguageCode;
+        _currentLanguageInfo = initialLanguage is not null && _catalogs.TryGetValue(initialLanguage, out var initial)
+            ? initial.Info
+            : _catalogs[FallbackLanguageCode].Info;
 
         // Pre-create every known key so language switches update a stable set of entries.
         foreach (var key in list.SelectMany(catalog => catalog.Strings.Keys).Distinct(StringComparer.Ordinal))
@@ -51,7 +51,11 @@ public sealed class LocalizationService : ILocalizationService
         }
     }
 
-    public string CurrentLanguage => _currentLanguage;
+    public string CurrentLanguage => _currentLanguageInfo.Code;
+
+    public LanguageInfo CurrentLanguageInfo => _currentLanguageInfo;
+
+    public LanguageDirection Direction => _currentLanguageInfo.Direction;
 
     public IReadOnlyList<LanguageInfo> AvailableLanguages { get; }
 
@@ -60,6 +64,17 @@ public sealed class LocalizationService : ILocalizationService
     public LocalizedString this[string key] => GetEntry(key);
 
     public string Get(string key) => GetEntry(key).Value;
+
+    public string GetCounted(string keyBase, int count)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(keyBase);
+
+        var category = LocalizationPlural.SelectRule(_currentLanguageInfo.PluralRule, count);
+        return ResolveCounted(keyBase, category);
+    }
+
+    public string FormatCounted(string keyBase, int count) =>
+        string.Format(LocalizedFormat.CultureFor(CurrentLanguage), GetCounted(keyBase, count), count);
 
     public void SetLanguage(string languageCode)
     {
@@ -70,12 +85,12 @@ public sealed class LocalizationService : ILocalizationService
             throw new ArgumentException($"Unknown language '{languageCode}'.", nameof(languageCode));
         }
 
-        if (string.Equals(catalog.Info.Code, _currentLanguage, StringComparison.Ordinal))
+        if (string.Equals(catalog.Info.Code, CurrentLanguage, StringComparison.Ordinal))
         {
             return;
         }
 
-        _currentLanguage = catalog.Info.Code;
+        _currentLanguageInfo = catalog.Info;
 
         foreach (var entry in _strings.Values)
         {
@@ -101,7 +116,7 @@ public sealed class LocalizationService : ILocalizationService
 
     private string Resolve(string key)
     {
-        if (_catalogs.TryGetValue(_currentLanguage, out var current) &&
+        if (_catalogs.TryGetValue(CurrentLanguage, out var current) &&
             current.Strings.TryGetValue(key, out var value))
         {
             return value;
@@ -114,5 +129,35 @@ public sealed class LocalizationService : ILocalizationService
         }
 
         return key;
+    }
+
+    /// <summary>
+    /// Resolves the exact CLDR variant, then <c>.Other</c> in the active language, then the same
+    /// two candidates in English. This keeps a partially translated catalog useful.
+    /// </summary>
+    private string ResolveCounted(string keyBase, PluralCategory category)
+    {
+        var exact = keyBase + "." + LocalizationPlural.Suffix(category);
+        var other = keyBase + "." + LocalizationPlural.Suffix(PluralCategory.Other);
+
+        foreach (var code in new[] { CurrentLanguage, FallbackLanguageCode })
+        {
+            if (!_catalogs.TryGetValue(code, out var catalog))
+            {
+                continue;
+            }
+
+            if (catalog.Strings.TryGetValue(exact, out var variant))
+            {
+                return variant;
+            }
+
+            if (catalog.Strings.TryGetValue(other, out var fallback))
+            {
+                return fallback;
+            }
+        }
+
+        return keyBase;
     }
 }

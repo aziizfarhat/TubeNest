@@ -21,14 +21,14 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1126 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1221 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1119 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1214 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These are the final Phase 10 numbers, re-run on 2026-12-03 after
-the version and packaging changes.
+skipped in either configuration. These numbers were re-run on 2026-12-04 after the L1 language
+pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests).
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1225,6 +1225,49 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
 6. **Draft release only.** A human reviews the archives and notes before publishing.
 7. **No license choice.** The repository owner must decide; the notices stay neutral.
 
+## Pass L1 - language registry, CLDR plurals and live RTL (DONE)
+
+Language support is now data plus one registry entry, not a chain of special cases.
+
+- [x] `LanguageRegistry` declares every planned language (`en`, `fr`, `ar`, `it`, `de`,
+      `es`, `pt`, `ru`, `uk`, `ja`, `zh`, `ko`) with native name, direction, CLDR plural
+      rule and optional font fallback. `ar-EG` and other region codes resolve to their base
+      language; the fallback chain stays current language → English → key.
+- [x] `PluralRules` implements the CLDR integer categories `zero`, `one`, `two`, `few`,
+      `many` and `other` for those languages. `GetCounted`/`FormatCounted` select the
+      variant, fall back to `other`, then to English. Existing English and French output is
+      unchanged, including French singular for 0 and 1.
+- [x] Arabic catalog (`ar.json`, 418 keys) covers every UI string, all 35 built-in category
+      names, all 66 icon labels, placeholders and plural variants. It is machine-assisted MSA and
+      still needs a native review; Latin brand and technical terms stay in Latin script.
+- [x] Live direction: `AppDirection` tracks open windows weakly and applies `FlowDirection` on
+      startup, on every dialog, and on every language change. Popups, menus, tooltips and flyouts
+      inherit through the visual/logical tree. The title bar keeps dragging, double-click
+      maximize and Snap Layouts; platform caption buttons are left to the OS.
+- [x] The channel grid, sidebar, toolbar, lists, dialogs, fields and scrollbars mirror. Channel
+      drop geometry (`ChannelDropIndex`, `ChannelDropLayout`) takes a `rightToLeft` flag and
+      mirrors origin, preview and insertion index; keyboard Left/Right follow visual order.
+- [x] Mixed-direction text is isolated with Unicode LRI/RLI…PDI runs when dynamic values are
+      concatenated (accessible card/navigation names, group-delete lists, backup file names), so
+      separators stay in the surrounding paragraph direction. Per-text `FlowDirection` still
+      drives ellipsis side, and card/list tooltips show the full untrimmed name in the same
+      direction.
+- [x] A test-only `qps` pseudo-locale builds an RTL catalog from English with roughly +40%
+      text. It is excluded from Release and drives headless layout tests for the main window,
+      Settings, About and every dialog at minimum size.
+- [x] `TextNormalization` is the single script-aware search normalizer. It removes Latin
+      diacritics only for Latin, strips Arabic harakat/tashkeel, preserves Japanese voiced and
+      semi-voiced marks, Hangul and Cyrillic `й`/`ё`/`ї`, and is shared by channel,
+      category, picker and URL-diacritics paths.
+- [x] No `InvariantGlobalization`; numbers and dates use the active catalog culture. Arabic
+      UI numbers deliberately keep Western digits to match typed handles and URLs, with Arabic
+      separators/dates.
+- [x] The localization audit now covers every catalog: exact key and placeholder parity, all six
+      plural variants, non-empty values and an explicit untranslated-English allow-list.
+- [x] Fonts: no new large bundle. `ContentFontFamily` falls back through Segoe UI Arabic, Noto
+      Sans Arabic, Noto Sans/CJK, Yu Gothic UI, Microsoft YaHei UI and Malgun Gothic. Linux needs
+      the Noto families and ICU installed; both are documented in PLATFORMS.md.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -1484,9 +1527,10 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
 5. **Runtime strings resolve by key.** Notifications and status messages store localization keys and
    re-resolve on `LanguageChanged`; settings errors store the active `LocalizedString`. This avoids
    caching a translation while still letting a message survive a language switch.
-6. **Plural and number rules follow the UI language.** `LocalizationPlural` encodes the French
-   0/1 singular rule explicitly, and `LocalizedFormat` uses the selected catalog's culture for
-   `string.Format` instead of the OS culture.
+6. **Plural and number rules follow the UI language.** `PluralRules` implements the CLDR
+   categories per language, and `LocalizedFormat` uses the selected catalog's culture for
+   `string.Format` instead of the OS culture. A missing variant falls back to the active
+   language's `other`, then to English.
 7. **Audits are tests, not conventions.** The catalog parity, placeholder, key-reference, hardcoded
    text and color-literal checks run in the normal suite, so a new string or color cannot bypass
    localization or theming silently.
@@ -1496,12 +1540,17 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
 1. Copy `src/TubeNest/Resources/Languages/en.json` to `<code>.json` (for example `es.json`).
 2. Translate every `strings` value and set `language.code`, `displayName` and `nativeName`.
    Keep UI text, `{0}` placeholders and key names unchanged; only values are translated.
-3. Rebuild. `LanguageCatalogProvider` embeds every JSON resource and the selector lists the new
-   language automatically. No C# or XAML change is needed.
-4. Run the suite. `LocalizationAuditTests` verifies key parity and placeholders, and
-   `LocalizationTests` proves a third catalog is selectable and falls back to English for gaps.
-5. `LocalizationPlural.IsSingular` and `LocalizedFormat` already handle English and French; add a
-   rule there only if the new language has a different plural or number convention.
+   Counted keys must match English key-for-key, including every plural variant the audit checks.
+   At runtime a missing variant falls back to `other`, then to English.
+3. Add or confirm one `LanguageRegistry` entry: BCP-47 code, English and native names, writing
+   direction, plural-rule id and optional font fallback. Region codes inherit their base entry, so
+   `es-MX` needs no separate row when `es` exists.
+4. Rebuild. `LanguageCatalogProvider` embeds every JSON resource and the selector lists the new
+   language automatically. No XAML change is needed.
+5. Run the suite. `LocalizationAuditTests` checks key/placeholder parity, non-empty values,
+   plural completeness and the untranslated-English allow-list. `LocalizationTests` and
+   `LanguageRegistryTests` prove selection, fallback and region resolution; the test-only
+   `qps` pseudo-locale covers right-to-left layout.
 
 ## Next steps
 

@@ -71,4 +71,20 @@ public class TextDirectionTests
     {
         Assert.False(TextDirection.IsRightToLeft("2026"));
     }
+
+    [Fact]
+    public void Isolation_uses_the_first_strong_direction_and_closes_the_run()
+    {
+        var latin = TextDirection.Isolate("Deep Field");
+        Assert.Equal('\u2066', latin[0]);
+        Assert.Equal('\u2069', latin[^1]);
+        Assert.Equal("Deep Field", latin[1..^1]);
+
+        var arabic = TextDirection.Isolate("قرية الجدة");
+        Assert.Equal('\u2067', arabic[0]);
+        Assert.Equal('\u2069', arabic[^1]);
+        Assert.Equal("قرية الجدة", arabic[1..^1]);
+        Assert.Equal(string.Empty, TextDirection.Isolate(null));
+        Assert.Equal(string.Empty, TextDirection.Isolate(string.Empty));
+    }
 }

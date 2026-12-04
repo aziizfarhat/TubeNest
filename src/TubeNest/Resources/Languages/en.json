@@ -54,7 +54,11 @@
     "Search.Clear": "Clear search",
     "Search.ClearAction": "Clear search",
 
+    "Count.Channels.Zero": "No channels",
     "Count.Channels.One": "{0} channel",
+    "Count.Channels.Two": "Two channels",
+    "Count.Channels.Few": "{0} channels",
+    "Count.Channels.Many": "{0} channels",
     "Count.Channels.Other": "{0} channels",
 
     "Empty.Library.Title": "Your library is empty",
@@ -198,7 +202,11 @@
     "Category.ReorderHint": "Drag to reorder. Drop a channel here to move it. Right-click for actions.",
     "Category.DeleteTitle": "Delete \"{0}\"?",
     "Category.DeleteChannels.None": "This category has no channels.",
+    "Category.DeleteChannels.Zero": "This category has no channels.",
     "Category.DeleteChannels.One": "{0} channel is in this category and will be moved.",
+    "Category.DeleteChannels.Two": "Two channels are in this category and will be moved.",
+    "Category.DeleteChannels.Few": "{0} channels are in this category and will be moved.",
+    "Category.DeleteChannels.Many": "{0} channels are in this category and will be moved.",
     "Category.DeleteChannels.Other": "{0} channels are in this category and will be moved.",
     "Category.DeleteTarget": "Move channels to",
     "Category.DeleteWarning": "No channel will be deleted.",

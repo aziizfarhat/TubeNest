@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using TubeNest.Helpers;
 using TubeNest.Infrastructure;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
@@ -141,7 +142,9 @@ public partial class SettingsDialog : Window
         {
             var localization = LocalizationHost.Current;
             var preview = new ImportPreviewViewModel(localization, _transfer, package, isRestore);
-            var plan = await new ImportPreviewDialog(preview).ShowDialog<LibraryImportPlan?>(this);
+            var previewDialog = new ImportPreviewDialog(preview);
+            AppDirection.Apply(previewDialog);
+            var plan = await previewDialog.ShowDialog<LibraryImportPlan?>(this);
 
             if (plan is null)
             {
@@ -154,7 +157,9 @@ public partial class SettingsDialog : Window
                 return;
             }
 
-            await new ImportReportDialog(new ImportReportViewModel(localization, report)).ShowDialog(this);
+            var reportDialog = new ImportReportDialog(new ImportReportViewModel(localization, report));
+            AppDirection.Apply(reportDialog);
+            await reportDialog.ShowDialog(this);
         }
         finally
         {

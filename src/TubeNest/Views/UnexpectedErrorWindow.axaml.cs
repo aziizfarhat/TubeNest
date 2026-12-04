@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using TubeNest.Helpers;
 using TubeNest.Services.Platform;
 using TubeNest.ViewModels;
 
@@ -16,6 +17,7 @@ public partial class UnexpectedErrorWindow : Window
     public UnexpectedErrorWindow()
     {
         InitializeComponent();
+        AppDirection.Apply(this);
     }
 
     public UnexpectedErrorWindow(UnexpectedErrorViewModel viewModel)

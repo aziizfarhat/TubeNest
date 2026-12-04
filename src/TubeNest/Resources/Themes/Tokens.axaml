@@ -6,9 +6,10 @@
     <CornerRadius x:Key="RadiusMd">12</CornerRadius>
     <CornerRadius x:Key="RadiusLg">16</CornerRadius>
 
-    <!-- User content may be Arabic or Hebrew. The first family keeps the existing Windows metrics;
-         the rest are fallbacks for scripts the primary family may not cover. -->
-    <FontFamily x:Key="ContentFontFamily">Segoe UI, Segoe UI Arabic, Noto Sans Arabic, Tahoma, Arial</FontFamily>
+    <!-- User content may be Arabic, Hebrew, Cyrillic or CJK. The first family keeps the existing
+         Windows metrics; the rest are platform fallbacks for scripts the primary family may not
+         cover. Linux desktops need the Noto families installed; nothing large is bundled. -->
+    <FontFamily x:Key="ContentFontFamily">Segoe UI, Segoe UI Arabic, Noto Sans Arabic, Tahoma, Arial, Noto Sans, Noto Sans CJK SC, Noto Sans CJK JP, Noto Sans CJK KR, Yu Gothic UI, Microsoft YaHei UI, Malgun Gothic</FontFamily>
 
     <ResourceDictionary.ThemeDictionaries>
 

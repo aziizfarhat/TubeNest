@@ -20,7 +20,7 @@ public class SettingsViewModelTests
     {
         var (viewModel, _, _) = Create();
 
-        Assert.Equal(new[] { "en", "fr" }, viewModel.Languages.Select(option => option.Code));
+        Assert.Equal(new[] { "ar", "en", "fr" }, viewModel.Languages.Select(option => option.Code));
         Assert.Equal("en", viewModel.SelectedLanguage?.Code);
     }
 
@@ -33,6 +33,26 @@ public class SettingsViewModelTests
         viewModel.SelectedLanguage = french;
 
         Assert.Equal("fr", localization.CurrentLanguage);
+    }
+
+    [Fact]
+    public void Selecting_arabic_switches_direction_and_persists_it()
+    {
+        var settings = new RecordingSettingsService();
+        var localization = TestData.CreateLocalization();
+        var viewModel = new SettingsViewModel(
+            localization,
+            new ThemeService(new RecordingThemeApplier()),
+            TestData.CreateAccent(),
+            settings,
+            new InMemorySecretsStore(),
+            new FakeYouTubeService());
+
+        viewModel.SelectedLanguage = viewModel.Languages.Single(option => option.Code == "ar");
+
+        Assert.Equal("ar", localization.CurrentLanguage);
+        Assert.Equal(LanguageDirection.RightToLeft, localization.CurrentLanguageInfo.Direction);
+        Assert.Equal("ar", settings.Current.Language);
     }
 
     [Fact]

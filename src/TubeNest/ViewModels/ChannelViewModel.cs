@@ -106,7 +106,11 @@ public sealed partial class ChannelViewModel : ViewModelBase
             }
 
             var key = IsFavorite ? "Channel.AccessibleName.Favorite" : "Channel.AccessibleName";
-            var name = LocalizedFormat.Format(_localization, key, DisplayName, CategoryName);
+            var name = LocalizedFormat.Format(
+                _localization,
+                key,
+                TextDirection.Isolate(DisplayName),
+                TextDirection.Isolate(CategoryName));
             return IsSelected
                 ? name + _localization.Get("Channel.AccessibleName.SelectedSuffix")
                 : name;

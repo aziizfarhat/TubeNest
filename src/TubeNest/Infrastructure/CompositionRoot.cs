@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -48,11 +49,13 @@ public static class CompositionRoot
 
         // The {loc:Tr} markup extension cannot use constructor injection, so the
         // localization service is published once, after the container is built.
-        LocalizationHost.Initialize(provider.GetRequiredService<ILocalizationService>());
+        var localization = provider.GetRequiredService<ILocalizationService>();
+        LocalizationHost.Initialize(localization);
+        AppDirection.Initialize(localization);
 
         ApplyStartupSettings(
             provider.GetRequiredService<ISettingsService>().Current,
-            provider.GetRequiredService<ILocalizationService>(),
+            localization,
             provider.GetRequiredService<IThemeService>(),
             provider.GetRequiredService<IAccentService>());
 

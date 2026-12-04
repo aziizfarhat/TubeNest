@@ -12,6 +12,9 @@ public static class LocalizationHost
         _current ?? throw new InvalidOperationException(
             "Localization has not been initialized. Call LocalizationHost.Initialize() from the composition root.");
 
+    /// <summary>The initialized service, or <c>null</c> when startup has not reached it yet.</summary>
+    public static ILocalizationService? CurrentOrDefault => _current;
+
     public static void Initialize(ILocalizationService service)
     {
         ArgumentNullException.ThrowIfNull(service);

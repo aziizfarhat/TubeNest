@@ -16,12 +16,13 @@ public class LocalizationTests
             entries.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal));
 
     [Fact]
-    public void Embedded_catalogs_contain_english_and_french()
+    public void Embedded_catalogs_contain_english_french_and_arabic()
     {
         var codes = LoadCatalogs().Select(catalog => catalog.Info.Code).ToArray();
 
         Assert.Contains("en", codes);
         Assert.Contains("fr", codes);
+        Assert.Contains("ar", codes);
     }
 
     [Fact]
@@ -45,8 +46,9 @@ public class LocalizationTests
     {
         var service = new LocalizationService(LoadCatalogs());
 
-        Assert.Equal(new[] { "en", "fr" }, service.AvailableLanguages.Select(info => info.Code));
+        Assert.Equal(new[] { "ar", "en", "fr" }, service.AvailableLanguages.Select(info => info.Code));
         Assert.Equal("Français", service.AvailableLanguages.Single(info => info.Code == "fr").NativeName);
+        Assert.Equal("العربية", service.AvailableLanguages.Single(info => info.Code == "ar").NativeName);
     }
 
     [Fact]
@@ -163,13 +165,18 @@ public class LocalizationTests
 
         Assert.Contains("TubeNest.Resources.Languages.en.json", names);
         Assert.Contains("TubeNest.Resources.Languages.fr.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.ar.json", names);
     }
 
     [Fact]
-    public void A_third_language_catalog_is_supported_without_code_changes()
+    public void A_catalog_and_one_registry_entry_are_enough_for_a_new_language()
     {
         var english = Catalog("en", ("Nav.AllChannels", "All Channels"), ("Only.English", "English only"));
         var french = Catalog("fr", ("Nav.AllChannels", "Toutes les chaînes"), ("Only.English", "Anglais seulement"));
+
+        // Spanish is already in LanguageRegistry, so a catalog only supplies its code and names;
+        // direction, plural rule and font hint come from the registry. No view, view model or
+        // service change is needed.
         var spanish = new LanguageCatalog(
             new LanguageInfo("es", "Spanish", "Español"),
             new Dictionary<string, string>
@@ -180,12 +187,27 @@ public class LocalizationTests
         var service = new LocalizationService(new[] { english, french, spanish });
 
         Assert.Equal(new[] { "en", "es", "fr" }, service.AvailableLanguages.Select(info => info.Code));
-        Assert.Equal("Español", service.AvailableLanguages.Single(info => info.Code == "es").NativeName);
+        var metadata = service.AvailableLanguages.Single(info => info.Code == "es");
+        Assert.Equal(LanguageDirection.LeftToRight, metadata.Direction);
+        Assert.Equal("es", metadata.PluralRule);
 
         service.SetLanguage("es");
 
         Assert.Equal("Todos los canales", service.Get("Nav.AllChannels"));
         // A key missing from the new catalog still falls back to English.
         Assert.Equal("English only", service.Get("Only.English"));
+    }
+
+    [Fact]
+    public void Parse_rejects_a_catalog_code_without_a_registry_entry()
+    {
+        const string json = """
+            { "language": { "code": "zz" }, "strings": { "Hello": "Hi" } }
+            """;
+
+        var exception = Assert.Throws<InvalidDataException>(() =>
+            LanguageCatalogProvider.Parse(json, "zz.json"));
+
+        Assert.Contains("LanguageRegistry", exception.Message);
     }
 }

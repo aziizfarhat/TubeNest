@@ -1,6 +1,6 @@
 # Platform support — TubeNest
 
-Last updated: 2026-12-03 · Version: 0.1.0
+Last updated: 2026-12-04 · Version: 0.1.0
 
 TubeNest targets `net10.0` with Avalonia 12.1.6 and uses only cross-platform .NET APIs outside a
 single, guarded Windows title-bar helper. This document states what has actually been verified,
@@ -76,7 +76,10 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 | Single instance | `Infrastructure/SingleInstanceGuard.cs` uses an exclusive lock file | `FileStream` sharing semantics are identical on Windows, Linux and macOS; the OS releases the handle on exit, so a crash does not leave a permanent lock. |
 | File path identity | `Persistence/JsonFileStore.cs` normalizes the lock key on Windows **and macOS** | Both default file systems are case-insensitive; Linux stays case-sensitive so distinct files never share a write gate. |
 | File names inside archives and avatars | Avatar files are generated names; archive entry lookup is case-insensitive | User-supplied file names are never reused, so invalid characters and path traversal cannot escape the target folder. `LibraryArchiveReader` rejects case-only entry duplicates even on Linux. |
-| Fonts | Inter is bundled through `Avalonia.Fonts.Inter` (`WithInterFont()`) | Missing glyphs fall back through the platform font stack; no system font is required for Latin UI text. |
+| Fonts | Inter is bundled through `Avalonia.Fonts.Inter` (`WithInterFont()`); `ContentFontFamily` additionally names Segoe UI Arabic, Noto Sans Arabic, Noto Sans, Noto Sans CJK, Yu Gothic UI, Microsoft YaHei UI and Malgun Gothic | Latin UI text needs no system font. Arabic, CJK and Cyrillic user text uses platform fallback: Windows and macOS supply these fonts; Linux needs the Noto families installed (for example `fonts-noto-core`, `fonts-noto-arabic`, `fonts-noto-cjk`). No large font is bundled. |
+| Globalization (ICU) | `InvariantGlobalization` is not enabled; `LocalizedFormat` uses the active catalog culture | Linux needs ICU (normally pulled in by the .NET runtime, package `libicu`). Without ICU, CLDR plurals, culture-aware sorting and Arabic date/number formatting degrade to invariant behavior. |
+| Writing direction | `AppDirection` applies `FlowDirection` per window and on live language change; controls inherit it | Direction is an app-level decision, not read from the OS locale. Arabic mirrors the sidebar, toolbar, grids, dialogs, drag/drop geometry and Left/Right keys; the Windows title bar keeps dragging, double-click maximize and Snap Layouts. |
+| Custom title bar in RTL | `WindowChrome.axaml` draws the client-area strip with framework `WindowDrawnDecorations` roles; the window direction is inherited | Windows keeps the native caption roles (drag, Snap Layouts, system menu, accessibility). Linux and macOS use `NullWindowChrome` and native decorations, so their caption placement is entirely OS-controlled. The headless host does not instantiate `WindowDrawnDecorations`, so RTL caption placement remains an owner visual check; the framework roles are unchanged, so button behaviour is not. |
 | Line endings | `.gitattributes` normalizes text files and forces LF for `*.sh` and `*.desktop` | Source files build the same on all three systems, and Unix scripts keep LF. |
 | Theme and accent | Runtime theme dictionaries plus a token applier | No registry, no OS theme API on non-Windows; the "System" choice follows Avalonia's detected theme. |
 | Icons | Windows `.ico`, Linux hicolor PNGs, macOS `.icns` | All are generated from `logo.png` by `scripts/Generate-AppIcon.ps1` and `scripts/Generate-PlatformIcons.ps1`. |
@@ -93,6 +96,10 @@ Before declaring a new platform supported, verify:
 5. Use the keyboard only: `Ctrl+F`, `Ctrl+N`, arrows, `Space`, `Enter`, `Menu`/`Shift+F10`,
    `Delete`, `Esc`; confirm the focus ring is visible and focus returns after dialogs.
 6. Add a channel with a local avatar; export the library, import it, and restore a backup.
+7. Select Arabic and confirm the whole window mirrors: sidebar on the right, grid fills from the
+   right, dialogs and menus are mirrored, Left/Right follow visual order, and a dragged card lands
+   on the previewed ghost. Check that Arabic joins correctly and that CJK/Cyrillic text is not
+   rendered as empty boxes.
 7. Open a channel in the default browser and open the data folder from About.
 8. Start a second instance and confirm the single-instance notice appears.
 9. Check the application icon, window icon and native title bar.

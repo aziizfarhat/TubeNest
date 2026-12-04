@@ -8,7 +8,8 @@ namespace TubeNest.Services.Localization;
 /// <summary>
 /// Discovers and parses embedded language catalogs.
 /// Adding a language means dropping a <c>*.json</c> file into
-/// <c>src/TubeNest/Resources/Languages</c>; no code change is required.
+/// <c>src/TubeNest/Resources/Languages</c> and adding one entry to
+/// <see cref="LanguageRegistry"/>; no other code change is required.
 /// </summary>
 public static class LanguageCatalogProvider
 {
@@ -107,10 +108,28 @@ public static class LanguageCatalogProvider
         }
 
         var code = file.Language.Code.Trim();
-        var displayName = string.IsNullOrWhiteSpace(file.Language.DisplayName) ? code : file.Language.DisplayName.Trim();
-        var nativeName = string.IsNullOrWhiteSpace(file.Language.NativeName) ? displayName : file.Language.NativeName.Trim();
+        var definition = LanguageRegistry.Find(code)
+            ?? throw new InvalidDataException(
+                $"Language file '{sourceName}' uses code '{code}', which has no entry in {nameof(LanguageRegistry)}.");
 
-        return new LanguageCatalog(new LanguageInfo(code, displayName, nativeName), strings);
+        // The catalog may provide a more specific display name (for example "French (Canada)"),
+        // but direction and plural rules always come from the registry.
+        var displayName = string.IsNullOrWhiteSpace(file.Language.DisplayName)
+            ? definition.EnglishName
+            : file.Language.DisplayName.Trim();
+        var nativeName = string.IsNullOrWhiteSpace(file.Language.NativeName)
+            ? definition.NativeName
+            : file.Language.NativeName.Trim();
+
+        return new LanguageCatalog(
+            new LanguageInfo(
+                code,
+                displayName,
+                nativeName,
+                definition.Direction,
+                definition.PluralRuleId,
+                definition.FontFallbackHint),
+            strings);
     }
 
     private sealed class LanguageFile

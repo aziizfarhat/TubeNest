@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using TubeNest.Helpers;
 using TubeNest.Models;
 
 namespace TubeNest.Services.Channels;
@@ -12,42 +11,11 @@ namespace TubeNest.Services.Channels;
 public static class ChannelSearch
 {
     /// <summary>
-    /// Lowercases, strips diacritics and collapses whitespace so two spellings of the same word
-    /// compare equal. Used by both search and the name/handle sort keys.
+    /// Lowercases, strips Latin accents and Arabic harakat, folds ligatures and collapses
+    /// whitespace so two spellings of the same word compare equal. Used by both search and the
+    /// name/handle sort keys.
     /// </summary>
-    public static string Normalize(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var decomposed = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-
-        foreach (var character in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            builder.Append(char.ToLowerInvariant(character));
-        }
-
-        var normalized = builder.ToString().Normalize(NormalizationForm.FormC);
-
-        // FormD leaves a few common ligatures intact, so fold them explicitly.
-        normalized = normalized
-            .Replace("œ", "oe", StringComparison.Ordinal)
-            .Replace("æ", "ae", StringComparison.Ordinal)
-            .Replace("ø", "o", StringComparison.Ordinal)
-            .Replace("ß", "ss", StringComparison.Ordinal);
-
-        return string.Join(
-            ' ',
-            normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-    }
+    public static string Normalize(string? value) => TextNormalization.NormalizeForSearch(value);
 
     /// <summary>True when every word of <paramref name="query"/> occurs in the channel text.</summary>
     public static bool Matches(Channel channel, string? query)

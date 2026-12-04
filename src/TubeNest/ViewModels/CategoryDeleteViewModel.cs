@@ -67,20 +67,9 @@ public sealed partial class CategoryDeleteViewModel : ViewModelBase
 
     public string Title => LocalizedFormat.Format(_localization, "Category.DeleteTitle", CategoryName);
 
-    public string Summary
-    {
-        get
-        {
-            var key = ChannelCount switch
-            {
-                0 => "Category.DeleteChannels.None",
-                1 => "Category.DeleteChannels.One",
-                _ => "Category.DeleteChannels.Other",
-            };
-
-            return LocalizedFormat.Format(_localization, key, ChannelCount);
-        }
-    }
+    public string Summary => ChannelCount == 0
+        ? _localization.Get("Category.DeleteChannels.None")
+        : _localization.FormatCounted("Category.DeleteChannels", ChannelCount);
 
     public string ConfirmLabel => _localization.Get("Category.DeleteConfirm");
 
