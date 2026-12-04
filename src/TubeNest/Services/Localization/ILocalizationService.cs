@@ -35,7 +35,17 @@ public interface ILocalizationService
     /// <summary>Resolves and formats a counted string with the active language's culture.</summary>
     string FormatCounted(string keyBase, int count);
 
-    /// <summary>Switches language. Throws when the code is not a loaded language.</summary>
+    /// <summary>
+    /// Resolves a requested BCP-47 code to the code of a loaded catalog. Exact codes win,
+    /// then the registered base language, then the language's default regional catalog
+    /// (for example <c>pt</c> → <c>pt-BR</c>). Returns <c>null</c> when nothing matches.
+    /// </summary>
+    string? ResolveLanguageCode(string? languageCode);
+
+    /// <summary>
+    /// Switches language. Region-qualified codes resolve through
+    /// <see cref="ResolveLanguageCode"/>; unknown codes throw.
+    /// </summary>
     void SetLanguage(string languageCode);
 
     /// <summary>Raised after the current language changed and all entries were updated.</summary>

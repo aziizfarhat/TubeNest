@@ -51,11 +51,25 @@ public class LocalizationAuditTests
     };
 
     /// <summary>
-    /// Keys whose value may legitimately stay identical to English: brands, product names,
-    /// format examples and words that are spelled the same in the translated language.
-    /// <c>Category.Icon.*</c> is allowed as a family because icon labels are single nouns that
-    /// often match across languages (for example "Design" or "Pizza").
+    /// Product and format names that must survive translation verbatim. The test only requires a
+    /// term when the English source contains it, so a term that is not relevant to a key is not
+    /// forced into the translation.
     /// </summary>
+    private static readonly string[] BrandTerms =
+    {
+        "TubeNest", "YouTube", "Google", "GitHub", "Avalonia", ".NET", "JSON", "ZIP",
+        "API", "PNG", "JPEG", "GIF", "BMP", "WebP", "Windows", "Linux", "macOS",
+    };
+
+    /// <summary>
+    /// Established non-Latin spellings of a brand name. A translation passes the brand check
+    /// when it keeps the Latin term or uses the language's own rendering of it.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> LocalizedBrandNames = new(StringComparer.Ordinal)
+    {
+        ["ar"] = new[] { "يوتيوب" }, // Arabic spelling of YouTube in the existing catalog.
+    };
+
     private static readonly HashSet<string> UntranslatedEnglishAllowed = new(StringComparer.Ordinal)
     {
         "App.Name",
@@ -72,6 +86,14 @@ public class LocalizationAuditTests
         "Accent.Violet",
         "Library.Preview.Mode",
         "Library.Count.Avatars",
+
+        // Words that are spelled identically in the target language, or a technical term the
+        // language keeps in English. They are listed explicitly so a real leftover is still
+        // caught.
+        "Channel.FieldHandle",          // German keeps the YouTube term "Handle".
+        "Theme.System",                 // German "System" is the same word.
+        "Category.Color",               // Spanish "Color" is the same word.
+        "Settings.YouTube.Status.Error", // Spanish "Error" is the same word.
     };
 
     [Fact]
@@ -307,6 +329,124 @@ public class LocalizationAuditTests
             }
         }
     }
+
+    [Fact]
+    public void No_catalog_mixes_scripts_inside_a_single_word()
+    {
+        var offenders = new List<string>();
+
+        foreach (var catalog in LoadCatalogs())
+        {
+            foreach (var (key, value) in catalog.Strings)
+            {
+                foreach (Match match in Regex.Matches(value, @"[\p{L}\p{M}\p{N}]+"))
+                {
+                    // A technical Latin token attached to a non-Latin word (Arabic "وhttps") is
+                    // legitimate typography, not script contamination. Strip the allow-listed
+                    // tokens before deciding whether the word really mixes scripts.
+                    var word = match.Value;
+                    foreach (var token in LatinTechnicalTokens)
+                    {
+                        word = word.Replace(token, string.Empty, StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    var scripts = word
+                        .Where(char.IsLetter)
+                        .Select(ScriptOf)
+                        .Where(script => script is not null)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
+
+                    if (scripts.Length > 1)
+                    {
+                        offenders.Add(
+                            $"{catalog.Info.Code} -> {key}: \"{match.Value}\" mixes {string.Join("+", scripts)}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Mixed-script words (check for a Latin letter inside Cyrillic/Arabic text):" +
+            Environment.NewLine +
+            string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void Brand_and_format_names_survive_translation()
+    {
+        var catalogs = LoadCatalogs();
+        var english = catalogs.Single(catalog => catalog.Info.Code == "en");
+        var offenders = new List<string>();
+
+        foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
+        {
+            foreach (var (key, source) in english.Strings)
+            {
+                if (!catalog.Strings.TryGetValue(key, out var translation))
+                {
+                    continue;
+                }
+
+                foreach (var term in BrandTerms)
+                {
+                    if (!source.Contains(term, StringComparison.Ordinal) ||
+                        translation.Contains(term, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var localized = LocalizedBrandNames.TryGetValue(catalog.Info.Code, out var forms) &&
+                        forms.Any(form => translation.Contains(form, StringComparison.Ordinal));
+
+                    if (!localized)
+                    {
+                        offenders.Add($"{catalog.Info.Code} -> {key}: missing \"{term}\" in \"{translation}\"");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "Brand/format names changed or dropped:" +
+            Environment.NewLine +
+            string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void Cyrillic_catalogs_are_not_mostly_latin_copies()
+    {
+        foreach (var catalog in LoadCatalogs().Where(item => item.Info.Code is "ru" or "uk"))
+        {
+            var values = catalog.Strings.Values.ToArray();
+            var cyrillic = values.Count(value => value.Any(character => character is >= '\u0400' and <= '\u04FF'));
+
+            Assert.True(
+                cyrillic >= values.Length * 9 / 10,
+                $"{catalog.Info.Code} has only {cyrillic}/{values.Length} values containing Cyrillic text.");
+        }
+    }
+
+    private static readonly string[] LatinTechnicalTokens =
+    {
+        "https", "http", "www", "url", "uri", "api", "json", "zip", "youtube", "tubenest",
+        "google", "github", "avalonia", ".net", "png", "jpeg", "gif", "bmp", "webp",
+    };
+
+    private static string? ScriptOf(char character) =>
+        character switch
+        {
+            >= '\u0041' and <= '\u005A' or >= '\u0061' and <= '\u007A' => "Latin",
+            >= '\u00C0' and <= '\u024F' => "Latin",
+            >= '\u0400' and <= '\u04FF' => "Cyrillic",
+            >= '\u0500' and <= '\u052F' => "Cyrillic",
+            >= '\u0600' and <= '\u06FF' => "Arabic",
+            >= '\u0750' and <= '\u077F' => "Arabic",
+            >= '\u08A0' and <= '\u08FF' => "Arabic",
+            _ => null,
+        };
 
     [Fact]
     public void Only_allow_listed_values_are_left_untranslated()

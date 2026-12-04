@@ -21,16 +21,17 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1237 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1404 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1230 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1397 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These numbers were re-run on 2026-12-04 after the L1 language
-pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests), the RTL drag-and-drop
-coordinate fix, the sample-badge removal, the icon RTL policy and the blank-icon template fix
-described below.
+skipped in either configuration. These numbers were re-run on 2026-12-04 after Pass L2 (the
+six new catalogs, region resolution, plural boundaries, culture sorting, search folding,
+real-catalog layout tests and the translation-review script), on top of the L1 language pass,
+the RTL drag-and-drop coordinate fix, the sample-badge removal, the icon RTL policy and the
+blank-icon template fix described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1239,7 +1240,7 @@ Language support is now data plus one registry entry, not a chain of special cas
       `many` and `other` for those languages. `GetCounted`/`FormatCounted` select the
       variant, fall back to `other`, then to English. Existing English and French output is
       unchanged, including French singular for 0 and 1.
-- [x] Arabic catalog (`ar.json`, 418 keys) covers every UI string, all 35 built-in category
+- [x] Arabic catalog (`ar.json`, 417 keys) covers every UI string, all 35 built-in category
       names, all 66 icon labels, placeholders and plural variants. It is machine-assisted MSA and
       still needs a native review; Latin brand and technical terms stay in Latin script.
 - [x] Live direction: `AppDirection` tracks open windows weakly and applies `FlowDirection` on
@@ -1365,6 +1366,68 @@ realized visual tree and effective colors instead, and the desktop app was check
 **Verification (2026-12-04).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
 (Debug): **1237 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1230 passed**. The five
 new tests are the two missing-key policy cases and three realized-rendering suites.
+
+## Pass L2 - Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian (DONE)
+
+The six remaining L2 catalogs were added without touching XAML. Each one is a full 417-key
+catalog plus the 35 built-in category names, and the registry already carried the metadata from
+Pass L1.
+
+- [x] **Catalogs.** `it.json`, `de.json`, `es.json`, `pt-BR.json`, `ru.json` and
+      `uk.json` each define exactly the English key set, the same `{0}`/`{1}`/`{2}`
+      placeholders and non-empty values. Brand and format names stay verbatim. The six catalogs
+      are machine-assisted and have **not** been reviewed by a native speaker; this is stated in
+      the README and in the review CSV.
+- [x] **Register.** Buttons use impersonal infinitives/nouns; German avoids both `Sie` and
+      `du`; Spanish is neutral Latin-American; Brazilian Portuguese uses `você` only where a
+      sentence cannot avoid it; Russian uses `вы`; Ukrainian uses `ви`; Italian is impersonal.
+      Russian and Ukrainian are independent translations, not copies.
+- [x] **Plural variants.** Every catalog keeps all six CLDR slots for `Count.Channels` and
+      `Category.DeleteChannels` because the audit requires schema parity. Slots that the
+      language does not use are inert aliases of the nearest reachable form; the boundary tests
+      prove which slot is actually selected. German uses one/other; Italian, Spanish and
+      Portuguese use one/many/other; Russian and Ukrainian use one/few/many/other.
+- [x] **Region inheritance.** `LocalizationService.ResolveLanguageCode` tries the exact
+      catalog, then the registered base language, then the registry's default regional catalog
+      (`pt` → `pt-BR`), then the first regional catalog in stable code order. `es-MX`,
+      `de-AT`, `it-CH`, `ru-RU` and `uk-UA` all resolve, and a saved region-qualified
+      setting is honoured at startup.
+- [x] **Selector.** Native names are `Italiano`, `Deutsch`, `Español`, `Português (Brasil)`,
+      `Русский` and `Українська`; the list stays ordered by catalog code so the menu does not
+      jump when a language is added.
+- [x] **Search.** `TextNormalization` already folded Latin diacritics and preserved Cyrillic
+      identity. New per-language tests cover `à é ü ö ä ß ñ ç ã õ` and prove that Russian and
+      Ukrainian `й/ё` and `ї/є/ґ` never collapse into their base letters.
+- [x] **Culture-aware sorting.** `CategoryOrdering` uses the catalog culture with
+      `IgnoreCase | IgnoreNonSpace`. `CultureSortingTests` pins the actual .NET 10 ICU order
+      for German umlauts/ß, Spanish ñ, Portuguese ç/accents, Russian ё and Ukrainian
+      ґ/є/і/ї. Accent/base pairs compare equal, so the stable category ID decides their relative
+      position; the tests document that tie-break instead of assuming a platform-specific table.
+- [x] **Layout with real catalogs.** `RealLanguageLayoutTests` loads each real catalog and
+      measures the main window in grid and list view at 1280×820 and at the 900×640 minimum, plus
+      Settings, About and every dialog at default and minimum size. It opens both sort menus and
+      fails on a control wider than the window, a horizontal `ScrollViewer` extent, an
+      interactive control outside the window, overlapping controls in a stack/wrap panel, or
+      unwrapped text wider than its parent. This covers the sidebar footer, toolbar, sort menus,
+      import preview/report, delete confirmations and metadata refresh.
+- [x] **Audits.** `LocalizationAuditTests` now also rejects mixed-script words (with an
+      allow-list for technical Latin tokens attached to Arabic text) and checks brand/format
+      names in every catalog, accepting established localized spellings such as Arabic
+      `يوتيوب`. The existing key, placeholder, plural, empty-value and untranslated-English
+      audits cover all nine catalogs.
+- [x] **Review tooling.** `scripts/export-translation-review.ps1` writes
+      `artifacts/i18n-review/translation-review-<code>.csv` with Key, English, Translation,
+      Context and Status. Status is either `Machine-assisted - awaiting native review`,
+      `Unchanged from English - verify it is intentional` or `Missing - translate before
+      review`; it never claims a review that did not happen. Corrections go back into the JSON
+      catalog, then the Debug suite and the script are re-run.
+
+### Test totals after Pass L2
+
+- Debug: **1,404 passed**, 0 failed, 0 skipped, 0 warnings.
+- Release: **1,397 passed**, 0 failed, 0 skipped, 0 warnings. The 7-test difference is the
+  Debug-only seed suite.
+- The L1.6 baseline was 1,237 Debug / 1,230 Release, so Pass L2 adds 167 tests.
 
 ## Known issues and limitations
 
@@ -1640,15 +1703,24 @@ new tests are the two missing-key policy cases and three realized-rendering suit
    Keep UI text, `{0}` placeholders and key names unchanged; only values are translated.
    Counted keys must match English key-for-key, including every plural variant the audit checks.
    At runtime a missing variant falls back to `other`, then to English.
+   Add the 35 built-in category names to `BuiltInCategories.Create()` as well: those names are
+   domain data stored with the built-in category, not catalog keys, so they are the one extra
+   place a language touches. `BuiltInCategoriesTests` fails until every built-in has a name.
 3. Add or confirm one `LanguageRegistry` entry: BCP-47 code, English and native names, writing
    direction, plural-rule id and optional font fallback. Region codes inherit their base entry, so
    `es-MX` needs no separate row when `es` exists.
 4. Rebuild. `LanguageCatalogProvider` embeds every JSON resource and the selector lists the new
    language automatically. No XAML change is needed.
 5. Run the suite. `LocalizationAuditTests` checks key/placeholder parity, non-empty values,
-   plural completeness and the untranslated-English allow-list. `LocalizationTests` and
+   plural completeness, the untranslated-English allow-list, mixed-script contamination and
+   brand/format names. `PluralBoundaryTests` covers the CLDR boundaries, `CultureSortingTests`
+   the A-Z order, `TextNormalizationTests` the search folding, and `RealLanguageLayoutTests`
+   the shell and every dialog at default and minimum size. `LocalizationTests` and
    `LanguageRegistryTests` prove selection, fallback and region resolution; the test-only
    `qps` pseudo-locale covers right-to-left layout.
+6. Export the review CSV with `scripts/export-translation-review.ps1 -Language <code>` and give
+   it to a native speaker. Do not mark the catalog as reviewed until the corrections are merged
+   and the script is re-run.
 
 ## Next steps
 

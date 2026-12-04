@@ -20,7 +20,9 @@ public class SettingsViewModelTests
     {
         var (viewModel, _, _) = Create();
 
-        Assert.Equal(new[] { "ar", "en", "fr" }, viewModel.Languages.Select(option => option.Code));
+        Assert.Equal(
+            new[] { "ar", "de", "en", "es", "fr", "it", "pt-BR", "ru", "uk" },
+            viewModel.Languages.Select(option => option.Code));
         Assert.Equal("en", viewModel.SelectedLanguage?.Code);
     }
 

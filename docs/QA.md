@@ -12,9 +12,9 @@ checks.
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **1224 passed, 0 failed, 0 skipped** |
+| `dotnet test TubeNest.sln` (Debug) | **1404 passed, 0 failed, 0 skipped** |
 | `dotnet build TubeNest.sln -c Release --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **1217 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln -c Release` | **1397 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
@@ -43,6 +43,7 @@ See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
 | YouTube URL parsing | `YouTubeUrlParserTests.cs` | None. Handles, `/c/`, `/user/`, `/channel/`, bad schemes, whitespace and malformed IDs are covered. | Complete |
 | Duplicate detection | `ChannelDuplicateTests.cs`, `ChannelManagerYouTubeTests.cs` | No end-to-end duplicate assertion after a restart. The import flow covers duplicate strategies instead. | Complete for Phase 8 semantics |
 | Category localization fallback | `LocalizationTests.cs`, `LocalizationFormatTests.cs`, `CategoryCatalogTests.cs` | None. Missing translation keys fall back to English, then to the key. | Complete |
+| L2 language catalogs | `LocalizationAuditTests.cs`, `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs`, `LanguageRegistryTests.cs`, `RealLanguageLayoutTests.cs` | None outstanding for pass L2. The six catalogs have exact key/placeholder parity, CLDR boundary coverage, culture-aware A-Z order, search folding and real-catalog layout at default/minimum size. Native review is **not** claimed; `scripts/export-translation-review.ps1` produces the review CSV. | Machine-assisted, awaiting native review |
 | Category management | `CategoryManagerTests.cs`, `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryStoreTests.cs`, `CategoryDialogViewModelTests.cs` | Deletion with channel reassignment was only unit-tested. Added restart-persisted coverage in `IntegrationFlowTests`. | Complete |
 | JSON serialization / deserialization | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs`, `SettingsStoreTests.cs`, `SecretsStoreTests.cs` | None. Round-trips, enum names, schema versions and defaults are covered. | Complete |
 | JSON corruption recovery | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs` | None. Invalid JSON is copied to a timestamped `.bak` before recovery; partially broken channel documents keep the readable entries. | Complete |

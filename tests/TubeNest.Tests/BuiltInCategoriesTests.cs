@@ -1,4 +1,5 @@
 using TubeNest.Services.Categories;
+using TubeNest.Services.Localization;
 
 namespace TubeNest.Tests;
 
@@ -123,14 +124,48 @@ public class BuiltInCategoriesTests
     }
 
     [Fact]
-    public void Every_category_is_translated_to_english_french_and_arabic()
+    public void Every_category_is_translated_to_every_shipped_language()
     {
+        // Derive the list from the embedded catalogs so adding a catalog without its 35
+        // built-in category names fails here instead of shipping an English fallback.
+        var languages = LanguageCatalogProvider
+            .LoadAll(typeof(BuiltInCategories).Assembly)
+            .Select(catalog => catalog.Info.Code)
+            .ToArray();
+
         foreach (var category in BuiltInCategories.Create())
         {
-            Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("en")), category.Id);
-            Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("fr")), category.Id);
-            Assert.False(string.IsNullOrWhiteSpace(category.GetDisplayName("ar")), category.Id);
+            foreach (var language in languages)
+            {
+                Assert.False(
+                    string.IsNullOrWhiteSpace(category.GetDisplayName(language)),
+                    $"{category.Id} has no {language} name.");
+            }
         }
+    }
+
+    [Theory]
+    [InlineData("gaming", "Giochi", "Spiele", "Videojuegos", "Jogos", "Игры", "Ігри")]
+    [InlineData("history", "Storia", "Geschichte", "Historia", "História", "История", "Історія")]
+    [InlineData("artificial-intelligence", "Intelligenza artificiale", "Künstliche Intelligenz", "Inteligencia artificial", "Inteligência artificial", "Искусственный интеллект", "Штучний інтелект")]
+    [InlineData("diy", "Fai da te", "Heimwerken", "Bricolaje", "Faça você mesmo", "Своими руками", "Зроби сам")]
+    public void New_language_names_are_actually_localized(
+        string id,
+        string italian,
+        string german,
+        string spanish,
+        string portuguese,
+        string russian,
+        string ukrainian)
+    {
+        var category = BuiltInCategories.Create().Single(candidate => candidate.Id == id);
+
+        Assert.Equal(italian, category.GetDisplayName("it"));
+        Assert.Equal(german, category.GetDisplayName("de"));
+        Assert.Equal(spanish, category.GetDisplayName("es"));
+        Assert.Equal(portuguese, category.GetDisplayName("pt-BR"));
+        Assert.Equal(russian, category.GetDisplayName("ru"));
+        Assert.Equal(ukrainian, category.GetDisplayName("uk"));
     }
 
     [Fact]

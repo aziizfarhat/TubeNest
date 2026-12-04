@@ -76,11 +76,54 @@ public sealed class LocalizationService : ILocalizationService
     public string FormatCounted(string keyBase, int count) =>
         string.Format(LocalizedFormat.CultureFor(CurrentLanguage), GetCounted(keyBase, count), count);
 
+    public string? ResolveLanguageCode(string? languageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode))
+        {
+            return null;
+        }
+
+        var candidate = languageCode.Trim();
+        if (_catalogs.TryGetValue(candidate, out var exact))
+        {
+            return exact.Info.Code;
+        }
+
+        var definition = LanguageRegistry.Find(candidate);
+        if (definition is null)
+        {
+            return null;
+        }
+
+        if (_catalogs.TryGetValue(definition.Code, out var baseCatalog))
+        {
+            return baseCatalog.Info.Code;
+        }
+
+        if (definition.DefaultRegionalCode is not null &&
+            _catalogs.TryGetValue(definition.DefaultRegionalCode, out var defaultRegional))
+        {
+            return defaultRegional.Info.Code;
+        }
+
+        // A base code with only regional catalogs loaded (for example "pt" with "pt-BR")
+        // resolves to the first regional catalog in stable code order.
+        return _catalogs.Values
+            .Where(catalog => string.Equals(
+                LanguageRegistry.Find(catalog.Info.Code)?.Code,
+                definition.Code,
+                StringComparison.OrdinalIgnoreCase))
+            .OrderBy(catalog => catalog.Info.Code, StringComparer.Ordinal)
+            .Select(catalog => catalog.Info.Code)
+            .FirstOrDefault();
+    }
+
     public void SetLanguage(string languageCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(languageCode);
 
-        if (!_catalogs.TryGetValue(languageCode, out var catalog))
+        var resolved = ResolveLanguageCode(languageCode);
+        if (resolved is null || !_catalogs.TryGetValue(resolved, out var catalog))
         {
             throw new ArgumentException($"Unknown language '{languageCode}'.", nameof(languageCode));
         }

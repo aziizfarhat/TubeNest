@@ -68,6 +68,65 @@ public class TextNormalizationTests
             TextNormalization.NormalizeForSearch("ї"));
     }
 
+    [Theory]
+    [InlineData("città", "citta")]
+    [InlineData("perché", "perche")]
+    [InlineData("più", "piu")]
+    [InlineData("Größe", "grosse")]
+    [InlineData("Mädchen", "madchen")]
+    [InlineData("Über", "uber")]
+    [InlineData("Español", "espanol")]
+    [InlineData("canción", "cancion")]
+    [InlineData("pingüino", "pinguino")]
+    [InlineData("Português", "portugues")]
+    [InlineData("ação", "acao")]
+    [InlineData("coração", "coracao")]
+    [InlineData("não", "nao")]
+    [InlineData("põe", "poe")]
+    public void Latin_accents_used_by_the_new_languages_are_folded(string input, string expected) =>
+        Assert.Equal(expected, TextNormalization.NormalizeForSearch(input));
+
+    [Theory]
+    [InlineData("Йошкар-Ола", "йошкар-ола")]
+    [InlineData("Ёлка", "ёлка")]
+    [InlineData("Тёплый", "тёплый")]
+    [InlineData("Ґанок", "ґанок")]
+    [InlineData("Єдність", "єдність")]
+    [InlineData("Їжак", "їжак")]
+    [InlineData("Іграшка", "іграшка")]
+    public void Russian_and_Ukrainian_letters_keep_their_identity(string input, string expected)
+    {
+        Assert.Equal(expected, TextNormalization.NormalizeForSearch(input));
+
+        // These pairs differ by a single Ukrainian/Russian letter and must never collapse.
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("г"),
+            TextNormalization.NormalizeForSearch("ґ"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("е"),
+            TextNormalization.NormalizeForSearch("є"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("и"),
+            TextNormalization.NormalizeForSearch("і"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("и"),
+            TextNormalization.NormalizeForSearch("ї"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("е"),
+            TextNormalization.NormalizeForSearch("ё"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("и"),
+            TextNormalization.NormalizeForSearch("й"));
+    }
+
+    [Theory]
+    [InlineData("Città di Roma", "citta")]
+    [InlineData("Größe und Maß", "grosse und mass")]
+    [InlineData("Español para niños", "espanol para ninos")]
+    [InlineData("Coração da cidade", "coracao")]
+    public void Channel_search_matches_accented_names_in_the_new_languages(string name, string query) =>
+        Assert.True(ChannelSearch.Matches(new TubeNest.Models.Channel { Name = name }, query));
+
     [Fact]
     public void Comparison_normalization_strips_latin_accents_but_keeps_cyrillic_identity()
     {

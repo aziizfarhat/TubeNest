@@ -21,7 +21,7 @@ public static class LanguageRegistry
             ["it"] = new("it", "Italian", "Italiano", LanguageDirection.LeftToRight, "it"),
             ["de"] = new("de", "German", "Deutsch", LanguageDirection.LeftToRight, "de"),
             ["es"] = new("es", "Spanish", "Español", LanguageDirection.LeftToRight, "es"),
-            ["pt"] = new("pt", "Portuguese", "Português", LanguageDirection.LeftToRight, "pt"),
+            ["pt"] = new("pt", "Portuguese", "Português", LanguageDirection.LeftToRight, "pt", DefaultRegionalCode: "pt-BR"),
             ["ru"] = new("ru", "Russian", "Русский", LanguageDirection.LeftToRight, "ru"),
             ["uk"] = new("uk", "Ukrainian", "Українська", LanguageDirection.LeftToRight, "uk"),
             ["ja"] = new("ja", "Japanese", "日本語", LanguageDirection.LeftToRight, "ja", "Yu Gothic UI"),
@@ -87,4 +87,5 @@ public sealed record LanguageDefinition(
     string NativeName,
     LanguageDirection Direction,
     string PluralRuleId,
-    string? FontFallbackHint = null);
+    string? FontFallbackHint = null,
+    string? DefaultRegionalCode = null);

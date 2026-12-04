@@ -9,7 +9,9 @@ namespace TubeNest.Services.Localization;
 /// Discovers and parses embedded language catalogs.
 /// Adding a language means dropping a <c>*.json</c> file into
 /// <c>src/TubeNest/Resources/Languages</c> and adding one entry to
-/// <see cref="LanguageRegistry"/>; no other code change is required.
+/// <see cref="LanguageRegistry"/>. The 35 built-in category names are domain data stored in
+/// <c>BuiltInCategories</c> rather than catalog keys, so they are the one extra place a new
+/// language must be added.
 /// </summary>
 public static class LanguageCatalogProvider
 {

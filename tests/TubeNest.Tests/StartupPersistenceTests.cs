@@ -80,6 +80,23 @@ public class StartupPersistenceTests
     }
 
     [AvaloniaFact]
+    public void A_region_qualified_saved_language_resolves_on_startup()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+
+        using (var first = CompositionRoot.Build(options))
+        {
+            first.GetRequiredService<ISettingsService>().Update(current => current with { Language = "es-MX" });
+            first.GetRequiredService<ISettingsService>().FlushAsync().GetAwaiter().GetResult();
+        }
+
+        using var second = CompositionRoot.Build(options);
+
+        Assert.Equal("es", second.GetRequiredService<ILocalizationService>().CurrentLanguage);
+    }
+
+    [AvaloniaFact]
     public void Startup_never_writes_the_development_sample_library()
     {
         using var temp = new TempDirectory();

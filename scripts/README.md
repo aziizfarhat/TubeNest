@@ -78,6 +78,26 @@ Generated output goes to git-ignored `artifacts/`.
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-ThirdPartyNotices.ps1
   ```
 
+## Translation review
+
+- `export-translation-review.ps1` — writes one CSV per catalog under the git-ignored
+  `artifacts/i18n-review/` folder. Columns are `Key`, `English`, `Translation`, `Context`
+  and `Status`. Status is `Machine-assisted - awaiting native review` for translated values,
+  `Unchanged from English - verify it is intentional` for allow-listed terms and
+  `Missing - translate before review` for an empty value. The script never marks a catalog as
+  reviewed.
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/export-translation-review.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/export-translation-review.ps1 -Language de,ru
+  ```
+
+  **Importing corrections:** edit the reviewed text into
+  `src/TubeNest/Resources/Languages/<code>.json` (keep keys and `{0}` placeholders unchanged),
+  run `dotnet test TubeNest.sln -c Debug` so the localization audits re-check parity, plurals,
+  brand names and mixed scripts, then re-run this script so the CSV matches the corrected catalog.
+  Only after that merge should a catalog be described as reviewed.
+
 ## Release workflow
 
 `.github/workflows/release.yml` is not a local script. It runs on `v*` tags and manual dispatch,

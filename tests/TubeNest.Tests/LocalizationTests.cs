@@ -16,13 +16,13 @@ public class LocalizationTests
             entries.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal));
 
     [Fact]
-    public void Embedded_catalogs_contain_english_french_and_arabic()
+    public void Embedded_catalogs_contain_every_registered_language()
     {
         var codes = LoadCatalogs().Select(catalog => catalog.Info.Code).ToArray();
 
-        Assert.Contains("en", codes);
-        Assert.Contains("fr", codes);
-        Assert.Contains("ar", codes);
+        Assert.Equal(
+            new[] { "ar", "de", "en", "es", "fr", "it", "pt-BR", "ru", "uk" },
+            codes.OrderBy(code => code, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -46,9 +46,19 @@ public class LocalizationTests
     {
         var service = new LocalizationService(LoadCatalogs());
 
-        Assert.Equal(new[] { "ar", "en", "fr" }, service.AvailableLanguages.Select(info => info.Code));
+        Assert.Equal(
+            new[] { "ar", "de", "en", "es", "fr", "it", "pt-BR", "ru", "uk" },
+            service.AvailableLanguages.Select(info => info.Code));
         Assert.Equal("Français", service.AvailableLanguages.Single(info => info.Code == "fr").NativeName);
         Assert.Equal("العربية", service.AvailableLanguages.Single(info => info.Code == "ar").NativeName);
+        Assert.Equal("Italiano", service.AvailableLanguages.Single(info => info.Code == "it").NativeName);
+        Assert.Equal("Deutsch", service.AvailableLanguages.Single(info => info.Code == "de").NativeName);
+        Assert.Equal("Español", service.AvailableLanguages.Single(info => info.Code == "es").NativeName);
+        Assert.Equal(
+            "Português (Brasil)",
+            service.AvailableLanguages.Single(info => info.Code == "pt-BR").NativeName);
+        Assert.Equal("Русский", service.AvailableLanguages.Single(info => info.Code == "ru").NativeName);
+        Assert.Equal("Українська", service.AvailableLanguages.Single(info => info.Code == "uk").NativeName);
     }
 
     [Fact]
@@ -114,7 +124,41 @@ public class LocalizationTests
     {
         var service = new LocalizationService(LoadCatalogs());
 
-        Assert.Throws<ArgumentException>(() => service.SetLanguage("de"));
+        Assert.Throws<ArgumentException>(() => service.SetLanguage("zz"));
+        Assert.Null(service.ResolveLanguageCode("zz"));
+    }
+
+    [Theory]
+    [InlineData("pt", "pt-BR")]
+    [InlineData("pt-BR", "pt-BR")]
+    [InlineData("pt-PT", "pt-BR")]
+    [InlineData("es-MX", "es")]
+    [InlineData("de-AT", "de")]
+    [InlineData("it-CH", "it")]
+    [InlineData("ru-RU", "ru")]
+    [InlineData("uk-UA", "uk")]
+    [InlineData("en-US", "en")]
+    [InlineData("fr-CA", "fr")]
+    public void Regional_codes_resolve_to_an_available_catalog(string requested, string expected)
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        Assert.Equal(expected, service.ResolveLanguageCode(requested));
+    }
+
+    [Fact]
+    public void Switching_with_a_regional_code_uses_the_catalog_it_resolves_to()
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        service.SetLanguage("pt");
+
+        Assert.Equal("pt-BR", service.CurrentLanguage);
+        Assert.Equal("Português (Brasil)", service.CurrentLanguageInfo.NativeName);
+
+        service.SetLanguage("es-MX");
+
+        Assert.Equal("es", service.CurrentLanguage);
     }
 
     [Fact]
@@ -166,6 +210,12 @@ public class LocalizationTests
         Assert.Contains("TubeNest.Resources.Languages.en.json", names);
         Assert.Contains("TubeNest.Resources.Languages.fr.json", names);
         Assert.Contains("TubeNest.Resources.Languages.ar.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.it.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.de.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.es.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.pt-BR.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.ru.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.uk.json", names);
     }
 
     [Fact]

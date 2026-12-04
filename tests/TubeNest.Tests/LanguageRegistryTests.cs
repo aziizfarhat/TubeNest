@@ -43,6 +43,33 @@ public class LanguageRegistryTests
         Assert.Equal(baseCode, definition!.Code);
     }
 
+    [Theory]
+    [InlineData("it", "Italiano", "it")]
+    [InlineData("de", "Deutsch", "de")]
+    [InlineData("es", "Español", "es")]
+    [InlineData("pt-BR", "Português", "pt")]
+    [InlineData("ru", "Русский", "ru")]
+    [InlineData("uk", "Українська", "uk")]
+    public void New_languages_are_left_to_right_with_their_own_plural_rule(
+        string code,
+        string nativeName,
+        string pluralRule)
+    {
+        var definition = LanguageRegistry.Find(code);
+
+        Assert.NotNull(definition);
+        Assert.Equal(LanguageDirection.LeftToRight, definition!.Direction);
+        Assert.Equal(nativeName, definition.NativeName);
+        Assert.Equal(pluralRule, definition.PluralRuleId);
+    }
+
+    [Fact]
+    public void Portuguese_has_a_default_regional_catalog()
+    {
+        Assert.Equal("pt-BR", LanguageRegistry.Find("pt")!.DefaultRegionalCode);
+        Assert.Equal("pt-BR", LanguageRegistry.Find("pt-PT")!.DefaultRegionalCode);
+    }
+
     [Fact]
     public void Scripts_that_need_a_fallback_family_declare_one()
     {

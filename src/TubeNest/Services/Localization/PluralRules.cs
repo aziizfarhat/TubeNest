@@ -105,7 +105,8 @@ public static class PluralRules
             return PluralCategory.One;
         }
 
-        return n % 1_000_000 == 0 ? PluralCategory.Many : PluralCategory.Other;
+        // CLDR: many is 1,000,000, 2,000,000…, not zero. Zero is "other" in Italian.
+        return n != 0 && n % 1_000_000 == 0 ? PluralCategory.Many : PluralCategory.Other;
     }
 
     private static PluralCategory Spanish(long n)
@@ -115,7 +116,8 @@ public static class PluralRules
             return PluralCategory.One;
         }
 
-        return n % 1_000_000 == 0 ? PluralCategory.Many : PluralCategory.Other;
+        // CLDR: many is 1,000,000, 2,000,000…, not zero. Zero is "other" in Spanish.
+        return n != 0 && n % 1_000_000 == 0 ? PluralCategory.Many : PluralCategory.Other;
     }
 
     private static PluralCategory Portuguese(long n)

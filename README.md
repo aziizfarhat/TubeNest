@@ -16,8 +16,9 @@ everything on your own machine.
 - **No account required** — no Google login, no OAuth.
 - **API key optional** — paste a channel URL and add it manually at any time; add a YouTube Data
   API key to look up metadata and avatars.
-- **English, French and Arabic** — switch language instantly, no restart. Arabic mirrors the
-  whole interface right to left.
+- **Nine languages** — English, French, Arabic, Italian, German, Spanish, Brazilian Portuguese,
+  Russian and Ukrainian. Switch instantly, no restart. Arabic mirrors the whole interface right
+  to left.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 - **Portable data** — export and import the whole library as a ZIP, including cached avatars.
 
@@ -57,15 +58,14 @@ track what you watched, and does not require an Internet connection to open your
 
 ### Categories
 
-- **35 built-in categories** with stable IDs, English, French and Arabic names, icons and
-  colors.
+- **35 built-in categories** with stable IDs, names in all nine languages, icons and colors.
 - Custom categories with a mandatory base name, optional per-language translations, an icon and a
   color. A missing translation falls back to the base name.
 - Create, edit and delete custom categories. Deleting a category reassigns its channels instead
   of deleting them.
 - Reorder categories by drag and drop; the order is restored across restarts.
 - A shared category sort menu (Personalized, Name A–Z, Name Z–A) in the sidebar and pickers.
-- 66 embedded vector icons, all labelled in English, French and Arabic.
+- 66 embedded vector icons, all labelled in every shipped language.
 
 ### Search, filters, sorting and selection
 
@@ -85,12 +85,34 @@ track what you watched, and does not require an Internet connection to open your
 
 - Light, dark and system themes, applied instantly.
 - Eight accent presets plus a custom `#RRGGBB` accent, with automatic readable text contrast.
-- English (default), French and Arabic, switchable at runtime. The interface mirrors to
-  right-to-left as soon as Arabic is selected, including dialogs, menus, the sidebar, the channel
-  grid, drag-and-drop and keyboard Left/Right. All UI text lives in embedded JSON catalogs.
-- Adding a language is one JSON catalog plus one entry in `LanguageRegistry` (code, native
-  name, direction, CLDR plural rule and optional font fallback). Region-qualified codes such as
-  `ar-EG` inherit their base language.
+- Nine languages, switchable at runtime. The interface mirrors to right-to-left as soon as
+  Arabic is selected, including dialogs, menus, the sidebar, the channel grid, drag-and-drop and
+  keyboard Left/Right. All UI text lives in embedded JSON catalogs.
+
+  | Language | Code | Direction | Catalog status |
+  |---|---|---|---|
+  | English | `en` | LTR | Source language |
+  | French | `fr` | LTR | Shipped before the L2 pass |
+  | Arabic | `ar` | RTL | Shipped before the L2 pass |
+  | Italian (`Italiano`) | `it` | LTR | Machine-assisted — awaiting native review |
+  | German (`Deutsch`) | `de` | LTR | Machine-assisted — awaiting native review |
+  | Spanish (`Español`) | `es` | LTR | Machine-assisted — awaiting native review |
+  | Portuguese — Brazil (`Português (Brasil)`) | `pt-BR` | LTR | Machine-assisted — awaiting native review |
+  | Russian (`Русский`) | `ru` | LTR | Machine-assisted — awaiting native review |
+  | Ukrainian (`Українська`) | `uk` | LTR | Machine-assisted — awaiting native review |
+
+  The six L2 catalogs were produced with machine assistance and have not been reviewed by a
+  native speaker. `scripts/export-translation-review.ps1` writes a per-language CSV under the
+  git-ignored `artifacts/i18n-review/` folder so a reviewer can correct them; see
+  `scripts/README.md` for the round-trip.
+
+- Adding a language is one JSON catalog, one entry in `LanguageRegistry` (code, native
+  name, direction, CLDR plural rule and optional font fallback), and the 35 built-in category
+  names in `BuiltInCategories.cs`. The category names are domain data rather than UI strings, so
+  they are the one extra place a new language must touch; `BuiltInCategoriesTests` fails until
+  every built-in has a name in the new language. Region-qualified codes resolve through the
+  registry: `es-MX` uses `es`, `pt` and `pt-PT` use the `pt-BR` catalog, and `ar-EG`
+  inherits Arabic.
 - CLDR plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) are resolved per
   language rather than hardcoded per string. Missing variants fall back to the active language's
   `other`, then to English.
@@ -457,9 +479,11 @@ dragging an unselected one first makes it the only selection.
 - **Contrast** is checked in both themes and for every accent preset at WCAG AA. State is never
   conveyed by color alone: selection uses a thicker border, favorites switch between filled and
   outline stars, and notifications add a success/warning/error glyph.
-- **Layout** is tested at the 900×640 minimum window size in English and French, with very long
-  channel names. A test-only right-to-left pseudo-language expands every label by about 40% and
-  proves the mirrored sidebar, grid order, arrow keys and every dialog at its minimum size.
+- **Layout** is tested at the 900×640 minimum window size in English, French and all six L2
+  languages, with very long channel names. The shell, Settings, About and every dialog are
+  measured at their default and minimum sizes, and the test fails on clipping, overlapping
+  interactive controls or horizontal scrolling. A test-only right-to-left pseudo-language expands
+  every label by about 40% and proves the mirrored sidebar, grid order and arrow keys.
   DPI scaling (100/125/150/200%) is not simulated by the headless tests and remains a manual check.
 
 ## Troubleshooting

@@ -225,14 +225,13 @@ public static class CompositionRoot
         IThemeService theme,
         IAccentService accent)
     {
-        var language = localization.AvailableLanguages
-            .FirstOrDefault(info => string.Equals(info.Code, settings.Language, StringComparison.OrdinalIgnoreCase));
+        var language = localization.ResolveLanguageCode(settings.Language);
 
         // An unknown language (for example from a hand-edited file) keeps the service's
         // English fallback instead of failing startup.
         if (language is not null)
         {
-            localization.SetLanguage(language.Code);
+            localization.SetLanguage(language);
         }
 
         theme.Apply(Enum.IsDefined(settings.Theme) ? settings.Theme : AppTheme.System);

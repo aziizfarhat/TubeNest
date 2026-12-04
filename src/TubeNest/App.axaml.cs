@@ -126,11 +126,12 @@ public partial class App : Application
         var localization = new LocalizationService(
             LanguageCatalogProvider.LoadAll(typeof(AppInfo).Assembly));
 
-        var preferred = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        if (localization.AvailableLanguages.Any(info =>
-                string.Equals(info.Code, preferred, StringComparison.OrdinalIgnoreCase)))
+        var preferred = CultureInfo.CurrentUICulture.Name;
+        var resolved = localization.ResolveLanguageCode(preferred)
+            ?? localization.ResolveLanguageCode(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        if (resolved is not null)
         {
-            localization.SetLanguage(preferred);
+            localization.SetLanguage(resolved);
         }
 
         LocalizationHost.Initialize(localization);
