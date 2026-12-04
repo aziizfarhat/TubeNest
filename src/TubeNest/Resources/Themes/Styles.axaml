@@ -95,12 +95,6 @@
         <Setter Property="Background" Value="{DynamicResource BorderSubtleBrush}" />
     </Style>
 
-    <Style Selector="Border.badge">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
-        <Setter Property="CornerRadius" Value="99" />
-        <Setter Property="Padding" Value="9,3" />
-    </Style>
-
     <!-- Sidebar navigation -->
 
     <Style Selector="Button.nav">
@@ -244,17 +238,17 @@
     <!-- Close glyphs (clear search, dismiss notification) always carry their own foreground.
          PathIcon fills its geometry, and the Fluent Button theme sets the content presenter's
          foreground per state; an explicit value here keeps the X visible and high-contrast. -->
-    <Style Selector="Button.iconGhost PathIcon.closeIcon">
+    <Style Selector="Button.iconGhost :is(PathIcon).closeIcon">
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
     </Style>
 
-    <Style Selector="Button.iconGhost:pointerover PathIcon.closeIcon,
-                   Button.iconGhost:pressed PathIcon.closeIcon,
-                   Button.iconGhost:focus PathIcon.closeIcon">
+    <Style Selector="Button.iconGhost:pointerover :is(PathIcon).closeIcon,
+                   Button.iconGhost:pressed :is(PathIcon).closeIcon,
+                   Button.iconGhost:focus :is(PathIcon).closeIcon">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
-    <Style Selector="Button.iconGhost:disabled PathIcon.closeIcon">
+    <Style Selector="Button.iconGhost:disabled :is(PathIcon).closeIcon">
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
     </Style>
 
@@ -400,12 +394,12 @@
         <Setter Property="Padding" Value="7,3" />
     </Style>
 
-    <Style Selector="PathIcon.reorderGrip">
+    <Style Selector=":is(PathIcon).reorderGrip">
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="PathIcon.reorderGrip.disabled">
+    <Style Selector=":is(PathIcon).reorderGrip.disabled">
         <Setter Property="Opacity" Value="0.35" />
         <Setter Property="Cursor" Value="Arrow" />
     </Style>

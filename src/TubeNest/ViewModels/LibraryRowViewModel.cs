@@ -41,8 +41,6 @@ public sealed class LibraryRowViewModel
     /// <summary>Stable icon key for a header row, or <c>null</c>.</summary>
     public string? IconKey { get; }
 
-    public Geometry? IconGeometry => CategoryVisuals.GetGeometry(IconKey);
-
     public bool HasIcon => IconKey is not null;
 
     /// <summary>Channels shown on this row. Empty for a header row.</summary>

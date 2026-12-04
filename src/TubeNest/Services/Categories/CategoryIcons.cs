@@ -3,7 +3,11 @@ namespace TubeNest.Services.Categories;
 /// <summary>One icon of the small embedded vector set used by categories.</summary>
 /// <param name="Key">Stable key stored in <c>categories.json</c>.</param>
 /// <param name="PathData">SVG path data drawn in a 24 × 24 box.</param>
-public sealed record CategoryIconDefinition(string Key, string PathData);
+/// <param name="MirrorInRtl">
+/// True only for glyphs that carry reading-direction meaning. Category icons illustrate a
+/// topic, not a direction, so every entry keeps the default false.
+/// </param>
+public sealed record CategoryIconDefinition(string Key, string PathData, bool MirrorInRtl = false);
 
 /// <summary>
 /// The embedded icon set. Plain path strings keep the set small and free of image files or

@@ -126,10 +126,14 @@ public class WindowTitleBarThemeTests
 
         var minimize = document.Descendants(ns + "Button")
             .Single(element => (string?)element.Attribute(x + "Name") == "PART_MinimizeButton");
-        var glyph = minimize.Elements(ns + "Path").Single();
+        XNamespace controls = "using:TubeNest.Controls";
+        var glyph = minimize.Elements(controls + "AppPath").Single();
         Assert.Equal("10", (string?)glyph.Attribute("Width"));
         Assert.Equal("1", (string?)glyph.Attribute("Height"));
-        Assert.Equal("M0,0 H10 V1 H0 Z", (string?)glyph.Attribute("Data"));
+        Assert.Equal(Services.Icons.UiIcons.Minimize, (string?)glyph.Attribute("IconKey"));
+        Assert.Equal(
+            "M0,0 H10 V1 H0 Z",
+            Services.Icons.UiIcons.Find(Services.Icons.UiIcons.Minimize)!.PathData);
     }
 
     [AvaloniaFact]

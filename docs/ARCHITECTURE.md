@@ -112,8 +112,9 @@ other data catalog).
 - Actions whose logic belongs to a later phase (search, sorting, metadata refresh) are rendered
   disabled with a localized tooltip. The shell never ships a button that silently does nothing.
   Manual channel actions became active in Phase 5a.
-- `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. A "Sample data"
-  badge tells the user when it is active; release builds start with an empty library.
+- `DevSeedData` (16 fictional channels) is compiled only under `#if DEBUG`. The shell tracks
+  that state through `MainWindowViewModel.IsDevelopmentSeed`; release builds start with an
+  empty library.
 
 ## Categories (Phase 4)
 

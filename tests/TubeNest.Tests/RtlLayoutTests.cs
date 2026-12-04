@@ -6,11 +6,13 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TubeNest.Controls;
 using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Icons;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
@@ -118,6 +120,24 @@ public class RtlLayoutTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(cards[1].IsFocused);
     }
+
+    [AvaloniaFact]
+    public void The_channel_open_play_icon_is_not_mirrored_in_right_to_left()
+    {
+        using var shell = new PseudoShell(TestData.CreateChannel("Alpha"));
+        var open = shell.Window.GetVisualDescendants()
+            .OfType<Button>()
+            .First(button => button.Classes.Contains("channelOpen"));
+        var icon = open.GetVisualDescendants()
+            .OfType<AppIcon>()
+            .Single();
+
+        Assert.Equal(UiIcons.OpenPlay, icon.IconKey);
+        Assert.False(IsEffectivelyMirrored(icon));
+    }
+
+    private static bool IsEffectivelyMirrored(Visual visual) =>
+        visual.GetSelfAndVisualAncestors().Count(ancestor => ancestor.HasMirrorTransform) % 2 == 1;
 
     [AvaloniaFact]
     public void Switching_language_mirrors_an_open_window_and_switching_back_restores_it()

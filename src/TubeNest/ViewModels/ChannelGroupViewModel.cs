@@ -1,5 +1,3 @@
-using Avalonia.Media;
-
 namespace TubeNest.ViewModels;
 
 /// <summary>
@@ -31,8 +29,6 @@ public sealed class ChannelGroupViewModel
 
     /// <summary>True when the section collects channels without a category.</summary>
     public bool IsUncategorized { get; }
-
-    public Geometry? IconGeometry => CategoryVisuals.GetGeometry(IconKey);
 
     public bool HasIcon => IconKey is not null;
 

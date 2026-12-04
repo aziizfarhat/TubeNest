@@ -7,16 +7,13 @@ namespace TubeNest.ViewModels;
 /// <summary>A selectable icon of the embedded set, with a localized name.</summary>
 public sealed class CategoryIconOption
 {
-    public CategoryIconOption(string key, Geometry? geometry, LocalizedString label)
+    public CategoryIconOption(string key, LocalizedString label)
     {
         Key = key;
-        Geometry = geometry;
         Label = label ?? throw new ArgumentNullException(nameof(label));
     }
 
     public string Key { get; }
-
-    public Geometry? Geometry { get; }
 
     public LocalizedString Label { get; }
 

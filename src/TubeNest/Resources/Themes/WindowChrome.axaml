@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:TubeNest.Controls">
 
     <!--
         One reusable title bar for every window. Avalonia 12 draws the client-area
@@ -103,7 +104,7 @@
                                 <Grid ColumnDefinitions="Auto,*"
                                       Margin="12,0,0,0"
                                       IsHitTestVisible="False">
-                                    <Image Grid.Column="0"
+                                    <controls:AppImage Grid.Column="0"
                                            Source="/Assets/logo.png"
                                            Width="18"
                                            Height="18"
@@ -132,41 +133,41 @@
                                         WindowDecorationProperties.ElementRole="MinimizeButton">
                                     <!-- A 10x1 bar: the content presenter centres it, so the dash
                                          shares the vertical centre of the other caption glyphs. -->
-                                    <Path Width="10"
+                                    <controls:AppPath Width="10"
                                           Height="1"
                                           Stretch="Fill"
                                           Fill="{Binding $parent[Button].Foreground}"
-                                          Data="M0,0 H10 V1 H0 Z" />
+                                          IconKey="minimize" />
                                 </Button>
 
                                 <Button x:Name="PART_MaximizeButton"
                                         Theme="{StaticResource TubeNestCaptionButton}"
                                         WindowDecorationProperties.ElementRole="MaximizeButton">
                                     <Panel Width="10" Height="10">
-                                        <Path x:Name="MaximizeGlyph"
+                                        <controls:AppPath x:Name="MaximizeGlyph"
                                               Width="10"
                                               Height="10"
                                               Stretch="Uniform"
                                               Fill="{Binding $parent[Button].Foreground}"
-                                              Data="M2048 2048v-2048h-2048v2048h2048zM1843 1843h-1638v-1638h1638v1638z" />
-                                        <Path x:Name="RestoreGlyph"
+                                              IconKey="maximize" />
+                                        <controls:AppPath x:Name="RestoreGlyph"
                                               Width="10"
                                               Height="10"
                                               Stretch="Uniform"
                                               IsVisible="False"
                                               Fill="{Binding $parent[Button].Foreground}"
-                                              Data="M2048 410h-410v-410h-1638v1638h410v410h1638v-1638zM1434 1434h-1229v-1229h1229v1229zM1843 1843h-1229v-205h1024v-1024h205v1229z" />
+                                              IconKey="restore" />
                                     </Panel>
                                 </Button>
 
                                 <Button x:Name="PART_CloseButton"
                                         Theme="{StaticResource TubeNestCloseButton}"
                                         WindowDecorationProperties.ElementRole="CloseButton">
-                                    <Path Width="10"
+                                    <controls:AppPath Width="10"
                                           Height="10"
                                           Stretch="Uniform"
                                           Fill="{Binding $parent[Button].Foreground}"
-                                          Data="M1169 1024l879 -879l-145 -145l-879 879l-879 -879l-145 145l879 879l-879 879l145 145l879 -879l879 879l145 -145z" />
+                                          IconKey="windowClose" />
                                 </Button>
                             </StackPanel>
                         </Panel>
@@ -185,11 +186,11 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
-        <Style Selector="^:maximized /template/ Path#MaximizeGlyph">
+        <Style Selector="^:maximized /template/ :is(Path)#MaximizeGlyph">
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
-        <Style Selector="^:maximized /template/ Path#RestoreGlyph">
+        <Style Selector="^:maximized /template/ :is(Path)#RestoreGlyph">
             <Setter Property="IsVisible" Value="True" />
         </Style>
     </ControlTheme>

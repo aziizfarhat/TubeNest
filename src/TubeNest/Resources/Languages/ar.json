@@ -421,7 +421,6 @@
     "Library.Warning.MissingManifest": "لا يحتوي الأرشيف على بيان.",
     "Library.Warning.DuplicateInArchive": "يحتوي الأرشيف على مدخلات قنوات مكررة.",
     "Library.Warning.InvalidAppearance": "يحتوي الأرشيف على قيمة مظهر غير صالحة ({0})؛ تم الاحتفاظ بإعدادك الحالي.",
-    "Library.Warning.AppearanceNotApplied": "تم استيراد المكتبة، لكن تعذّر تطبيق المظهر المستورد. تظل سمتك ولون التمييز السابقان نشطين.",
-    "Dev.SampleData": "بيانات نموذجية"
+    "Library.Warning.AppearanceNotApplied": "تم استيراد المكتبة، لكن تعذّر تطبيق المظهر المستورد. تظل سمتك ولون التمييز السابقان نشطين."
   }
 }

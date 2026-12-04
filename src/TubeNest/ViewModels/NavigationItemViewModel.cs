@@ -77,12 +77,8 @@ public sealed partial class NavigationItemViewModel : ViewModelBase
     /// <summary>Stable icon key, or <c>null</c> for entries without one.</summary>
     public string? IconKey { get; init; }
 
-    /// <summary>Vector icon of the category, or <c>null</c> for entries without one.</summary>
-    [ObservableProperty]
-    private Geometry? _iconGeometry;
-
-    [ObservableProperty]
-    private bool _hasIcon;
+    /// <summary>True when the entry has a catalog icon key.</summary>
+    public bool HasIcon => IconKey is not null;
 
     /// <summary>Custom color shown as a dot next to the icon.</summary>
     [ObservableProperty]

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
         xmlns:loc="using:TubeNest.Helpers"
+        xmlns:controls="using:TubeNest.Controls"
         x:Class="TubeNest.Views.ChannelRefreshDialog"
         x:DataType="vm:ChannelRefreshViewModel"
         Icon="/Assets/logo.png"
@@ -51,12 +52,12 @@
                                                        Text="{Binding CurrentValue}" />
                                         </StackPanel>
 
-                                        <PathIcon Grid.Column="1"
+                                        <controls:AppIcon Grid.Column="1"
                                                   Width="14"
                                                   Height="14"
                                                   VerticalAlignment="Center"
                                                   Foreground="{DynamicResource TextTertiaryBrush}"
-                                                  Data="M2,7 H10 V3 L16,8 L10,13 V9 H2 Z" />
+                                                  IconKey="chevronRight" />
 
                                         <StackPanel Grid.Column="2" Spacing="3">
                                             <TextBlock Classes="caption"

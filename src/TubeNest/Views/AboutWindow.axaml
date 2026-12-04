@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
         xmlns:loc="using:TubeNest.Helpers"
+        xmlns:controls="using:TubeNest.Controls"
         x:Class="TubeNest.Views.AboutWindow"
         x:DataType="vm:AboutViewModel"
         Icon="/Assets/logo.png"
@@ -19,7 +20,7 @@
                   HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="30" Spacing="18">
 
-            <Image Source="/Assets/logo_name.png"
+            <controls:AppImage Source="/Assets/logo_name.png"
                    Width="196"
                    Stretch="Uniform"
                    HorizontalAlignment="Center" />

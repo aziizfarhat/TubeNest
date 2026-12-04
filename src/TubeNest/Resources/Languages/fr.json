@@ -450,8 +450,6 @@
     "Library.Warning.MissingManifest": "L'archive n'a pas de manifeste.",
     "Library.Warning.DuplicateInArchive": "L'archive contient des entrées de chaîne en double.",
     "Library.Warning.InvalidAppearance": "L'archive contient une valeur d'apparence invalide ({0}) ; votre paramètre actuel a été conservé.",
-    "Library.Warning.AppearanceNotApplied": "La bibliothèque a été importée, mais l'apparence importée n'a pas pu être appliquée. Votre thème et votre accent précédents restent actifs.",
-
-    "Dev.SampleData": "Données d'exemple"
+    "Library.Warning.AppearanceNotApplied": "La bibliothèque a été importée, mais l'apparence importée n'a pas pu être appliquée. Votre thème et votre accent précédents restent actifs."
   }
 }

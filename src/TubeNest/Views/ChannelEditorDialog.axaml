@@ -3,6 +3,7 @@
         xmlns:vm="using:TubeNest.ViewModels"
         xmlns:views="using:TubeNest.Views"
         xmlns:loc="using:TubeNest.Helpers"
+        xmlns:controls="using:TubeNest.Controls"
         x:Class="TubeNest.Views.ChannelEditorDialog"
         x:DataType="vm:ChannelEditorViewModel"
         Icon="/Assets/logo.png"
@@ -222,7 +223,7 @@
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            IsVisible="{Binding !HasAvatar}" />
-                                <Image Source="{Binding AvatarPreview}"
+                                <controls:AppImage Source="{Binding AvatarPreview}"
                                        Stretch="UniformToFill"
                                        IsVisible="{Binding HasAvatar}" />
                             </Panel>

@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-03 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
+Last updated: 2026-12-04 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
 
 ## Environment
 
@@ -21,15 +21,15 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1224 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1232 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1217 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1225 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
 skipped in either configuration. These numbers were re-run on 2026-12-04 after the L1 language
-pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests) and the RTL drag-and-drop
-coordinate fix described below.
+pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests), the RTL drag-and-drop
+coordinate fix, the sample-badge removal and the icon RTL policy described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -826,7 +826,7 @@ themes (4.5:1), semantic and on-accent pairs, the focus ring and every curated/s
 light warning `#A86400 → #965900`, Slate preset `#475569 → #64748B`. `BorderSubtleColor` and
 `BorderStrongColor` are the only documented decorative exceptions. Accent-colored text was
 replaced by primary text where the accent could not guarantee AA (selected navigation, active
-segment, avatar initials, sample badge). Selection and drop targets add a 2 px border; favorites
+segment, avatar initials). Selection and drop targets add a 2 px border; favorites
 switch filled/outline stars; notifications add success/warning/error glyphs.
 
 **Layout hardening.** Card and row titles trim with `CharacterEllipsis` and expose the full name
@@ -1291,6 +1291,33 @@ Language support is now data plus one registry entry, not a chain of special cas
 - [x] Test totals after this fix: **1224 Debug**, **1217 Release**, 0 failed, 0 skipped, 0 warnings
       and 0 errors.
 
+## Pass L1.5 - sample badge removal and icon RTL policy (DONE)
+
+- [x] The "Sample data" badge is gone from every build, including Debug. The seed state remains
+      on `MainWindowViewModel.IsDevelopmentSeed`; `Dev.SampleData` was removed from en/fr/ar and
+      the unused `Border.badge` style was deleted. Sample channels keep every read-only
+      guarantee: they are never written, refreshed, moved, favorited or counted as duplicates.
+- [x] Icons now render through `AppIcon` / `AppPath` / `AppImage` in `TubeNest.Controls`,
+      backed by `CategoryIcons`, the new `UiIcons` chrome catalog and `AppIcons`. Views pass an
+      `IconKey`; no raw `PathIcon`, `Path` or `Image` remains in XAML.
+- [x] `MirrorInRtl` lives on each catalog entry and defaults to false. `AppIcon` and `AppPath`
+      override `BypassFlowDirectionPolicies => !MirrorInRtl`, so non-direction glyphs cancel the
+      ambient RTL mirror while directional glyphs inherit it. `AppImage` always bypasses it.
+- [x] Policy: all 66 category icons stay unmirrored because they name a topic, not a direction.
+      The only mirrored chrome icon is `chevronRight`, used by the channel-refresh comparison.
+      Media controls (`openPlay`), brand marks, checks, stars, Search/Close, clocks, grips, menu
+      dots, folders and the window caption glyphs never mirror. The category picker's down
+      chevron is vertical and stays put. Concept arrows inside category glyphs (play, history,
+      rocket, refresh) stay unmirrored because they depict the topic, not the reading direction.
+      There is no external-link glyph today; if one is added, mirror it only when it marks the
+      reading direction rather than a universal action.
+- [x] Tests: catalog flag assertions for every category and chrome icon, key/uniqueness/geometry
+      checks, a XAML audit (no raw icon tags or inline path data), an effective-mirror headless
+      test (play stays unmirrored while the chevron mirrors in RTL), a real-shell play-icon
+      check, a brand-image check, and a view-model seed test replacing the old badge test.
+- [x] Test totals after this pass: **1232 Debug**, **1225 Release**, 0 failed, 0 skipped,
+      0 warnings and 0 errors.
+
 ## Known issues and limitations
 
 | Item | Notes |
@@ -1300,7 +1327,7 @@ Language support is now data plus one registry entry, not a chain of special cas
 | `/c/…` lookups are best-effort | There is no lookup path that avoids `search.list` for legacy custom URLs, and search can return an unrelated channel for ambiguous names. Prefer `@handle`, `/channel/UC…` or `/user/…` URLs. |
 | Metadata is a snapshot | An explicit refresh previews the live name, description, handle, channel ID and avatar. Existing non-empty values are replaced only after a confirmation dialog lists each change; identical values, empty-field fills and avatar-only changes apply directly. Notes, category, favorite, sort order, URL and a user-chosen avatar are never touched. A refresh that misses a field or cannot store the avatar reports a warning instead of a full success. |
 | Auto avatars can be refreshed | Only an API-downloaded avatar (`IsAvatarAutomatic`) is replaced by a refresh. A locally chosen image is never touched. |
-| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, announced by a "Sample data" badge. They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
+| Sample channels in Debug builds | 16 fictional channels from `DevSeedData`, tracked by `MainWindowViewModel.IsDevelopmentSeed` (no badge). They are in-memory only and read-only: they are filtered out of every write, cannot be edited, deleted, favorited or refreshed, and never count as duplicates. Release builds start empty. |
 | Drag-and-drop channel ordering | Drag a card or row onto another in the Personalized sort to reorder; the dragged card leaves the layout and one dashed ghost cell marks the exact insertion point, neighbours shift smoothly and the view auto-scrolls near the edges. The ghost follows a fixed grid captured at drag start, so it cannot flicker against the cards it displaces. Hidden channels keep their relative order and the single rank is persisted. Dragging a selected card drags the whole selection and shows an `×N` badge. Other sorts reject the drop and explain why in the grip tooltip. Dragging onto a sidebar category moves the channel or selection in any sort. Sample channels cannot be reordered or moved. |
 | Custom categories are file-backed | Custom categories and the sidebar order live in `categories.json`; built-in categories remain application data with stable IDs. Deleting a category never deletes its channels. |
 | `channels.json` is schema 2 | Version 1 files are still read. Duplicate or negative personalized ranks are repaired on load, while distinct ranks and gaps are kept; the next save writes version 2. The repair is never written at startup. |
@@ -1354,8 +1381,8 @@ Language support is now data plus one registry entry, not a chain of special cas
 4. **Uncategorized is a filter, not a category.** It is a navigation entry with a `null`
    category ID, so no synthetic category row has to be persisted or exported.
 5. **Development data is compiled out of release builds.** `DevSeedData` is wrapped in
-   `#if DEBUG`; `CompositionRoot` reports `UsesDevelopmentSeed`, which shows a localized
-   "Sample data" badge. A release build therefore shows the real empty state.
+   `#if DEBUG`; `CompositionRoot` reports `UsesDevelopmentSeed`, which the view model exposes as
+   `IsDevelopmentSeed`. A release build therefore shows the real empty state.
 6. **Future actions are disabled, not hidden.** Every control whose logic belongs to a later phase
    is visible with `IsEnabled="False"` and a localized tooltip, so the shell communicates the
    plan without pretending to work.

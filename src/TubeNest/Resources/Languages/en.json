@@ -450,8 +450,6 @@
     "Library.Warning.MissingManifest": "The archive has no manifest.",
     "Library.Warning.DuplicateInArchive": "The archive contains duplicate channel entries.",
     "Library.Warning.InvalidAppearance": "The archive contains an invalid appearance value ({0}); your current setting was kept.",
-    "Library.Warning.AppearanceNotApplied": "The library was imported, but the imported appearance could not be applied. Your previous theme and accent remain active.",
-
-    "Dev.SampleData": "Sample data"
+    "Library.Warning.AppearanceNotApplied": "The library was imported, but the imported appearance could not be applied. Your previous theme and accent remain active."
   }
 }

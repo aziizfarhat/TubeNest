@@ -16,9 +16,6 @@ public sealed record ChannelCategoryOption(string? Id, string Name, string? Icon
     /// <summary>True for the virtual Uncategorized choice, which always comes last.</summary>
     public bool IsUncategorized => Id is null;
 
-    /// <summary>Vector icon for the row, resolved from the stable key.</summary>
-    public Avalonia.Media.Geometry? IconGeometry => CategoryVisuals.GetGeometry(IconKey);
-
     public bool HasIcon => IconKey is not null;
 
     /// <summary>Layout direction of the displayed name.</summary>

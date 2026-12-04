@@ -1383,7 +1383,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         foreach (var category in OrderedCategories())
         {
-            var geometry = CategoryVisuals.GetGeometry(category.Icon);
             var brush = CategoryVisuals.GetBrush(category.Color);
 
             Categories.Add(new NavigationItemViewModel(
@@ -1399,14 +1398,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
                 IsBuiltIn = category.IsBuiltIn,
                 CanReorder = true,
                 IconKey = category.Icon,
-                IconGeometry = geometry,
-                HasIcon = geometry is not null,
                 ColorBrush = brush,
                 HasColor = brush is not null,
             });
         }
 
-        var uncategorizedGeometry = CategoryVisuals.GetGeometry(CategoryIcons.UncategorizedKey);
         Categories.Add(new NavigationItemViewModel(
             NavigationKind.Category,
             null,
@@ -1415,8 +1411,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             DisplayName = _localization.Get("Nav.Uncategorized"),
             CanReorder = false,
             IconKey = CategoryIcons.UncategorizedKey,
-            IconGeometry = uncategorizedGeometry,
-            HasIcon = uncategorizedGeometry is not null,
         });
 
         ApplyCategoryFilter();

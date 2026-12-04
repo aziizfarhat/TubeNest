@@ -60,7 +60,6 @@ public sealed partial class CategoryEditorViewModel : ViewModelBase
         Icons = CategoryIcons.All
             .Select(definition => new CategoryIconOption(
                 definition.Key,
-                CategoryVisuals.GetGeometry(definition.Key),
                 localization["Category.Icon." + definition.Key]))
             .ToArray();
 

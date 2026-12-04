@@ -1017,7 +1017,9 @@ public class ShellTests
             _ => throw new Xunit.Sdk.XunitException(
                 $"{expectedToken} is not a color: {expectedValue?.GetType().Name}."),
         };
-        Assert.Equal(expected, foreground.Color);
+        Assert.True(
+            expected == foreground.Color,
+            $"{state} on {variant}: expected {expected}, got {foreground.Color}.");
 
         Assert.True(
             Application.Current.TryGetResource("SurfaceColor", variant, out var surfaceValue),
@@ -1227,17 +1229,20 @@ public class ShellTests
     }
 
     [AvaloniaFact]
-    public void Development_sample_data_is_announced_in_the_header()
+    public void Development_sample_data_is_tracked_by_the_view_model()
     {
         using var seeded = new ShellHost(isDevelopmentSeed: true, TestData.CreateChannel("Alpha"));
-        var seededBadge = seeded.Window.FindControl<Border>("SampleDataBadge");
-        Assert.NotNull(seededBadge);
-        Assert.True(seededBadge!.IsVisible);
+        Assert.True(seeded.ViewModel.IsDevelopmentSeed);
+        Assert.NotNull(seeded.ViewModel.VisibleChannels);
+        Assert.Equal(
+            0,
+            seeded.Window.GetVisualDescendants()
+                .OfType<Border>()
+                .Count(border => border.Name == "SampleDataBadge"));
 
         using var production = new ShellHost(isDevelopmentSeed: false, TestData.CreateChannel("Alpha"));
-        var productionBadge = production.Window.FindControl<Border>("SampleDataBadge");
-        Assert.NotNull(productionBadge);
-        Assert.False(productionBadge!.IsVisible);
+        Assert.False(production.ViewModel.IsDevelopmentSeed);
+        Assert.NotNull(production.ViewModel.VisibleChannels);
     }
 
     [AvaloniaFact]
@@ -1497,7 +1502,7 @@ public class ShellTests
         Assert.True(custom.CanDelete);
         Assert.True(custom.CanReorder);
         Assert.False(custom.IsBuiltIn);
-        Assert.NotNull(custom.IconGeometry);
+        Assert.Equal("tag", custom.IconKey);
         Assert.NotNull(custom.ColorBrush);
         Assert.NotNull(custom.EditCommand);
         Assert.Null(items[^1].CategoryId);
