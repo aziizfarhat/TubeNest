@@ -289,24 +289,26 @@ public class ChannelDropPreviewTests
     }
 
     [Fact]
-    public void Every_mirrored_pointer_lands_on_the_previewed_ghost_in_right_to_left()
+    public void Every_pointer_lands_on_the_previewed_ghost_in_the_layout_coordinate_space()
     {
         const double cardWidth = 234;
         const double cardHeight = 152;
         const double gap = 16;
 
+        // Avalonia keeps translated bounds and drag positions in layout coordinates where X
+        // increases, even when a right-to-left visual is mirrored while rendering. These bounds
+        // are therefore the same in both directions; RtlDragDropTests drives the real RTL controls.
         foreach (var columns in new[] { 1, 2, 3 })
         {
             foreach (var count in new[] { 3, 5 })
             {
-                var containerWidth = (columns * cardWidth) + ((columns - 1) * gap);
                 var bounds = new Rect[count];
                 for (var index = 0; index < count; index++)
                 {
                     var row = index / columns;
                     var column = index % columns;
                     bounds[index] = new Rect(
-                        containerWidth - cardWidth - (column * (cardWidth + gap)),
+                        column * (cardWidth + gap),
                         row * (cardHeight + gap),
                         cardWidth,
                         cardHeight);
@@ -332,8 +334,7 @@ public class ChannelDropPreviewTests
                             var slot = ChannelDropIndex.Compute(
                                 bounds,
                                 new Point(x, centre.Y),
-                                columns,
-                                rightToLeft: true);
+                                columns);
                             var expected = Math.Clamp(slot, 0, count - 1);
 
                             Assert.True(viewModel.ShowChannelDropPreview(channel.Channel.Id, slot));

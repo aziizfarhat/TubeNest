@@ -21,14 +21,15 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1221 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1224 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1214 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1217 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
 skipped in either configuration. These numbers were re-run on 2026-12-04 after the L1 language
-pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests).
+pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests) and the RTL drag-and-drop
+coordinate fix described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1245,8 +1246,9 @@ Language support is now data plus one registry entry, not a chain of special cas
       inherit through the visual/logical tree. The title bar keeps dragging, double-click
       maximize and Snap Layouts; platform caption buttons are left to the OS.
 - [x] The channel grid, sidebar, toolbar, lists, dialogs, fields and scrollbars mirror. Channel
-      drop geometry (`ChannelDropIndex`, `ChannelDropLayout`) takes a `rightToLeft` flag and
-      mirrors origin, preview and insertion index; keyboard Left/Right follow visual order.
+      drop geometry (`ChannelDropIndex`, `ChannelDropLayout`) stays direction-neutral: translated
+      bounds and drag positions live in one layout coordinate space, and the framework performs the
+      RTL mirror when it renders. Keyboard Left/Right follow visual order.
 - [x] Mixed-direction text is isolated with Unicode LRI/RLI…PDI runs when dynamic values are
       concatenated (accessible card/navigation names, group-delete lists, backup file names), so
       separators stay in the surrounding paragraph direction. Per-text `FlowDirection` still
@@ -1267,6 +1269,27 @@ Language support is now data plus one registry entry, not a chain of special cas
 - [x] Fonts: no new large bundle. `ContentFontFamily` falls back through Segoe UI Arabic, Noto
       Sans Arabic, Noto Sans/CJK, Yu Gothic UI, Microsoft YaHei UI and Malgun Gothic. Linux needs
       the Noto families and ICU installed; both are documented in PLATFORMS.md.
+
+### Pass L1 follow-up - RTL drag coordinate space (DONE)
+
+- [x] **Root cause**: Avalonia applies `FlowDirection` mirroring while rendering a visual, but
+      `Visual.TranslatePoint` and `DragEventArgs.GetPosition` keep returning layout coordinates
+      where X still increases left-to-right. The old drop code also inverted X for RTL, so the
+      mirror was applied twice: only layout column 0 (drawn on the right) mapped correctly, and
+      every other pointer position resolved one or more cells away from the card under it.
+- [x] **Rule**: pure drop geometry receives already-visual geometry in one coordinate space and
+      never branches on direction. The shell maps the pointer from the scroll viewport into the
+      same content space used to capture the cards, through a single
+      `scroll.TranslatePoint(pointerInScroll, items)`. Scroll offset, margins and the RTL
+      scrollbar are therefore included once by the framework, not re-derived by hand.
+- [x] **Coverage**: headless tests drive the real drag-over/drop handlers with window coordinates
+      in LTR and RTL, 1-5 columns, partial last rows, cell centres, gaps, row edges, below the last
+      row, filtered grids, group drags with the count badge, sidebar category drops (ghost hidden
+      and restored), Escape/outside cancel, resize mid-drag, scrolled content and keyboard arrow
+      order. A real RTL drop asserts the persisted order equals the previewed slot. The pure
+      mirrored-bounds test was replaced by direction-neutral layout-space bounds.
+- [x] Test totals after this fix: **1224 Debug**, **1217 Release**, 0 failed, 0 skipped, 0 warnings
+      and 0 errors.
 
 ## Known issues and limitations
 

@@ -1170,10 +1170,11 @@ public partial class MainWindow : Window
             }
         }
 
-        var contentOrigin = items.TranslatePoint(default, scroll) ?? default;
-        var pointer = new Point(
-            pointerInScroll.X - contentOrigin.X,
-            pointerInScroll.Y - contentOrigin.Y);
+        // One coordinate space: the pointer arrives in the scroll viewport and is mapped into
+        // the same content coordinates the layout was captured in. TranslatePoint applies the
+        // framework transform (scroll offset, margins and any RTL mirror) exactly once, so the
+        // vertical scrollbar moving to the left in RTL is already accounted for.
+        var pointer = scroll.TranslatePoint(pointerInScroll, items) ?? pointerInScroll;
         var previous = viewModel.HasChannelDropPreview ? viewModel.DropPreviewIndex : -1;
         return layout.ComputeSlot(pointer, cellCount, previous, hysteresis: 6);
     }
@@ -1213,8 +1214,7 @@ public partial class MainWindow : Window
                 card.Bounds.Size,
                 card.Margin,
                 index,
-                origin,
-                viewModel.IsRightToLeft);
+                origin);
         }
 
         return null;
@@ -1516,6 +1516,56 @@ public partial class MainWindow : Window
         scroll.Content is ItemsControl items && DataContext is MainWindowViewModel viewModel
             ? ComputeChannelDropSlot(items, scroll, viewModel, pointInScroll)
             : -1;
+
+    /// <summary>
+    /// Runs the real drag-over handler against a point expressed in window coordinates, exactly
+    /// as the platform converts a pointer position for <see cref="DragEventArgs.GetPosition"/>.
+    /// Exposed to headless tests so the whole transform chain is covered, not just the pure math.
+    /// </summary>
+    internal int DragOverForTest(
+        ScrollViewer scroll,
+        IReadOnlyList<Guid> draggedIds,
+        Point pointInWindow)
+    {
+        var data = ChannelDragPayload.Create(draggedIds);
+        var args = new DragEventArgs(null, data, this, pointInWindow, KeyModifiers.None);
+        OnChannelDragOver(scroll, args);
+        return DataContext is MainWindowViewModel viewModel && viewModel.HasChannelDropPreview
+            ? viewModel.DropPreviewIndex
+            : -1;
+    }
+
+    /// <summary>
+    /// Runs the sidebar channel-drag feedback path for a category, which must hide the grid ghost.
+    /// Exposed to headless tests.
+    /// </summary>
+    internal bool CategoryDragOverForTest(
+        NavigationItemViewModel target,
+        IReadOnlyList<Guid> draggedIds)
+    {
+        var data = ChannelDragPayload.Create(draggedIds);
+        var args = new DragEventArgs(null, data, this, default, KeyModifiers.None);
+        ShowChannelCategoryDropFeedback(target, args);
+        return target.IsDropTarget;
+    }
+
+    /// <summary>
+    /// Runs the real drop handler against a point in window coordinates, using the same payload
+    /// and slot projection as a platform drop. Exposed to headless tests.
+    /// </summary>
+    internal bool DropForTest(
+        ScrollViewer scroll,
+        IReadOnlyList<Guid> draggedIds,
+        Point pointInWindow)
+    {
+        var data = ChannelDragPayload.Create(draggedIds);
+        var args = new DragEventArgs(null, data, this, pointInWindow, KeyModifiers.None);
+        OnChannelDrop(scroll, args);
+        return args.DragEffects == DragDropEffects.Move;
+    }
+
+    /// <summary>Ends any test drag, clearing the ghost, auto-scroll timer and captured layout.</summary>
+    internal void EndChannelDragForTest() => EndChannelDragFeedback();
 
     /// <summary>Applies a sidebar category drop through the shell; exposed to headless tests.</summary>
     internal bool ApplyChannelCategoryDrop(Guid channelId, NavigationItemViewModel target) =>

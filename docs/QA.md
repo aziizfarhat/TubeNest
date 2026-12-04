@@ -12,9 +12,9 @@ checks.
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **1221 passed, 0 failed, 0 skipped** |
+| `dotnet test TubeNest.sln` (Debug) | **1224 passed, 0 failed, 0 skipped** |
 | `dotnet build TubeNest.sln -c Release --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **1214 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln -c Release` | **1217 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are

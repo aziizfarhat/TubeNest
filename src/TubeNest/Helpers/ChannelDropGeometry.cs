@@ -24,8 +24,7 @@ public static class ChannelDropIndex
     public static int Compute(
         IReadOnlyList<Rect> bounds,
         Point position,
-        int columns,
-        bool rightToLeft = false)
+        int columns)
     {
         ArgumentNullException.ThrowIfNull(bounds);
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
@@ -89,11 +88,10 @@ public static class ChannelDropIndex
         var offset = 0;
         for (var index = selected.Start; index < selected.Start + selected.Length; index++)
         {
-            var centre = bounds[index].X + (bounds[index].Width / 2);
-
-            // In a mirrored grid the first item sits on the right, so the number of items before
-            // the pointer is the number of centres to its right, not to its left.
-            if (rightToLeft ? centre > position.X : centre < position.X)
+            // Bounds and pointer must share one coordinate space. Avalonia mirrors a right-to-left
+            // visual at render time, so translated bounds keep increasing X; the first item simply
+            // appears on the right. No direction branch is needed here.
+            if (bounds[index].X + (bounds[index].Width / 2) < position.X)
             {
                 offset++;
             }
@@ -122,8 +120,7 @@ public sealed class ChannelDropLayout
         double cellHeight,
         double pitchX,
         double pitchY,
-        Point origin,
-        bool rightToLeft)
+        Point origin)
     {
         Columns = Math.Max(1, columns);
         CellWidth = Math.Max(1, cellWidth);
@@ -131,7 +128,6 @@ public sealed class ChannelDropLayout
         PitchX = Math.Max(CellWidth, pitchX);
         PitchY = Math.Max(CellHeight, pitchY);
         Origin = origin;
-        RightToLeft = rightToLeft;
     }
 
     public int Columns { get; }
@@ -146,9 +142,6 @@ public sealed class ChannelDropLayout
 
     public Point Origin { get; }
 
-    /// <summary>True when the first column is drawn on the right and columns advance leftwards.</summary>
-    public bool RightToLeft { get; }
-
     /// <summary>Creates a uniform grid layout directly, used by tests and by explicit geometry.</summary>
     public static ChannelDropLayout Create(
         int columns,
@@ -156,9 +149,8 @@ public sealed class ChannelDropLayout
         double cellHeight,
         double pitchX,
         double pitchY,
-        Point origin,
-        bool rightToLeft = false) =>
-        new(columns, cellWidth, cellHeight, pitchX, pitchY, origin, rightToLeft);
+        Point origin) =>
+        new(columns, cellWidth, cellHeight, pitchX, pitchY, origin);
 
     /// <summary>Builds a layout from the measured card and the gap carried by its margin.</summary>
     public static ChannelDropLayout Capture(
@@ -166,8 +158,7 @@ public sealed class ChannelDropLayout
         Size cellSize,
         Thickness margin,
         int itemIndex,
-        Point itemOrigin,
-        bool rightToLeft = false)
+        Point itemOrigin)
     {
         columns = Math.Max(1, columns);
         var width = Math.Max(1, cellSize.Width);
@@ -177,15 +168,13 @@ public sealed class ChannelDropLayout
         var column = itemIndex % columns;
         var row = itemIndex / columns;
         var origin = new Point(
-            rightToLeft
-                ? itemOrigin.X + (column * pitchX)
-                : itemOrigin.X - (column * pitchX),
+            itemOrigin.X - (column * pitchX),
             itemOrigin.Y - (row * pitchY));
-        return new ChannelDropLayout(columns, width, height, pitchX, pitchY, origin, rightToLeft);
+        return new ChannelDropLayout(columns, width, height, pitchX, pitchY, origin);
     }
 
     public ChannelDropLayout WithColumns(int columns) =>
-        new(columns, CellWidth, CellHeight, PitchX, PitchY, Origin, RightToLeft);
+        new(columns, CellWidth, CellHeight, PitchX, PitchY, Origin);
 
     /// <summary>
     /// Maps <paramref name="pointer"/> (content coordinates) to a cell index in <c>0..cellCount-1</c>.
@@ -220,11 +209,10 @@ public sealed class ChannelDropLayout
         row = Math.Clamp(row, 0, rows - 1);
 
         // A column equal to Columns means "past the last column", i.e. the first cell of the
-        // next row; the final clamp keeps a partial last row valid. In a mirrored grid the first
-        // cell is the rightmost, so distance is measured rightwards from its centre.
-        var column = RightToLeft
-            ? (int)Math.Floor((((Origin.X + (CellWidth / 2)) - pointer.X) / PitchX) + 0.5)
-            : (int)Math.Floor((localX + (gapX / 2)) / PitchX);
+        // next row; the final clamp keeps a partial last row valid. Columns always advance in +X
+        // in the coordinate space shared by translated bounds and pointer positions; a right-to-
+        // left visual is mirrored when it renders, not in these numbers.
+        var column = (int)Math.Floor((localX + (gapX / 2)) / PitchX);
         column = Math.Clamp(column, 0, columns);
 
         var raw = Math.Clamp((row * columns) + column, 0, cellCount - 1);
@@ -238,9 +226,7 @@ public sealed class ChannelDropLayout
         // the pointer stays in that band the slot does not change, so border jitter is harmless.
         var previousColumn = previousSlot % columns;
         var previousRow = previousSlot / columns;
-        var previousCentreX = RightToLeft
-            ? Origin.X - (previousColumn * PitchX) + (CellWidth / 2)
-            : Origin.X + (previousColumn * PitchX) + (CellWidth / 2);
+        var previousCentreX = Origin.X + (previousColumn * PitchX) + (CellWidth / 2);
         var left = previousCentreX - (CellWidth / 2) - (gapX / 2) - hysteresis;
         var right = previousCentreX + (CellWidth / 2) + (gapX / 2) + hysteresis;
         var top = Origin.Y + (previousRow * PitchY) - (gapY / 2) - hysteresis;
