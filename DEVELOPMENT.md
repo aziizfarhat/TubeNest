@@ -21,15 +21,16 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1232 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1237 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1225 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1230 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
 skipped in either configuration. These numbers were re-run on 2026-12-04 after the L1 language
 pass (registry, CLDR plurals, Arabic catalog, live RTL and its tests), the RTL drag-and-drop
-coordinate fix, the sample-badge removal and the icon RTL policy described below.
+coordinate fix, the sample-badge removal, the icon RTL policy and the blank-icon template fix
+described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1317,6 +1318,53 @@ Language support is now data plus one registry entry, not a chain of special cas
       check, a brand-image check, and a view-model seed test replacing the old badge test.
 - [x] Test totals after this pass: **1232 Debug**, **1225 Release**, 0 failed, 0 skipped,
       0 warnings and 0 errors.
+
+## Fix pass L1.6 - blank icons after the icon refactor (DONE)
+
+A post-L1.5 regression made every **`AppIcon`** render blank while `AppPath` (favorite star,
+title-bar glyphs) and `AppImage` (avatars, brand mark) still painted. The failure was independent
+of language and theme: it affected the drag grip, Open on YouTube, filter/sort, sidebar category
+icons, Add category, Settings/About, the three-dot menu and every other `AppIcon` use site.
+
+**Root cause.** Avalonia matches a templated control's default `ControlTheme` by its exact
+`StyleKey`. `AppIcon : PathIcon` inherited the style key `AppIcon`, so the Fluent `PathIcon`
+theme never applied, `Template` stayed `null`, and the control had no visual children to draw.
+Its `Data`, `Foreground`, size and RTL policy were all correct; only the template was missing.
+The previous catalog tests checked those properties, which is why the blank rendering passed them.
+
+**Fix.** `AppIcon` now overrides `StyleKeyOverride => typeof(PathIcon)`. It reuses the Fluent
+template (a `Border`/`Viewbox`/`Path` subtree) and therefore keeps the normal `Foreground`
+inheritance from buttons, menus and disabled states. This is the shared root fix; no per-view
+geometry, color or visibility workaround was added.
+
+**Disabled primary buttons.** The same audit found Fluent's disabled `ContentPresenter` painting
+a black overlay, which left the accent button's label and icon nearly invisible. The disabled
+primary state now uses the `AccentSubtleBrush` surface with `TextTertiaryBrush` text, so the
+glyph keeps its contrast in both themes.
+
+**Missing catalog keys.** A non-empty key that is not in `AppIcons` now throws an
+`InvalidOperationException` in Debug builds and tests, so a typo cannot reach a release. Release
+builds paint the new `UiIcons.Missing` warning glyph instead of an empty slot. An empty or unset
+key remains a legitimate empty icon.
+
+**Real-control audit.** `IconRenderingTests` walks the realized visual tree of the real shell in
+LTR/RTL and light/dark: the main grid and list (with real rows, avatars, favorites, a channel
+manager and both view modes), the sidebar, toolbar, title bar, hover/pressed/disabled/selected
+states, the sort/category-sort/channel/card context menus, and every dialog and picker (About,
+category editor and icon picker, channel editor and category picker, delete dialogs, channel
+refresh, channel category, import preview, import report, unexpected error, second instance and
+Settings). For each visible `AppIcon`/`AppPath`/`AppImage` it asserts non-zero bounds inside the
+explicit slot, non-null geometry or image, a non-null and non-transparent fill/stroke, opacity, and
+at least 3:1 contrast against the background painted behind the glyph. It also checks the card drag
+grip and the five title-bar glyphs. Removing `StyleKeyOverride` makes the suite fail at
+`Template is null`; restoring it makes the suite pass. The headless host cannot sample reliable
+pixels (`RenderTargetBitmap` is empty under `UseHeadlessDrawing`), so the audit asserts the
+realized visual tree and effective colors instead, and the desktop app was checked visually with a
+`PrintWindow` screenshot.
+
+**Verification (2026-12-04).** Debug and Release builds: 0 warnings, 0 errors. `dotnet test`
+(Debug): **1237 passed, 0 failed, 0 skipped**. `dotnet test -c Release`: **1230 passed**. The five
+new tests are the two missing-key policy cases and three realized-rendering suites.
 
 ## Known issues and limitations
 

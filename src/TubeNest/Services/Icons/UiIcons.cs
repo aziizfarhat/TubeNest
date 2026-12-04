@@ -39,6 +39,12 @@ public static class UiIcons
     public const string Restore = "restore";
     public const string WindowClose = "windowClose";
 
+    /// <summary>
+    /// Visible fallback painted by <c>AppIcon</c>/<c>AppPath</c> in release builds when a key is
+    /// not in the catalog. Debug builds throw instead so a typo cannot ship as a blank slot.
+    /// </summary>
+    public const string Missing = "missing";
+
     private static readonly UiIconDefinition[] Definitions =
     {
         new(Filter, "M3,5 H21 L14,13 V20 L10,18 V13 Z"),
@@ -63,6 +69,7 @@ public static class UiIcons
         new(Maximize, "M2048 2048v-2048h-2048v2048h2048zM1843 1843h-1638v-1638h1638v1638z"),
         new(Restore, "M2048 410h-410v-410h-1638v1638h410v410h1638v-1638zM1434 1434h-1229v-1229h1229v1229zM1843 1843h-1229v-205h1024v-1024h205v1229z"),
         new(WindowClose, "M1169 1024l879 -879l-145 -145l-879 879l-879 -879l-145 145l879 879l-879 879l145 145l879 -879l879 879l145 -145z"),
+        new(Missing, "M8,1 L15,14 H1 Z M7,5 H9 V10 H7 Z M7,11 H9 V13 H7 Z"),
     };
 
     private static readonly Dictionary<string, UiIconDefinition> ByKey =

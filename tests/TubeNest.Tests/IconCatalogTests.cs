@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using TubeNest.Controls;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Icons;
 
@@ -60,6 +61,38 @@ public class IconCatalogTests
         Assert.Equal(
             MirroredUiIcons.Order(StringComparer.Ordinal),
             UiIcons.All.Where(icon => icon.MirrorInRtl).Select(icon => icon.Key).Order(StringComparer.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void An_unknown_icon_key_is_visible_or_throws_instead_of_rendering_blank()
+    {
+        var icon = new AppIcon();
+        var path = new AppPath();
+
+#if DEBUG
+        Assert.Throws<InvalidOperationException>(() => icon.IconKey = "definitely-not-a-catalog-key");
+        Assert.Throws<InvalidOperationException>(() => path.IconKey = "definitely-not-a-catalog-key");
+#else
+        icon.IconKey = "definitely-not-a-catalog-key";
+        path.IconKey = "definitely-not-a-catalog-key";
+        Assert.NotNull(icon.Data);
+        Assert.NotNull(path.Data);
+        Assert.True(icon.Data!.Bounds.Width > 0 && icon.Data.Bounds.Height > 0);
+        Assert.True(path.Data!.Bounds.Width > 0 && path.Data.Bounds.Height > 0);
+#endif
+    }
+
+    [AvaloniaFact]
+    public void An_empty_icon_key_stays_empty_without_throwing()
+    {
+        var icon = new AppIcon();
+        var path = new AppPath();
+
+        icon.IconKey = string.Empty;
+        path.IconKey = string.Empty;
+
+        Assert.Null(icon.Data);
+        Assert.Null(path.Data);
     }
 
     [AvaloniaFact]

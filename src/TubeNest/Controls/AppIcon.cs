@@ -38,12 +38,18 @@ public class AppIcon : PathIcon
         set => SetValue(MirrorInRtlProperty, value);
     }
 
+    /// <summary>
+    /// Reuse the Fluent <see cref="PathIcon"/> control theme. Avalonia matches control themes by
+    /// exact style key, so a subclass without this override gets no template and renders nothing.
+    /// </summary>
+    protected override Type StyleKeyOverride => typeof(PathIcon);
+
     protected override bool BypassFlowDirectionPolicies => !MirrorInRtl;
 
     private void ApplyIcon()
     {
-        var info = AppIcons.Find(IconKey);
-        Data = info is null ? null : IconGeometryCache.Get(IconKey);
-        SetCurrentValue(MirrorInRtlProperty, info?.MirrorInRtl ?? false);
+        var (geometry, mirrorInRtl) = AppIconResolver.Resolve(IconKey, GetType().Name);
+        Data = geometry;
+        SetCurrentValue(MirrorInRtlProperty, mirrorInRtl);
     }
 }

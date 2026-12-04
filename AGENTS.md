@@ -83,6 +83,13 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 - Automated tests (xUnit) from Phase 1 onward.
 - Tests must never require a real API key or Internet access; mock the YouTube API.
 - Persistence tests use temporary directories only and never write to the real profile.
+- Shared UI primitives (icon/button controls, control themes, data templates) are verified through
+  their **realized controls**: show the actual window or dialog, then assert non-empty bounds,
+  non-null geometry/image, and a visible, non-transparent fill or stroke with contrast against the
+  background actually painted behind it. Property-only or flag-only tests are not sufficient — a
+  missing style key or template can render a control completely blank while every property is set.
+- A non-empty icon key that is absent from the catalog must fail in Debug/test builds and paint a
+  visible fallback in Release; never allow a typo to ship as an empty icon slot.
 
 ## Excluded features (never implement)
 

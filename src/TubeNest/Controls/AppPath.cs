@@ -38,8 +38,8 @@ public class AppPath : Avalonia.Controls.Shapes.Path
 
     private void ApplyIcon()
     {
-        var info = AppIcons.Find(IconKey);
-        Data = info is null ? null : IconGeometryCache.Get(IconKey);
-        SetCurrentValue(MirrorInRtlProperty, info?.MirrorInRtl ?? false);
+        var (geometry, mirrorInRtl) = AppIconResolver.Resolve(IconKey, GetType().Name);
+        Data = geometry;
+        SetCurrentValue(MirrorInRtlProperty, mirrorInRtl);
     }
 }
