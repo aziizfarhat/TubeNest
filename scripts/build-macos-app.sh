@@ -8,7 +8,7 @@
 #   ./scripts/build-macos-app.sh \
 #       --publish-dir artifacts/publish/osx-arm64 \
 #       --output artifacts/macos \
-#       --version 0.1.0 \
+#       --version 0.2.0 \
 #       --bundle-id io.github.aziizfarhat.tubenest
 #
 # Set --no-sign to skip the ad-hoc signature. The resulting .app is unverified until it

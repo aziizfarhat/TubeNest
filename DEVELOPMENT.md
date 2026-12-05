@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-05 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
+Last updated: 2026-12-05 · Version: 0.2.0 · **Current phase: final release pass complete (version 0.2.0, archives produced); release not tagged, pushed or published**
 
 ## Environment
 
@@ -27,12 +27,12 @@ dotnet test  TubeNest.sln -c Release                ->  1494 passed, 0 failed, 0
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These numbers were re-run on 2026-12-05 after Pass L3 and the
-Settings findability addition (the Japanese, Simplified Chinese and Korean catalogs, CJK plural
-handling, live per-language font fallback, Skia glyph coverage, width folding, CJK sorting/layout
-and IME tests, plus the globe-marked first Settings section), on top of Pass L2, the L1 language
-pass, the RTL drag-and-drop coordinate fix, the sample-badge removal, the icon RTL policy and the
-blank-icon template fix described below.
+skipped in either configuration. These numbers were re-run on 2026-12-05 after the 0.2.0 version
+bump and release hygiene; the totals did not change. The same suite covers Pass L3 (Japanese,
+Simplified Chinese and Korean catalogs, CJK plural handling, live per-language font fallback,
+Skia glyph coverage, width folding, CJK sorting/layout and IME tests), the globe-marked first
+Settings section, Pass L2, the L1 language pass, the RTL drag-and-drop coordinate fix, the
+sample-badge removal, the icon RTL policy and the blank-icon template fix described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -469,7 +469,7 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       ICO is committed so normal builds need no Windows-only tooling. Linux icon sets and the macOS
       `.icns` bundle remain Phase 10 work.
 - [x] Localized **About** window reached from the sidebar footer next to Settings: `logo_name.png`,
-      app name and tagline, assembly version (0.1.0), Debug/Release configuration, .NET, Avalonia and
+      app name and tagline, assembly version (currently 0.2.0), Debug/Release configuration, .NET, Avalonia and
       OS descriptions, data-folder path, "GitHub repository", "Open data folder",
       "Copy diagnostic info", the local-storage/privacy note, the non-affiliation notice and
       Avalonia/.NET credits. Escape closes it. `AppInfo.RepositoryUrl` is the single URL constant,
@@ -676,7 +676,7 @@ Root causes were confirmed by code reading and are now pinned by regression test
   the Phase 9a diagnostics work.
 
 **Sidebar brand.** The logo is no longer repeated in the sidebar header. The header shows
-"TubeNest" with `AppInfo.DisplayVersion` (`v0.1.0`) directly below in the muted `caption` style,
+"TubeNest" with `AppInfo.DisplayVersion` (`v0.2.0`) directly below in the muted `caption` style,
 read from the assembly so there is one source of truth. The footer no longer shows a second
 version. The logo remains the window and executable icon and the About window artwork.
 
@@ -1078,9 +1078,10 @@ runtimes, documents the distribution methods and records exactly what was and wa
 
 ### One version source
 
-`Directory.Build.props` is now the only place that defines `0.1.0`:
+`Directory.Build.props` is now the only place that defines the product version (currently
+`0.2.0`):
 
-- `$(Version)` drives `AssemblyVersion` (`0.1.0.0`), `FileVersion` and the informational version.
+- `$(Version)` drives `AssemblyVersion` (`0.2.0.0`), `FileVersion` and the informational version.
 - `app.manifest.template` is copied to `obj/<config>/<tfm>/app.manifest` by the
   `GenerateTubeNestAppManifest` target and stamped with `$(AssemblyVersion)`; the committed
   `app.manifest` with a hardcoded version was removed.
@@ -1139,18 +1140,19 @@ Single-file and ReadyToRun were evaluated on Windows and left off:
 launches still use the OS application-data folder. `Program.Main` writes one startup line with
 product name, version and PID so a packaged launch can be verified without a UI automation host.
 
-### Archives produced on 2026-12-03
+### Archives produced on 2026-12-05 (0.2.0)
 
-| Archive | Size | SHA-256 prefix |
+| Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.1.0-win-x64.zip` | 47.75 MiB | `49b210307b1f3413` |
-| `TubeNest-0.1.0-linux-x64.tar.gz` | 45.96 MiB | `3ccaac1426f4096f` |
-| `TubeNest-0.1.0-osx-x64.zip` | 47.59 MiB | `35c7412bbcc9135f` |
-| `TubeNest-0.1.0-osx-arm64.zip` | 45.48 MiB | `3feddd37080ecaf4` |
+| `TubeNest-0.2.0-win-x64.zip` | 47.83 MiB | `213e8ef735aff3d9b888a3fe8b44c0ca054bf336754b1b7a8fc145ae57bdb24d` |
+| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `b982576a8733a09ab8af223a3fc881182198e34cc1a24c8f075478b50a39d287` |
+| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `553a44f8c4f6286b67e46df7d3719a5c7f2efcb0010fbf5fee711688bce78edc` |
+| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `692ebafae8136727752b7ec3ccb6ab57997d882ce57f3a9224ac52f27b0fa1fb` |
 
-The full hashes are in `artifacts/releases/SHA256SUMS`. Raw publish sizes without PDBs:
-win-x64 108.46 MiB, linux-x64 105.66 MiB, osx-x64 108.41 MiB, osx-arm64 115.01 MiB. No archive
-or publish folder is committed.
+The full hashes are also in `artifacts/releases/SHA256SUMS`. Raw publish sizes without PDBs:
+win-x64 108.79 MiB, linux-x64 105.99 MiB, osx-x64 108.74 MiB, osx-arm64 115.34 MiB. No archive
+or publish folder is committed. The earlier `0.1.0` set was superseded and removed from
+`artifacts/releases` before this publish.
 
 ### Verification
 
@@ -1158,9 +1160,9 @@ or publish folder is committed.
 `scripts/smoke-test.ps1` reported:
 
 ```
-Version       : 0.1.0
+Version       : 0.2.0
 Alive         : True
-Log           : ... [startup] TubeNest 0.1.0 starting (PID ...)
+Log           : ... [startup] TubeNest 0.2.0 starting (PID ...)
 Icon          : 32x32
 Notices       : True
 ```
@@ -1175,9 +1177,10 @@ executable bit, so the README documents `chmod +x TubeNest install.sh`.
 
 **macOS x64 / ARM64 — build only.** Both RIDs cross-published successfully. On Windows the
 archives are raw publish folders plus `README-macOS.txt`, not `.app` bundles.
-`build-macos-app.sh --no-sign` was run on Windows to validate the assembly: the bundle contained
-`Info.plist` with bundle id `io.github.aziizfarhat.tubenest`, version `0.1.0`, minimum macOS
-`15.0`, executable `TubeNest`, icon `TubeNest.icns`, plus the runtime, README and notices. The
+`build-macos-app.sh --no-sign` was run with Git Bash on Windows against the `0.2.0` `osx-arm64`
+publish folder to validate the assembly: the bundle contained `Info.plist` with bundle id
+`io.github.aziizfarhat.tubenest`, version `0.2.0`, minimum macOS `15.0`, executable `TubeNest`,
+icon `TubeNest.icns`, plus the runtime, README and notices. The
 bundle was not launched; native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper
 remain unverified.
 
@@ -1209,7 +1212,7 @@ run on GitHub.
 
 `THIRD-PARTY-NOTICES.txt` lists 7 direct and 25 transitive NuGet packages with their declared
 licenses. It is generated by `scripts/Generate-ThirdPartyNotices.ps1`, included in every archive
-and credited in the About window in both languages. `AvaloniaUI.DiagnosticsSupport` does not
+and credited in the About window in every UI language. `AvaloniaUI.DiagnosticsSupport` does not
 declare a license in its package metadata; the generator falls back to the Avalonia project's MIT
 license and says so explicitly.
 
@@ -1218,7 +1221,7 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
 
 ### Decisions recorded
 
-1. **One version source, generated manifest.** Avoids a second `0.1.0` that silently drifts.
+1. **One version source, generated manifest.** Avoids a second hardcoded version that silently drifts.
 2. **Directory publish over single-file.** The saving is small, and directory output makes the
    macOS bundle and native-library loading straightforward.
 3. **No trimming and no ReadyToRun.** Neither is justified without per-platform runtime testing;
@@ -1228,6 +1231,57 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
    the release workflow builds the real bundle on macOS.
 6. **Draft release only.** A human reviews the archives and notes before publishing.
 7. **No license choice.** The repository owner must decide; the notices stay neutral.
+
+## Final release pass — 0.2.0 (DONE)
+
+The final pass shipped no new product features. It bumped the product version, recorded the
+release notes, re-ran release hygiene and packaged the four self-contained targets from a clean
+working tree. Nothing was tagged, pushed or published.
+
+- [x] **One version source.** `Directory.Build.props` now defines `0.2.0`; the Release and
+      published assemblies report file/product version `0.2.0.0`, the generated Windows manifest
+      is `0.2.0.0`, and `AppInfo`, the sidebar, About, the installer template metadata, the macOS
+      `Info.plist` and the archive names all derive from it. No hardcoded `0.1.0` remains outside
+      the historical changelog and development notes.
+- [x] **Changelog.** `CHANGELOG.md` follows Keep a Changelog and records factual `0.1.0` and
+      `0.2.0` sections (languages, RTL/CJK, accessibility, packaging, fixes, verification).
+- [x] **Dependency hygiene.** `dotnet list package --vulnerable --include-transitive` reports no
+      vulnerabilities for the app or the test project. Outdated packages remain intentionally
+      pinned: Avalonia 12.2.1, DI 11.0.0, test SDK 18.12.0, xunit 4.0.4 and runner 4.0.2 are
+      available, while the verified set stays on 12.1.6 / 10.0.15 / 17.14.2 / 3.2.2 / 3.1.5.
+      `THIRD-PARTY-NOTICES.txt` was regenerated from the current graph (7 direct, 25 transitive).
+- [x] **Release-only content.** The Release assembly and all four published `TubeNest.dll` copies
+      contain no `DevSeedData`, `Sample data`, `sampleBadge` or `qps` strings. `qps` remains a
+      test-only pseudo-locale, so no debug badge or sample channel can reach a Release build.
+- [x] **Secret scan.** No YouTube API keys, private keys or `secrets.json` files appear in the
+      source tree, publish folders or archives. Test assemblies contain only obvious fixtures such
+      as `AIza-test-key`. `AppLogTests` keep `tubenest.log` free of keys and request URLs.
+- [x] **Build and tests.** Debug build 0 warnings / 0 errors, **1,501 passed**; Release build
+      0 warnings / 0 errors, **1,494 passed**; 0 failed and 0 skipped in both.
+- [x] **Performance.** The 2,000-channel / 44-category synthetic library builds in ~39 ms,
+      searches in ~6 ms and sorts in ~52 ms; the grid virtualizes to 667 rows / 12 realized cards
+      and the list to 9 realized rows. A full drop preview rebuilds 16 times in ~101 ms. Details
+      and thresholds are in `docs/QA.md`.
+- [x] **Packaging.** `scripts/publish.ps1` produced the four `0.2.0` archives and `SHA256SUMS`
+      under git-ignored `artifacts/releases/` (full hashes in `docs/ACCEPTANCE.md`). Every archive
+      contains the executable, README and notices; Linux adds `.desktop`, hicolor icons and
+      `install.sh`; macOS adds `README-macOS.txt`. Language catalogs and the logo assets are
+      embedded in the assembly; the Windows executable icon was extracted by the smoke test.
+- [x] **Windows smoke test.** The published `win-x64` executable ran with an isolated
+      `TUBENEST_DATA_DIR`: process alive, log line `TubeNest 0.2.0 starting`, icon 32×32, notices
+      present. The real `%APPDATA%\TubeNest` profile was not opened.
+- [x] **macOS bundle structure.** `build-macos-app.sh --no-sign` assembled a 0.2.0 `TubeNest.app`
+      from the `osx-arm64` publish folder (Git Bash on Windows): `Info.plist` version 0.2.0,
+      bundle id `io.github.aziizfarhat.tubenest`, minimum macOS 15.0, executable, `TubeNest.icns`,
+      README and notices. It was not launched.
+- [x] **Installer.** Inno Setup 6 / `iscc` is still not installed on the build machine, so no
+      installer was built or claimed. The portable ZIP remains the verified Windows method.
+- [x] **Documentation.** `README.md`, `DEVELOPMENT.md`, `docs/ACCEPTANCE.md`,
+      `docs/PLATFORMS.md` and `docs/QA.md` were updated to 0.2.0 with the measured archive sizes,
+      hashes, test totals and remaining unverified items.
+
+Linux and macOS remain build-only. The release is **not** tagged, pushed or published: those are
+explicit owner operations and are listed under *Next steps*.
 
 ## Pass L1 - language registry, CLDR plurals and live RTL (DONE)
 
@@ -1536,6 +1590,7 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 | Crash log | Unhandled exceptions are appended to `tubenest.log` in the data folder with the type, message and stack only. The file rotates at 512 KiB and keeps three older files. It never contains `secrets.json`, the API key, a key-bearing request URL or the full library. Failed saves and failed API calls are logged as one-line diagnostics. Debug builds also echo to stderr. An unhandled UI-thread exception shows a localized dialog with scrubbed details and keeps the app alive. |
 | Client-area title bar | Every window draws one themed title bar through `WindowDecorationsTheme` while Win32 keeps the native frame, resize borders, Snap Layouts and system menu. Modals hide minimize/maximize and keep only close. On platforms without the extension the reusable theme is not instantiated and the OS decorations remain; Linux and macOS are unverified. |
 | Dialog validation errors are language snapshots | Editor and delete dialogs resolve their error text when the error occurs. They are modal and the language selector lives in another modal dialog, so both cannot be open at once; reopening after a language change shows the new language. No runtime relabel is needed. |
+| Native translation review pending | The nine catalogs added in passes L2 and L3 are machine-assisted and have not been reviewed by native speakers. Traditional Chinese (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant`) deliberately falls back to English. |
 | French string lengths | Styles use `CharacterEllipsis` by default for `TextBlock`, the sidebar trims long names and hints/errors wrap. The accent row and the three Library buttons wrap, and both are guarded by French headless layout tests. Other languages with even longer labels use the same styles but have no dedicated layout test. |
 | Sidebar category list scrolls | At the minimum window height (640 px) the category entries do not all fit once several custom categories exist; the list scrolls independently while the Settings/About footer stays pinned. A live filter above the list narrows it by displayed name; filtering is transient, keeps the current selection, and disables drag reordering with an explanatory tooltip until cleared. |
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
@@ -1545,7 +1600,7 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 | macOS signing and notarization not implemented | `build-macos-app.sh` ad-hoc signs the bundle; it does not use a Developer ID, a hardened runtime or `notarytool`. Gatekeeper behavior on a real Mac is unverified. |
 | Release workflow not executed | `.github/workflows/release.yml` was syntax-validated with PyYAML but has not run on GitHub; the draft release path is untested. |
 | No LICENSE file | The project license is an open decision. `THIRD-PARTY-NOTICES.txt` lists dependency licenses but does not license TubeNest itself. |
-| Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.1.0. Refresh it manually if the project is published. |
+| Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.2.0. Refresh it manually if the project is published. |
 | Accessibility scope | Keyboard, automation names and contrast are covered by headless tests. DPI scaling and actual screen-reader announcements were not verified with a real accessibility bridge. |
 
 ## Architecture decisions (Phase 1)
@@ -1813,17 +1868,31 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 
 ## Next steps
 
-Phase 10 is complete. The remaining work is release operations and platform validation, not
-product development:
+The product work and the 0.2.0 release pass are complete. What remains is validation on real
+hardware and the explicit owner decision to publish:
 
 1. Launch the Linux `tar.gz` and run `install.sh` on a real desktop; follow the manual checklist
    in `docs/PLATFORMS.md` and move Linux out of “unverified”.
 2. Build, sign and launch `TubeNest.app` on a Mac; verify the native `.icns`, Gatekeeper and the
    ad-hoc signature. Decide whether to add Developer ID signing and notarization.
 3. Compile and test the Inno Setup installer on a machine with Inno Setup 6, or remove it.
-4. Run the release workflow with a test tag, inspect the draft release and its `SHA256SUMS`, then
-   publish deliberately.
-5. Choose and add a project license; add a `LICENSE` file and a matching README section.
-6. Refresh `docs/screenshots/` from a real desktop session.
-7. Consider Authenticode signing for Windows if a certificate is available.
-8. Keep the pinned dependency set until a separate, tested upgrade pass.
+4. Get the nine machine-assisted catalogs reviewed by native speakers and merge the corrections
+   (`scripts/export-translation-review.ps1`). Do not mark them reviewed before that.
+5. Decide whether the second-instance notice should focus the first window; it currently shows
+   only the localized notice and exits.
+6. Refresh `docs/screenshots/` from a real desktop session; the headless host cannot capture a
+   window.
+7. Choose and add a project license; add `LICENSE` and a matching README section.
+8. If releasing, commit the final tree, then create the annotated tag and push it deliberately:
+
+   ```powershell
+   git tag -a v0.2.0 -m "TubeNest 0.2.0"
+   git push origin v0.2.0
+   ```
+
+   The tag must match `Directory.Build.props`. The release workflow then rebuilds the four RIDs on
+   native runners, regenerates `SHA256SUMS`, checks the tag and creates a **draft** release.
+   Before publishing, verify the workflow run, all four archives, `SHA256SUMS`, the Windows smoke
+   test and the draft notes. No tag or push has been performed from this checkout.
+9. Consider Authenticode signing for Windows if a certificate is available.
+10. Keep the pinned dependency set until a separate, tested upgrade pass.

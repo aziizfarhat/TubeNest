@@ -1,6 +1,6 @@
 # Scripts
 
-All scripts read the product version from `Directory.Build.props`; none hardcodes `0.1.0`.
+All scripts read the product version from `Directory.Build.props`; none hardcodes the version.
 Generated output goes to git-ignored `artifacts/`.
 
 ## Build and publish

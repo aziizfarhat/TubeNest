@@ -12,7 +12,7 @@
          (assembly, file, informational, About window, installer and archive names)
          is derived from this property. Keep it numeric (major.minor.patch) because
          the Windows assembly and file versions append a fourth ".0" part. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Product>TubeNest</Product>

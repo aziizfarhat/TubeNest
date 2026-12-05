@@ -1,6 +1,6 @@
 # Platform support — TubeNest
 
-Last updated: 2026-12-04 · Version: 0.1.0
+Last updated: 2026-12-05 · Version: 0.2.0
 
 TubeNest targets `net10.0` with Avalonia 12.1.6 and uses only cross-platform .NET APIs outside a
 single, guarded Windows title-bar helper. This document states what has actually been verified,
@@ -23,7 +23,7 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 
 ### Windows x64 — primary supported platform
 
-- **Primary:** `TubeNest-0.1.0-win-x64.zip` (portable, self-contained, no installer or .NET
+- **Primary:** `TubeNest-0.2.0-win-x64.zip` (portable, self-contained, no installer or .NET
   installation required).
 - **Optional:** Inno Setup installer from `packaging/windows/TubeNest.iss` and
   `scripts/build-installer.ps1`. Inno Setup 6 was not installed on the build machine, so this
@@ -32,12 +32,12 @@ never create a native window. The workflow has not yet been exercised on GitHub.
   documents verification with `SHA256SUMS` and the **More info → Run anyway** path. Authenticode
   signing is not configured.
 - **Verified:** publish succeeded; `scripts/smoke-test.ps1` confirmed the process stayed alive,
-  wrote `TubeNest 0.1.0 starting`, exposed a 32×32 icon and shipped the third-party notices.
+  wrote `TubeNest 0.2.0 starting`, exposed a 32×32 icon and shipped the third-party notices.
   Visual checks of the real window remain the owner's manual check.
 
 ### Linux x64 — build-only, unverified
 
-- **Primary:** `TubeNest-0.1.0-linux-x64.tar.gz` containing the self-contained build, `README.md`,
+- **Primary:** `TubeNest-0.2.0-linux-x64.tar.gz` containing the self-contained build, `README.md`,
   `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from 16 to
   512 px.
 - **Install:** extract, `chmod +x TubeNest install.sh`, then run `./TubeNest` or `./install.sh`.

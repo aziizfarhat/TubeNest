@@ -1,8 +1,8 @@
-# Acceptance criteria — TubeNest 0.1.0
+# Acceptance criteria — TubeNest 0.2.0
 
-Last updated: 2026-12-05 · Version: 0.1.0 · Status: **Phase 10 complete; release not tagged**
+Last updated: 2026-12-05 · Version: 0.2.0 · Status: **final release pass complete; release not tagged, pushed or published**
 
-This document checks the 0.1.0 acceptance criteria from the master prompt against the repository.
+This document checks the 0.2.0 acceptance criteria from the master prompt against the repository.
 The master prompt lists **23 semicolon-separated criteria**. To make each one independently
 checkable, five composite items were split into separate rows, giving **28 rows**:
 
@@ -32,7 +32,7 @@ All other items map one-to-one. The original 23 items are covered without omissi
 | Release build | `dotnet build TubeNest.sln -c Release --no-incremental` — **0 warnings, 0 errors** |
 | Release tests | `dotnet test TubeNest.sln -c Release` - **1494 passed, 0 failed, 0 skipped** |
 | Publish | All four RIDs published from Windows; archives and `SHA256SUMS` produced |
-| Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.1.0 starting`, icon 32×32, notices present |
+| Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.2.0 starting`, icon 32×32, notices present |
 
 The 7-test difference between Debug and Release is expected: Debug-only seed tests are compiled
 out of Release. No test is skipped in either configuration.
@@ -41,9 +41,9 @@ out of Release. No test is skipped in either configuration.
 
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
-| 1 | App named **TubeNest** showing version **0.1.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.1.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
+| 1 | App named **TubeNest** showing version **0.2.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.2.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
 | 2 | C# + Avalonia + clean MVVM | **Met** | `src/TubeNest/TubeNest.csproj` (`net10.0`, Avalonia 12.1.6), `App.axaml`, `ViewModels/`, `Views/`, a single composition root in `Infrastructure/CompositionRoot.cs`; no service locator outside the documented localization host. Build is warning-free. |
-| 3 | English default, French and Arabic available; L2 adds Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian; L3 adds Japanese, Simplified Chinese and Korean | **Met, with caveat** | `Resources/Languages/` holds twelve catalogs: `en`, `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN` and `ko`. English has 417 keys; the three CJK catalogs have 407 because CLDR selects only `other` for their counted strings. `LanguageRegistry.cs` declares direction, plural rule, native name and a font fallback chain; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, per-language plural completeness, non-empty values, the untranslated allow-list, mixed scripts adapted to CJK and brand names; `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs` and `ImeCompositionTests.cs` cover the L2/L3 behaviour; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback (including the deliberate Traditional Chinese fallback to English) and region resolution; `RtlLayoutTests.cs`, `RealLanguageLayoutTests.cs` and `CjkFontCoverageTests.cs` prove live mirroring, drop parity, minimum-size layouts and Windows glyph coverage. The nine non-English catalogs are machine-assisted and awaiting native review; this is stated in the README and the review CSV. |
+| 3 | English default, French and Arabic available; L2 adds Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian; L3 adds Japanese, Simplified Chinese and Korean | **Met, with caveat** | `Resources/Languages/` holds twelve catalogs: `en`, `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN` and `ko`. English has 417 keys; the three CJK catalogs have 407 because CLDR selects only `other` for their counted strings. `LanguageRegistry.cs` declares direction, plural rule, native name and a font fallback chain; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, per-language plural completeness, non-empty values, the untranslated allow-list, mixed scripts adapted to CJK and brand names; `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs` and `ImeCompositionTests.cs` cover the L2/L3 behaviour; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback (including the deliberate Traditional Chinese fallback to English) and region resolution; `RtlLayoutTests.cs`, `RealLanguageLayoutTests.cs` and `CjkFontCoverageTests.cs` prove live mirroring, drop parity, minimum-size layouts and Windows glyph coverage. The nine catalogs added in passes L2 and L3 are machine-assisted and awaiting native review; this is stated in the README and the review CSV. |
 | 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with names in all twelve shipped languages plus all 66 icon labels in every catalog. `BuiltInCategoriesTests.cs` asserts 35, unique IDs and the L2/L3 names; the localization audit covers the rest. |
 | 5 | Custom categories with mandatory BaseName and BaseName fallback | **Met** | `Models/Category.cs`, `Services/Categories/CategoryValidator.cs`, `CategoryCatalog.cs`; `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryDialogViewModelTests.cs`, `CategoryTests.cs` cover validation, translation lookup and fallback to BaseName. |
 | 6 | Automatic add with API and manual add always possible | **Met, with caveat** | Manual add is the default path and needs no key (`ChannelDialogViewModelTests.cs`, `ChannelManagerTests.cs`). Automatic lookup is tested with a fake API (`ChannelManagerYouTubeTests.cs`, `ChannelEditorYouTubeTests.cs`, `YouTubeServiceTests.cs`). The API path requires the user's own key; it degrades to manual add when absent. |
@@ -67,29 +67,31 @@ out of Release. No test is skipped in either configuration.
 | 24 | Offline operation for local data | **Met** | `ChannelManagerTests.cs`, `ChannelDialogViewModelTests.cs`, `StartupPersistenceTests.cs`; the library opens, searches, edits, reorders, exports and imports with no network. `YouTubeServiceTests.cs` covers typed network failures without crashing. |
 | 25 | None of the excluded features | **Met** | A repository search for `TrayIcon`, `NotifyIcon`, `LastVisited`, `ViewingHistory`, `Reminder`, `BackgroundMonitor`, `OAuth` and `Login` in `src/` returns no matches. The data models contain no history or last-visited fields, and the app has no background monitor, tray icon or Google login. |
 | 26 | Publish configs for all four targets | **Met, with caveat** | Four `.pubxml` profiles, `scripts/publish.ps1`, `scripts/publish.sh`, and `.github/workflows/release.yml`. All four RIDs published successfully on Windows. Only the Windows build was launched; Linux and macOS runtime behavior is unverified. |
-| 27 | Tests pass with no known blocking errors | **Met** | 1501 Debug / 1494 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
+| 27 | Tests pass with no known blocking errors | **Met** | 1501 Debug / 1494 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.2.0. |
 | 28 | Platform support documented honestly | **Met** | [PLATFORMS.md](PLATFORMS.md), the README platform table and the DEVELOPMENT known-issues list state Windows as manually verified and Linux/macOS as build-only and unverified. Packaging and signing limits are explicit. |
 
 ## Packaging verification
 
-### Produced on 2026-12-03
+### Produced on 2026-12-05
 
-| Archive | Size | SHA-256 (first 16 chars) |
+| Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.1.0-win-x64.zip` | 47.75 MiB | `49b210307b1f3413` |
-| `TubeNest-0.1.0-linux-x64.tar.gz` | 45.96 MiB | `3ccaac1426f4096f` |
-| `TubeNest-0.1.0-osx-x64.zip` | 47.59 MiB | `35c7412bbcc9135f` |
-| `TubeNest-0.1.0-osx-arm64.zip` | 45.48 MiB | `3feddd37080ecaf4` |
+| `TubeNest-0.2.0-win-x64.zip` | 47.83 MiB | `213e8ef735aff3d9b888a3fe8b44c0ca054bf336754b1b7a8fc145ae57bdb24d` |
+| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `b982576a8733a09ab8af223a3fc881182198e34cc1a24c8f075478b50a39d287` |
+| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `553a44f8c4f6286b67e46df7d3719a5c7f2efcb0010fbf5fee711688bce78edc` |
+| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `692ebafae8136727752b7ec3ccb6ab57997d882ce57f3a9224ac52f27b0fa1fb` |
 
-`artifacts/releases/SHA256SUMS` contains the full hashes. The archives are git-ignored and were
-not committed.
+`artifacts/releases/SHA256SUMS` contains the same four hashes. The archives are git-ignored and
+were not committed. These are the final `0.2.0` archives; the earlier `0.1.0` set was removed
+from `artifacts/releases` before this publish.
 
 ### Windows x64 — verified
 
-- Published with `scripts/publish.ps1 -RuntimeIdentifier win-x64`.
+- All four RIDs were published with `scripts/publish.ps1`; the `win-x64` archive was then
+  smoke-tested.
 - `scripts/smoke-test.ps1` launched the published executable with an isolated
   `TUBENEST_DATA_DIR`, confirmed the process stayed alive, found the startup line
-  `TubeNest 0.1.0 starting (PID …)`, extracted a 32×32 application icon, and found
+  `TubeNest 0.2.0 starting (PID …)`, extracted a 32×32 application icon, and found
   `THIRD-PARTY-NOTICES.txt`.
 - The real desktop window, visual layout and DPI scaling remain the owner's manual check. The
   smoke test deliberately does not claim to replace it.
@@ -106,9 +108,10 @@ not committed.
 
 - Both RIDs cross-published successfully. On Windows the archives are raw publish folders plus
   `README-macOS.txt`; they are not `.app` bundles.
-- `scripts/build-macos-app.sh --no-sign` was run on Windows against a raw publish folder to
-  validate the assembly logic. The resulting bundle contained `Info.plist` (bundle id
-  `io.github.aziizfarhat.tubenest`, version `0.1.0`, minimum macOS `15.0`, executable `TubeNest`,
+- `scripts/build-macos-app.sh --no-sign` was run with Git Bash on Windows against the `0.2.0`
+  `osx-arm64` publish folder to validate the assembly logic. The resulting bundle contained
+  `Info.plist` (bundle id
+  `io.github.aziizfarhat.tubenest`, version `0.2.0`, minimum macOS `15.0`, executable `TubeNest`,
   icon `TubeNest.icns`), the runtime, `README.md` and the notices.
 - The native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper behavior require a
   Mac and remain unverified. Notarization and Developer ID signing are documented future work.
@@ -132,6 +135,7 @@ These items are intentionally not claimed as verified:
 7. Code signing (Authenticode) and notarization; neither is configured.
 8. Visual inspection of the real desktop window and refreshed screenshots; the headless test
    host cannot capture a window.
+9. Native review of the nine machine-assisted catalogs added in passes L2 and L3.
 
 ## How to re-run the checks
 

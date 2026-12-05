@@ -3,7 +3,7 @@ TubeNest third-party notices
 
 This file lists the NuGet packages that TubeNest uses, directly and transitively,
 together with the license each package declares. It was generated from the project
-dependency graph on 2026-12-03.
+dependency graph on 2026-12-05.
 
 TubeNest itself does not yet ship a LICENSE file. The project license is an open
 decision recorded in DEVELOPMENT.md; this file does not choose one.

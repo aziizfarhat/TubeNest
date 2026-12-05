@@ -6,11 +6,11 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 ## Project facts
 
 - Name: **TubeNest** — "Your Personal YouTube Channel Library"
-- Version: `0.1.0`
+- Version: `0.2.0`
 - Stack: C# / Avalonia UI (XAML) / MVVM
 - Persistence: JSON files only (`System.Text.Json`). No SQLite, no Entity Framework, no remote DB.
 - Targets: `win-x64`, `linux-x64`, `osx-x64`, `osx-arm64`
-- Languages: English (default) and French (`en`, `fr`)
+- Languages: twelve catalogs — `en` (default), `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN`, `ko`
 - TubeNest organizes YouTube channels by topic. It is **not** a player, downloader,
   subscription manager or social network. It must stay useful fully offline and without an API key.
 
