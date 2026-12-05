@@ -6,8 +6,8 @@ Generated output goes to git-ignored `artifacts/`.
 ## Build and publish
 
 - `publish.ps1` — publishes one or all four self-contained Release targets, strips PDBs, stages
-  README/notices, adds the Linux desktop assets and the macOS raw-build note, writes the archives
-  and `SHA256SUMS`.
+  `README.md`/`LICENSE`/notices, adds the Linux desktop assets and the macOS raw-build note,
+  writes the archives and `SHA256SUMS`.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1
@@ -49,11 +49,22 @@ Generated output goes to git-ignored `artifacts/`.
   The version defaults to the value read from `Directory.Build.props`.
 
 - `build-installer.ps1` — optional Inno Setup 6 wrapper for the Windows installer. The portable
-  ZIP is the primary method; this path is unverified because Inno Setup was not installed.
+  ZIP is the primary method. The script finds `ISCC.exe` on PATH, in the standard install folders
+  or through the Inno Setup uninstall registry, stages `LICENSE`, `README.md` and the notices
+  into the publish folder, and writes
+  `artifacts/releases/TubeNest-<version>-win-x64-setup.exe`. It then regenerates
+  `artifacts/releases/SHA256SUMS` so the installer is included. Use `-SkipPublish` to reuse an
+  existing `artifacts/publish/win-x64` folder, or `-NoChecksums` to leave `SHA256SUMS` alone.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1 -SkipPublish
   ```
+
+  The installer is per-user by default (`PrivilegesRequired=lowest`), offers an elevation option,
+  creates a Start Menu shortcut, offers an unchecked desktop shortcut, shows the full `LICENSE`,
+  and never deletes `%APPDATA%\TubeNest`. The silent install/upgrade/uninstall path is verified;
+  the wizard's visual layout and an elevated all-users install are not.
 
 ## Icons and notices
 

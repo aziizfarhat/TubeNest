@@ -43,7 +43,7 @@ out of Release. No test is skipped in either configuration.
 |---|---|---|---|
 | 1 | App named **TubeNest** showing version **0.2.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.2.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
 | 2 | C# + Avalonia + clean MVVM | **Met** | `src/TubeNest/TubeNest.csproj` (`net10.0`, Avalonia 12.1.6), `App.axaml`, `ViewModels/`, `Views/`, a single composition root in `Infrastructure/CompositionRoot.cs`; no service locator outside the documented localization host. Build is warning-free. |
-| 3 | English default, French and Arabic available; L2 adds Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian; L3 adds Japanese, Simplified Chinese and Korean | **Met, with caveat** | `Resources/Languages/` holds twelve catalogs: `en`, `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN` and `ko`. English has 417 keys; the three CJK catalogs have 407 because CLDR selects only `other` for their counted strings. `LanguageRegistry.cs` declares direction, plural rule, native name and a font fallback chain; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, per-language plural completeness, non-empty values, the untranslated allow-list, mixed scripts adapted to CJK and brand names; `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs` and `ImeCompositionTests.cs` cover the L2/L3 behaviour; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback (including the deliberate Traditional Chinese fallback to English) and region resolution; `RtlLayoutTests.cs`, `RealLanguageLayoutTests.cs` and `CjkFontCoverageTests.cs` prove live mirroring, drop parity, minimum-size layouts and Windows glyph coverage. The nine catalogs added in passes L2 and L3 are machine-assisted and awaiting native review; this is stated in the README and the review CSV. |
+| 3 | English default, French and Arabic available; L2 adds Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian; L3 adds Japanese, Simplified Chinese and Korean | **Met, with caveat** | `Resources/Languages/` holds twelve catalogs: `en`, `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN` and `ko`. English has 419 keys; the three CJK catalogs have 409 because CLDR selects only `other` for their counted strings. `LanguageRegistry.cs` declares direction, plural rule, native name and a font fallback chain; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, per-language plural completeness, non-empty values, the untranslated allow-list, mixed scripts adapted to CJK and brand names; `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs` and `ImeCompositionTests.cs` cover the L2/L3 behaviour; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback (including the deliberate Traditional Chinese fallback to English) and region resolution; `RtlLayoutTests.cs`, `RealLanguageLayoutTests.cs` and `CjkFontCoverageTests.cs` prove live mirroring, drop parity, minimum-size layouts and Windows glyph coverage. The nine catalogs added in passes L2 and L3 are machine-assisted and awaiting native review; this is stated in the README and the review CSV. |
 | 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with names in all twelve shipped languages plus all 66 icon labels in every catalog. `BuiltInCategoriesTests.cs` asserts 35, unique IDs and the L2/L3 names; the localization audit covers the rest. |
 | 5 | Custom categories with mandatory BaseName and BaseName fallback | **Met** | `Models/Category.cs`, `Services/Categories/CategoryValidator.cs`, `CategoryCatalog.cs`; `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryDialogViewModelTests.cs`, `CategoryTests.cs` cover validation, translation lookup and fallback to BaseName. |
 | 6 | Automatic add with API and manual add always possible | **Met, with caveat** | Manual add is the default path and needs no key (`ChannelDialogViewModelTests.cs`, `ChannelManagerTests.cs`). Automatic lookup is tested with a fake API (`ChannelManagerYouTubeTests.cs`, `ChannelEditorYouTubeTests.cs`, `YouTubeServiceTests.cs`). The API path requires the user's own key; it degrades to manual add when absent. |
@@ -76,12 +76,13 @@ out of Release. No test is skipped in either configuration.
 
 | Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.2.0-win-x64.zip` | 47.83 MiB | `213e8ef735aff3d9b888a3fe8b44c0ca054bf336754b1b7a8fc145ae57bdb24d` |
-| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `b982576a8733a09ab8af223a3fc881182198e34cc1a24c8f075478b50a39d287` |
-| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `553a44f8c4f6286b67e46df7d3719a5c7f2efcb0010fbf5fee711688bce78edc` |
-| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `692ebafae8136727752b7ec3ccb6ab57997d882ce57f3a9224ac52f27b0fa1fb` |
+| `TubeNest-0.2.0-win-x64.zip` | 47.84 MiB | `2a01d80e33307fa6324a745f201506179a2706ff12cb92b1f3f01e5e17ecec26` |
+| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `82e01394785269f1a4787bc0f407c3d63b2be0b9481a2c7b36d130c41cd4871f` |
+| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `d3df40981c7c1bcb98bf59909c39f366ab0b1e0555a3b06bfc6ea109638e9868` |
+| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `08869f19b29d9cace9bc5908de0ae2b55459d96f98f60ee690e83f9510ea0b28` |
+| `TubeNest-0.2.0-win-x64-setup.exe` | 36.32 MiB | `49417dfffe4ecd7f47dbb1e4a236d9803806d71d40ed93ac2b170074722a7ec2` |
 
-`artifacts/releases/SHA256SUMS` contains the same four hashes. The archives are git-ignored and
+`artifacts/releases/SHA256SUMS` contains the same five hashes. The archives are git-ignored and
 were not committed. These are the final `0.2.0` archives; the earlier `0.1.0` set was removed
 from `artifacts/releases` before this publish.
 
@@ -99,7 +100,8 @@ from `artifacts/releases` before this publish.
 ### Linux x64 — build only
 
 - Cross-published successfully on Windows; the `tar.gz` contains the executable, `README.md`,
-  `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from 16 to 512 px.
+  `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from
+  16 to 512 px.
 - The executable bit is lost when the archive is built on Windows, so the README documents
   `chmod +x TubeNest install.sh`.
 - Not launched on a Linux desktop; `install.sh` and the `.desktop` entry are unverified.
@@ -112,15 +114,24 @@ from `artifacts/releases` before this publish.
   `osx-arm64` publish folder to validate the assembly logic. The resulting bundle contained
   `Info.plist` (bundle id
   `io.github.aziizfarhat.tubenest`, version `0.2.0`, minimum macOS `15.0`, executable `TubeNest`,
-  icon `TubeNest.icns`), the runtime, `README.md` and the notices.
+  icon `TubeNest.icns`), the runtime, `README.md`, `LICENSE` and the notices.
 - The native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper behavior require a
   Mac and remain unverified. Notarization and Developer ID signing are documented future work.
 
-### Optional Windows installer — unverified
+### Optional Windows installer — verified silently
 
-`packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` are present. Inno Setup 6 was
-not installed on the build machine, so the installer was never compiled. The portable ZIP remains
-the primary Windows method.
+`packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` were compiled with Inno Setup
+6.7.3 into `TubeNest-0.2.0-win-x64-setup.exe`. The installer is per-user by default, offers an
+elevation option, creates a Start Menu shortcut and an unchecked desktop shortcut, shows the full
+`LICENSE`, registers an uninstaller and never deletes `%APPDATA%\TubeNest`.
+
+The silent test installed into a temporary folder and into the default
+`%LOCALAPPDATA%\Programs\TubeNest` path, smoke-tested the installed executable with an isolated
+`TUBENEST_DATA_DIR`, installed over the previous copy, uninstalled silently, and checked that the
+Start Menu shortcut, files and uninstall entry were removed while the real `%APPDATA%\TubeNest`
+profile was unchanged. The portable ZIP remains the primary method. The
+wizard's visual layout, SmartScreen on a fresh machine and an elevated all-users install were not
+verified.
 
 ## What remains unverified
 
@@ -129,7 +140,8 @@ These items are intentionally not claimed as verified:
 1. Launching TubeNest on a real Linux desktop, including Wayland/X11 input and `xdg-open`.
 2. Running `install.sh`, the `.desktop` entry and the hicolor icons on Linux.
 3. Launching `TubeNest.app` on a Mac, native `.icns` generation, ad-hoc signing and Gatekeeper.
-4. Building or running the Inno Setup installer.
+4. The installer wizard's visual layout, SmartScreen on a fresh machine and an elevated
+   all-users install. The silent install/upgrade/uninstall path is verified.
 5. Executing the GitHub release workflow on GitHub and creating a real draft release.
 6. DPI scaling at 100/125/150/200%, real screen-reader announcements and native menu behavior.
 7. Code signing (Authenticode) and notarization; neither is configured.

@@ -326,6 +326,8 @@
     "About.Repository": "Репозиторій GitHub",
     "About.OpenDataFolder": "Відкрити папку даних",
     "About.CopyDiagnostics": "Копіювати діагностичну інформацію",
+    "About.License": "Ліцензія",
+    "About.LicenseNotice": "Безкоштовно для некомерційного використання. Див. файл LICENSE.",
     "About.Privacy": "Ваша бібліотека зберігається локально. Ключ YouTube API необов’язковий і зберігається лише на цьому комп’ютері.",
     "About.NonAffiliation": "TubeNest не пов’язаний із YouTube чи Google і не схвалений ними.",
     "About.Credits": "Створено з Avalonia UI та .NET. Повідомлення про сторонні компоненти додано до опублікованого застосунку.",

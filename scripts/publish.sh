@@ -84,7 +84,7 @@ staging_root="$output_root/staging"
 release_root="$output_root/releases"
 mkdir -p "$publish_root" "$staging_root" "$release_root"
 
-for file in README.md THIRD-PARTY-NOTICES.txt; do
+for file in README.md THIRD-PARTY-NOTICES.txt LICENSE; do
     if [ ! -f "$repo_root/$file" ]; then
         echo "Required archive file is missing: $repo_root/$file" >&2
         exit 1
@@ -140,11 +140,12 @@ EOF
 
     cp "$repo_root/README.md" "$staging_dir/README.md"
     cp "$repo_root/THIRD-PARTY-NOTICES.txt" "$staging_dir/THIRD-PARTY-NOTICES.txt"
+    cp "$repo_root/LICENSE" "$staging_dir/LICENSE"
 
     if [ "${rid#osx-}" != "$rid" ] && [ "$(uname -s)" = "Darwin" ]; then
         # The .app already contains README and notices in Contents/Resources; do not leave
         # loose copies inside the bundle's parent in the archive.
-        rm -f "$staging_dir/README.md" "$staging_dir/THIRD-PARTY-NOTICES.txt"
+        rm -f "$staging_dir/README.md" "$staging_dir/THIRD-PARTY-NOTICES.txt" "$staging_dir/LICENSE"
     fi
 
     if [ "$rid" = "linux-x64" ]; then

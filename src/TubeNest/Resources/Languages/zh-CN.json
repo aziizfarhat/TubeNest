@@ -316,6 +316,8 @@
     "About.Repository": "GitHub 仓库",
     "About.OpenDataFolder": "打开数据文件夹",
     "About.CopyDiagnostics": "复制诊断信息",
+    "About.License": "许可证",
+    "About.LicenseNotice": "非商业用途免费。请参阅 LICENSE 文件。",
     "About.Privacy": "你的频道库存储在本地。YouTube API 密钥是可选的，且仅存储在此计算机上。",
     "About.NonAffiliation": "TubeNest 与 YouTube 或 Google 无关联，也未获其认可。",
     "About.Credits": "使用 Avalonia UI 和 .NET 构建。第三方声明随已发布的应用一同提供。",

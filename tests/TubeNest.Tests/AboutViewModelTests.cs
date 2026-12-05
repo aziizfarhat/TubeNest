@@ -15,6 +15,8 @@ public class AboutViewModelTests
         Assert.Equal(AppInfo.Version, viewModel.Version);
         Assert.Equal(temp.Path, viewModel.DataDirectory);
         Assert.Equal(AppInfo.RepositoryUrl, viewModel.RepositoryUri.AbsoluteUri);
+        Assert.Equal(AppInfo.LicenseUrl, viewModel.LicenseUri.AbsoluteUri);
+        Assert.EndsWith("/LICENSE", viewModel.LicenseUri.AbsoluteUri, StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(viewModel.DotNetVersion));
         Assert.False(string.IsNullOrWhiteSpace(viewModel.AvaloniaVersion));
         Assert.False(string.IsNullOrWhiteSpace(viewModel.OperatingSystem));

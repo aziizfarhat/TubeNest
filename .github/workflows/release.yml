@@ -17,7 +17,7 @@ jobs:
   build:
     name: Publish ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +56,31 @@ jobs:
           chmod +x scripts/publish.sh scripts/build-macos-app.sh
           ./scripts/publish.sh --rid ${{ matrix.rid }}
 
-      - name: Upload archive
+      # The Windows installer is a second distribution method. Inno Setup 6 is normally
+      # present on windows-latest; install the pinned Chocolatey package only when the
+      # compiler is absent. build-installer.ps1 also searches the standard folders and the
+      # Inno Setup uninstall registry entry, so a freshly installed compiler is found even
+      # before the runner's PATH is refreshed.
+      - name: Ensure Inno Setup 6 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $candidates = @(
+            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          ) | Where-Object { $_ -and (Test-Path $_) }
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and -not $candidates) {
+            # Pinned to the newest version published in the Chocolatey community feed.
+            choco install innosetup --version=6.7.1 -y --no-progress
+          }
+
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/build-installer.ps1 -SkipPublish
+
+      - name: Upload archives and installer
         uses: actions/upload-artifact@v4
         with:
           name: TubeNest-${{ matrix.rid }}

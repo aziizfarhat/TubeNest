@@ -316,6 +316,8 @@
     "About.Repository": "GitHubリポジトリ",
     "About.OpenDataFolder": "データフォルダを開く",
     "About.CopyDiagnostics": "診断情報をコピー",
+    "About.License": "ライセンス",
+    "About.LicenseNotice": "非営利利用は無料です。LICENSEファイルを参照してください。",
     "About.Privacy": "ライブラリはローカルに保存されます。YouTube APIキーは任意で、このコンピューターにのみ保存されます。",
     "About.NonAffiliation": "TubeNestはYouTubeやGoogleと提携しておらず、承認も受けていません。",
     "About.Credits": "Avalonia UIと.NETで構築されています。サードパーティの通知は公開アプリに含まれています。",

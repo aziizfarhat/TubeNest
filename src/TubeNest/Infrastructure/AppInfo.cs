@@ -11,6 +11,9 @@ public static class AppInfo
     /// <summary>The single source of the public repository URL, used by the About window.</summary>
     public const string RepositoryUrl = "https://github.com/aziizfarhat/TubeNest";
 
+    /// <summary>The canonical public URL of the license file shown by the About window.</summary>
+    public const string LicenseUrl = RepositoryUrl + "/blob/main/LICENSE";
+
     /// <summary>Semantic version without build metadata, for example <c>1.2.3</c>.</summary>
     public static string Version { get; } = ReadVersion();
 

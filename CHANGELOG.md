@@ -38,6 +38,18 @@ is preserved.
   resolve through the language registry. Traditional Chinese variants
   (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant`) deliberately fall back to English because no
   Traditional Chinese catalog exists yet.
+- The project is released under the **PolyForm Noncommercial License 1.0.0**. `LICENSE` is
+  added at the repository root with the required `Required Notice:` credit line; it is
+  shipped in every archive, the installer license page and the installed folder.
+- A short `CONTRIBUTING.md` note: issues and pull requests are welcome under the same
+  noncommercial terms.
+- The About window shows a localized "Free for noncommercial use" notice and a **License**
+  action that opens the public `LICENSE` through the existing safe URL launcher.
+- A real Windows installer built with Inno Setup 6, in English, French, Arabic, Italian,
+  German, Spanish, Brazilian Portuguese, Russian, Ukrainian, Japanese and Korean. It is
+  per-user by default, offers an elevation option, creates a Start Menu shortcut, offers an
+  unchecked desktop shortcut, registers an uninstaller and never deletes
+  `%APPDATA%\TubeNest`.
 
 ### Changed
 
@@ -70,11 +82,17 @@ is preserved.
 ### Packaging
 
 - Self-contained Release archives for `win-x64`, `linux-x64`, `osx-x64` and
-  `osx-arm64`, produced by `scripts/publish.ps1`, with `SHA256SUMS`.
+  `osx-arm64`, produced by `scripts/publish.ps1`, with `SHA256SUMS`. Every archive now
+  includes `LICENSE` alongside `README.md` and `THIRD-PARTY-NOTICES.txt`.
+- `TubeNest-0.2.0-win-x64-setup.exe`, the optional Inno Setup installer, produced by
+  `scripts/build-installer.ps1` from the `win-x64` publish folder. The version comes from
+  `Directory.Build.props`, and `SHA256SUMS` includes the installer.
 - The Windows smoke test launches the published executable with an isolated temporary data
   folder and confirms the version line, process liveness, icon and packaged notices.
-- Linux and macOS remain build-only. The optional Inno Setup installer remains unverified;
-  Inno Setup is not installed on the build machine.
+- The installer was tested silently end to end: install into a temporary folder, isolated
+  runtime smoke test, install over the previous version, silent uninstall, and a check that
+  the real `%APPDATA%\TubeNest` profile was untouched.
+- Linux and macOS remain build-only and are not claimed as tested.
 
 ### Verification
 

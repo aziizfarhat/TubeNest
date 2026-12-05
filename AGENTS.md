@@ -7,6 +7,9 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 
 - Name: **TubeNest** — "Your Personal YouTube Channel Library"
 - Version: `0.2.0`
+- License: **PolyForm Noncommercial 1.0.0**. Free for noncommercial use; commercial use is
+  not permitted. `LICENSE` at the repository root is the only authoritative text, and every
+  copy must keep its `Required Notice:` line.
 - Stack: C# / Avalonia UI (XAML) / MVVM
 - Persistence: JSON files only (`System.Text.Json`). No SQLite, no Entity Framework, no remote DB.
 - Targets: `win-x64`, `linux-x64`, `osx-x64`, `osx-arm64`

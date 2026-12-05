@@ -349,6 +349,8 @@
     "About.Repository": "GitHub repository",
     "About.OpenDataFolder": "Open data folder",
     "About.CopyDiagnostics": "Copy diagnostic info",
+    "About.License": "License",
+    "About.LicenseNotice": "Free for noncommercial use. See the LICENSE file.",
     "About.Privacy": "Your library is stored locally. The YouTube API key is optional and stored only on this computer.",
     "About.NonAffiliation": "TubeNest is not affiliated with or endorsed by YouTube or Google.",
     "About.Credits": "Built with Avalonia UI and .NET. Third-party notices are included with the published app.",

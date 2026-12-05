@@ -38,6 +38,10 @@ public class AboutWindowTests
         Assert.Equal("GitHub repository", Assert.IsType<Button>(window.FindControl<Button>("RepositoryButton")).Content);
         Assert.Equal("Open data folder", Assert.IsType<Button>(window.FindControl<Button>("OpenDataFolderButton")).Content);
         Assert.Equal("Copy diagnostic info", Assert.IsType<Button>(window.FindControl<Button>("CopyDiagnosticsButton")).Content);
+        Assert.Equal("License", Assert.IsType<Button>(window.FindControl<Button>("LicenseButton")).Content);
+        Assert.Equal(
+            "Free for noncommercial use. See the LICENSE file.",
+            window.FindControl<TextBlock>("LicenseNoticeText")?.Text);
 
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Dispatcher.UIThread.RunJobs();
@@ -65,6 +69,10 @@ public class AboutWindowTests
         Assert.Equal(
             "Copier les informations de diagnostic",
             Assert.IsType<Button>(window.FindControl<Button>("CopyDiagnosticsButton")).Content);
+        Assert.Equal("Licence", Assert.IsType<Button>(window.FindControl<Button>("LicenseButton")).Content);
+        Assert.Equal(
+            "Utilisation gratuite à des fins non commerciales. Consultez le fichier LICENSE.",
+            window.FindControl<TextBlock>("LicenseNoticeText")?.Text);
 
         window.Close();
     }
@@ -109,15 +117,16 @@ public class AboutWindowTests
             window.FindControl<Button>("RepositoryButton"),
             window.FindControl<Button>("OpenDataFolderButton"),
             window.FindControl<Button>("CopyDiagnosticsButton"),
+            window.FindControl<Button>("LicenseButton"),
         };
         Assert.All(buttons, button => Assert.NotNull(button));
         Assert.True(window.MinWidth >= 700, $"About MinWidth is {window.MinWidth}.");
 
         // The headless fallback font advances roughly one em per character, so the same content
         // is about twice as wide and tall as on a real desktop. Give the dialog the room it would
-        // get on a normal screen before checking that nothing needs to scroll and the three
-        // actions share one row.
-        var required = buttons.Sum(button => button!.Bounds.Width) + 24 + 80;
+        // get on a normal screen before checking that nothing needs to scroll and all actions
+        // share one row.
+        var required = buttons.Sum(button => button!.Bounds.Width) + buttons.Length * 8 + 80;
         window.Width = Math.Max(window.Width, required);
         Dispatcher.UIThread.RunJobs();
 

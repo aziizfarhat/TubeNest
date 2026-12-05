@@ -18,6 +18,7 @@ public sealed class AboutViewModel : ViewModelBase
 
         DataDirectory = paths.DataDirectory;
         RepositoryUri = new Uri(AppInfo.RepositoryUrl, UriKind.Absolute);
+        LicenseUri = new Uri(AppInfo.LicenseUrl, UriKind.Absolute);
         DiagnosticText = string.Join(
             Environment.NewLine,
             $"{AppInfo.ProductName} {Version}",
@@ -53,6 +54,9 @@ public sealed class AboutViewModel : ViewModelBase
 
     /// <summary>The public project page, defined once in <see cref="AppInfo.RepositoryUrl"/>.</summary>
     public Uri RepositoryUri { get; }
+
+    /// <summary>The public license file, defined once in <see cref="AppInfo.LicenseUrl"/>.</summary>
+    public Uri LicenseUri { get; }
 
     /// <summary>Plain-text diagnostic block; contains no secrets and no API key.</summary>
     public string DiagnosticText { get; }

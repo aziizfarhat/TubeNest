@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-05 · Version: 0.2.0 · **Current phase: final release pass complete (version 0.2.0, archives produced); release not tagged, pushed or published**
+Last updated: 2026-12-05 · Version: 0.2.0 · **Current phase: 0.2.0 addition pass complete (PolyForm license, Windows installer, rebuilt archives); release not tagged, pushed or published**
 
 ## Environment
 
@@ -502,9 +502,9 @@ outside any target), so a `finally` block clears the visual feedback in every ca
 - [x] **Modal surfaces.** New tokens `ModalBackgroundColor`, `FormPanelColor`, `InputBackgroundColor`
       and `TitleBar*` (light and dark). The modal background is clearly distinct from the main window
       background in both themes, and `Window.dialog` applies it to every dialog.
-- [x] **About** widened to 840 px (`MinWidth` 760) with the existing `WrapPanel`: the three actions
-      sit on one row in English and French, and only the vertical `ScrollViewer` remains as a safety
-      net.
+- [x] **About** widened to 840 px (`MinWidth` 760) with the existing `WrapPanel`: the four actions
+      (Repository, data folder, copy diagnostics, license) sit on one row in English and French, and
+      only the vertical `ScrollViewer` remains as a safety net.
 - [x] **Add/Edit channel**: the scrolling fields now live inside a framed `Border.formPanel` with a
       border, rounded corners, padding and the dedicated form-surface token. The fixed validation
       banner and the footer are unchanged, and the scrollbar never overlaps the fields.
@@ -1128,9 +1128,9 @@ Single-file and ReadyToRun were evaluated on Windows and left off:
   `TUBENEST_DATA_DIR`, checks that the process stays alive, matches the startup log line, extracts
   the executable icon and confirms that the notices were packaged.
 - `scripts/build-macos-app.sh` — assembles `TubeNest.app` from a raw publish folder, writes
-  `Info.plist`, bundles README/notices, builds or copies `TubeNest.icns`, and ad-hoc signs with
+  `Info.plist`, bundles README/LICENSE/notices, builds or copies `TubeNest.icns`, and ad-hoc signs with
   `codesign` unless `--no-sign` is passed.
-- `scripts/build-installer.ps1` — optional Inno Setup wrapper; the portable ZIP remains primary.
+- `scripts/build-installer.ps1` — optional Inno Setup 6 wrapper. It finds `ISCC.exe` on PATH, in the standard folders or through the uninstall registry, stages `LICENSE`, `README.md` and the notices into the publish folder, builds `artifacts/releases/TubeNest-<version>-win-x64-setup.exe` and regenerates `SHA256SUMS`. The portable ZIP remains primary.
 - `scripts/Generate-ThirdPartyNotices.ps1` — regenerates `THIRD-PARTY-NOTICES.txt` from the NuGet
   dependency graph.
 - `scripts/Generate-PlatformIcons.ps1` — regenerates the Linux hicolor PNG set and the committed
@@ -1144,13 +1144,14 @@ product name, version and PID so a packaged launch can be verified without a UI 
 
 | Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.2.0-win-x64.zip` | 47.83 MiB | `213e8ef735aff3d9b888a3fe8b44c0ca054bf336754b1b7a8fc145ae57bdb24d` |
-| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `b982576a8733a09ab8af223a3fc881182198e34cc1a24c8f075478b50a39d287` |
-| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `553a44f8c4f6286b67e46df7d3719a5c7f2efcb0010fbf5fee711688bce78edc` |
-| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `692ebafae8136727752b7ec3ccb6ab57997d882ce57f3a9224ac52f27b0fa1fb` |
+| `TubeNest-0.2.0-win-x64.zip` | 47.84 MiB | `2a01d80e33307fa6324a745f201506179a2706ff12cb92b1f3f01e5e17ecec26` |
+| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `82e01394785269f1a4787bc0f407c3d63b2be0b9481a2c7b36d130c41cd4871f` |
+| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `d3df40981c7c1bcb98bf59909c39f366ab0b1e0555a3b06bfc6ea109638e9868` |
+| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `08869f19b29d9cace9bc5908de0ae2b55459d96f98f60ee690e83f9510ea0b28` |
+| `TubeNest-0.2.0-win-x64-setup.exe` | 36.32 MiB | `49417dfffe4ecd7f47dbb1e4a236d9803806d71d40ed93ac2b170074722a7ec2` |
 
 The full hashes are also in `artifacts/releases/SHA256SUMS`. Raw publish sizes without PDBs:
-win-x64 108.79 MiB, linux-x64 105.99 MiB, osx-x64 108.74 MiB, osx-arm64 115.34 MiB. No archive
+win-x64 108.81 MiB, linux-x64 106.00 MiB, osx-x64 108.75 MiB, osx-arm64 115.35 MiB. No archive
 or publish folder is committed. The earlier `0.1.0` set was superseded and removed from
 `artifacts/releases` before this publish.
 
@@ -1180,18 +1181,23 @@ archives are raw publish folders plus `README-macOS.txt`, not `.app` bundles.
 `build-macos-app.sh --no-sign` was run with Git Bash on Windows against the `0.2.0` `osx-arm64`
 publish folder to validate the assembly: the bundle contained `Info.plist` with bundle id
 `io.github.aziizfarhat.tubenest`, version `0.2.0`, minimum macOS `15.0`, executable `TubeNest`,
-icon `TubeNest.icns`, plus the runtime, README and notices. The
+icon `TubeNest.icns`, plus the runtime, README, LICENSE and notices. The
 bundle was not launched; native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper
 remain unverified.
 
-**Optional Windows installer — unverified.** Inno Setup 6 was not installed, so
-`packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` were reviewed but never
-compiled.
+**Optional Windows installer — verified.** Inno Setup 6.7.3 is installed on the build
+machine. `scripts/build-installer.ps1 -SkipPublish` compiled
+`artifacts/releases/TubeNest-0.2.0-win-x64-setup.exe` from the `win-x64` publish folder. A
+silent end-to-end test installed it into a temporary folder, smoke-tested the installed
+executable with `TUBENEST_DATA_DIR`, installed over the previous copy, uninstalled silently and
+confirmed that the real `%APPDATA%\TubeNest` profile was byte-for-byte unchanged. The wizard's
+visual layout, SmartScreen on a fresh machine and an elevated all-users install were not verified.
 
 ### Distribution methods
 
-- **Windows:** portable ZIP is primary. The Inno Setup installer is an optional second method;
-  SmartScreen guidance and Authenticode signing notes are in the README.
+- **Windows:** portable ZIP is primary. The Inno Setup installer is a verified second method
+  (per-user by default, Start Menu shortcut, optional desktop shortcut, license page, silent
+  install/uninstall). SmartScreen guidance and Authenticode signing notes are in the README.
 - **Linux:** `tar.gz` is primary, with a `.desktop` file, hicolor icons and a per-user
   `install.sh` (no `sudo`). AppImage and `.deb` are future work.
 - **macOS:** assemble `TubeNest.app` on a Mac with `build-macos-app.sh`; ad-hoc signing only.
@@ -1201,9 +1207,11 @@ compiled.
 ### Release workflow
 
 `.github/workflows/release.yml` runs on `v*` tags and manual dispatch. It builds the four RIDs on
-`windows-latest`, `ubuntu-latest`, `macos-15-intel` and `macos-15`, uploads the archives,
-regenerates `SHA256SUMS`, verifies that the tag matches `Directory.Build.props`, and creates a
-**draft** GitHub Release. Actions are pinned to major versions, the workflow default permission is
+`windows-latest`, `ubuntu-latest`, `macos-15-intel` and `macos-15`, builds the Windows
+installer with Inno Setup 6 on `windows-latest` (installing the pinned Chocolatey package
+`innosetup` 6.7.1 if no compiler is present), uploads the archives and installer, regenerates
+`SHA256SUMS`, verifies that the tag matches `Directory.Build.props`, and creates a **draft**
+GitHub Release. Actions are pinned to major versions, the workflow default permission is
 `contents: read`, and only the release job requests `contents: write`. There are no signing
 secrets and no automatic publish. The YAML was parsed locally with PyYAML; the workflow has not
 run on GitHub.
@@ -1216,8 +1224,12 @@ and credited in the About window in every UI language. `AvaloniaUI.DiagnosticsSu
 declare a license in its package metadata; the generator falls back to the Avalonia project's MIT
 license and says so explicitly.
 
-No `LICENSE` file is added in this phase. The project license is an open decision. The notices do
-not choose a license, and the YouTube/Google non-affiliation statement remains in the README.
+TubeNest itself is licensed under the **PolyForm Noncommercial License 1.0.0**. `LICENSE` at
+the repository root starts with the required `Required Notice:` line and then the official
+license text, copied verbatim from the `polyformproject/polyform-licenses` repository at tag
+`1.0.0`. It is shipped in every archive, the installer license page and the installed folder.
+The third-party notices keep their own licenses and do not replace the project license. The
+README carries a short non-binding summary and the YouTube/Google non-affiliation statement.
 
 ### Decisions recorded
 
@@ -1230,7 +1242,8 @@ not choose a license, and the YouTube/Google non-affiliation statement remains i
 5. **Raw macOS archives are labelled.** Cross-publishing cannot produce a trustworthy `.app`;
    the release workflow builds the real bundle on macOS.
 6. **Draft release only.** A human reviews the archives and notes before publishing.
-7. **No license choice.** The repository owner must decide; the notices stay neutral.
+7. **PolyForm Noncommercial 1.0.0.** The owner chose a public-source, free for
+   noncommercial use license; the README describes it that way, not as OSI "open source".
 
 ## Final release pass — 0.2.0 (DONE)
 
@@ -1251,8 +1264,10 @@ working tree. Nothing was tagged, pushed or published.
       available, while the verified set stays on 12.1.6 / 10.0.15 / 17.14.2 / 3.2.2 / 3.1.5.
       `THIRD-PARTY-NOTICES.txt` was regenerated from the current graph (7 direct, 25 transitive).
 - [x] **Release-only content.** The Release assembly and all four published `TubeNest.dll` copies
-      contain no `DevSeedData`, `Sample data`, `sampleBadge` or `qps` strings. `qps` remains a
-      test-only pseudo-locale, so no debug badge or sample channel can reach a Release build.
+      contain no `DevSeedData`, `Sample data`, `sampleBadge` or `PseudoLocalization` test code.
+      The `qps` pseudo-locale remains test-only; the three-letter token is not used as a scan
+      token because it collides with random bytes in the embedded logo images. No debug badge or
+      sample channel can reach a Release build.
 - [x] **Secret scan.** No YouTube API keys, private keys or `secrets.json` files appear in the
       source tree, publish folders or archives. Test assemblies contain only obvious fixtures such
       as `AIza-test-key`. `AppLogTests` keep `tubenest.log` free of keys and request URLs.
@@ -1264,7 +1279,7 @@ working tree. Nothing was tagged, pushed or published.
       and thresholds are in `docs/QA.md`.
 - [x] **Packaging.** `scripts/publish.ps1` produced the four `0.2.0` archives and `SHA256SUMS`
       under git-ignored `artifacts/releases/` (full hashes in `docs/ACCEPTANCE.md`). Every archive
-      contains the executable, README and notices; Linux adds `.desktop`, hicolor icons and
+      contains the executable, README, LICENSE and notices; Linux adds `.desktop`, hicolor icons and
       `install.sh`; macOS adds `README-macOS.txt`. Language catalogs and the logo assets are
       embedded in the assembly; the Windows executable icon was extracted by the smoke test.
 - [x] **Windows smoke test.** The published `win-x64` executable ran with an isolated
@@ -1274,8 +1289,8 @@ working tree. Nothing was tagged, pushed or published.
       from the `osx-arm64` publish folder (Git Bash on Windows): `Info.plist` version 0.2.0,
       bundle id `io.github.aziizfarhat.tubenest`, minimum macOS 15.0, executable, `TubeNest.icns`,
       README and notices. It was not launched.
-- [x] **Installer.** Inno Setup 6 / `iscc` is still not installed on the build machine, so no
-      installer was built or claimed. The portable ZIP remains the verified Windows method.
+- [x] **Installer.** Inno Setup 6.7.3 built `TubeNest-0.2.0-win-x64-setup.exe`; the silent
+      install/upgrade/uninstall test passed with isolated data and the real profile untouched.
 - [x] **Documentation.** `README.md`, `DEVELOPMENT.md`, `docs/ACCEPTANCE.md`,
       `docs/PLATFORMS.md` and `docs/QA.md` were updated to 0.2.0 with the measured archive sizes,
       hashes, test totals and remaining unverified items.
@@ -1295,7 +1310,7 @@ Language support is now data plus one registry entry, not a chain of special cas
       `many` and `other` for those languages. `GetCounted`/`FormatCounted` select the
       variant, fall back to `other`, then to English. Existing English and French output is
       unchanged, including French singular for 0 and 1.
-- [x] Arabic catalog (`ar.json`, 417 keys) covers every UI string, all 35 built-in category
+- [x] Arabic catalog (`ar.json`, 419 keys) covers every UI string, all 35 built-in category
       names, all 66 icon labels, placeholders and plural variants. It is machine-assisted MSA and
       still needs a native review; Latin brand and technical terms stay in Latin script.
 - [x] Live direction: `AppDirection` tracks open windows weakly and applies `FlowDirection` on
@@ -1424,7 +1439,7 @@ new tests are the two missing-key policy cases and three realized-rendering suit
 
 ## Pass L2 - Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian (DONE)
 
-The six remaining L2 catalogs were added without touching XAML. Each one is a full 417-key
+The six remaining L2 catalogs were added without touching XAML. Each one is a full 419-key
 catalog plus the 35 built-in category names, and the registry already carried the metadata from
 Pass L1.
 
@@ -1490,7 +1505,7 @@ Three CJK catalogs were added on top of the L2 registry and audit infrastructure
 XAML. Adding another language still means one catalog, one registry entry and the 35 built-in
 category names.
 
-- [x] **Catalogs.** `ja.json`, `zh-CN.json` and `ko.json` define 407 keys each: the English
+- [x] **Catalogs.** `ja.json`, `zh-CN.json` and `ko.json` define 409 keys each: the English
       set minus the ten unused non-`Other` variants of `Count.Channels` and
       `Category.DeleteChannels`. Placeholders match exactly, values are non-empty, and the
       35 built-in category names and 66 icon labels are translated. The catalogs are
@@ -1596,10 +1611,10 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 | A custom category may share a built-in name | A custom category created before a built-in took that name is kept, never merged or deleted; both appear in the sidebar and channels keep their own ID. Editing the legacy entry unchanged is grandfathered, but choosing a genuinely new duplicate name is rejected in both languages. |
 | Per-platform icons | `logo.ico` sets the Windows `ApplicationIcon`; `packaging/linux/icons` holds the 16–512 px hicolor PNGs; `packaging/macos/TubeNest.icns` is committed and regenerated natively on a Mac. The Linux icons and the `.icns` have not been inspected in a real file manager or Dock. |
 | Linux and macOS untested at runtime | CI builds and runs the headless suite on Ubuntu and macOS; the real desktop window, native menus, DPI scaling and screen-reader bridges remain unverified. Linux packaging (`tar.gz`, `install.sh`, `.desktop`) and the macOS `.app` bundle are build-only. See `docs/PLATFORMS.md` and `docs/ACCEPTANCE.md`. |
-| Inno Setup installer unverified | `packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` require Inno Setup 6, which was not installed on the build machine. The portable ZIP is the primary and verified Windows method. |
+| Installer visual and elevated paths unverified | The installer was tested silently (install, upgrade, uninstall, isolated data). The wizard's visual layout, SmartScreen on a fresh machine and an elevated all-users install were not exercised. The portable ZIP remains the primary method. |
 | macOS signing and notarization not implemented | `build-macos-app.sh` ad-hoc signs the bundle; it does not use a Developer ID, a hardened runtime or `notarytool`. Gatekeeper behavior on a real Mac is unverified. |
 | Release workflow not executed | `.github/workflows/release.yml` was syntax-validated with PyYAML but has not run on GitHub; the draft release path is untested. |
-| No LICENSE file | The project license is an open decision. `THIRD-PARTY-NOTICES.txt` lists dependency licenses but does not license TubeNest itself. |
+| License is noncommercial | TubeNest is public source code under PolyForm Noncommercial 1.0.0, not OSI open source. Commercial use is not permitted. Forks must keep `LICENSE` and its `Required Notice:` line. |
 | Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.2.0. Refresh it manually if the project is published. |
 | Accessibility scope | Keyboard, automation names and contrast are covered by headless tests. DPI scaling and actual screen-reader announcements were not verified with a real accessibility bridge. |
 
@@ -1875,14 +1890,16 @@ hardware and the explicit owner decision to publish:
    in `docs/PLATFORMS.md` and move Linux out of “unverified”.
 2. Build, sign and launch `TubeNest.app` on a Mac; verify the native `.icns`, Gatekeeper and the
    ad-hoc signature. Decide whether to add Developer ID signing and notarization.
-3. Compile and test the Inno Setup installer on a machine with Inno Setup 6, or remove it.
+3. Exercise the installer wizard visually and, if needed, an elevated all-users install on a
+   clean Windows machine; the silent install/upgrade/uninstall path is already verified.
 4. Get the nine machine-assisted catalogs reviewed by native speakers and merge the corrections
    (`scripts/export-translation-review.ps1`). Do not mark them reviewed before that.
 5. Decide whether the second-instance notice should focus the first window; it currently shows
    only the localized notice and exits.
 6. Refresh `docs/screenshots/` from a real desktop session; the headless host cannot capture a
    window.
-7. Choose and add a project license; add `LICENSE` and a matching README section.
+7. ~~Choose and add a project license.~~ Done: PolyForm Noncommercial 1.0.0, with
+   `LICENSE`, `CONTRIBUTING.md` and a README summary.
 8. If releasing, commit the final tree, then create the annotated tag and push it deliberately:
 
    ```powershell

@@ -316,6 +316,8 @@
     "About.Repository": "GitHub 리포지토리",
     "About.OpenDataFolder": "데이터 폴더 열기",
     "About.CopyDiagnostics": "진단 정보 복사",
+    "About.License": "라이선스",
+    "About.LicenseNotice": "비상업적 용도로 무료입니다. LICENSE 파일을 참조하세요.",
     "About.Privacy": "라이브러리는 로컬에 저장됩니다. YouTube API 키는 선택 사항이며 이 컴퓨터에만 저장됩니다.",
     "About.NonAffiliation": "TubeNest는 YouTube 또는 Google과 제휴하거나 이들의 승인을 받지 않았습니다.",
     "About.Credits": "Avalonia UI 및 .NET 기반으로 제작되었습니다. 타사 고지는 게시된 앱에 포함되어 있습니다.",

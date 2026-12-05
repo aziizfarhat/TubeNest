@@ -10,7 +10,7 @@ not what is expected to work.
 
 | Platform | Build | Automated tests | Real window run | Packaging |
 |---|---|---|---|---|
-| Windows 10/11 x64 | Verified locally | Verified locally (Debug and Release) | **Verified manually** | Portable ZIP verified; smoke test passed; Inno Setup installer unverified |
+| Windows 10/11 x64 | Verified locally | Verified locally (Debug and Release) | **Verified manually** | Portable ZIP verified; smoke test passed; Inno Setup installer built and silently tested |
 | Linux x64 | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | `tar.gz`, `.desktop`, hicolor icons and `install.sh` built; installation not run |
 | macOS x64 (Intel) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
 | macOS ARM64 (Apple silicon) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
@@ -25,9 +25,12 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 
 - **Primary:** `TubeNest-0.2.0-win-x64.zip` (portable, self-contained, no installer or .NET
   installation required).
-- **Optional:** Inno Setup installer from `packaging/windows/TubeNest.iss` and
-  `scripts/build-installer.ps1`. Inno Setup 6 was not installed on the build machine, so this
-  method is **unverified**.
+- **Optional:** `TubeNest-0.2.0-win-x64-setup.exe`, built by Inno Setup 6.7.3 from
+  `packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1`. It is per-user by
+  default with an elevation option, creates a Start Menu shortcut and an unchecked desktop
+  shortcut, shows the full license, and never deletes `%APPDATA%\TubeNest`. The silent
+  install/upgrade/uninstall path was verified; the wizard's visual layout and an elevated
+  all-users install were not.
 - **Signing:** the published build is unsigned. SmartScreen may warn on first launch; the README
   documents verification with `SHA256SUMS` and the **More info → Run anyway** path. Authenticode
   signing is not configured.
@@ -38,8 +41,8 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 ### Linux x64 — build-only, unverified
 
 - **Primary:** `TubeNest-0.2.0-linux-x64.tar.gz` containing the self-contained build, `README.md`,
-  `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from 16 to
-  512 px.
+  `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons
+  from 16 to 512 px.
 - **Install:** extract, `chmod +x TubeNest install.sh`, then run `./TubeNest` or `./install.sh`.
   The installer is per-user (no `sudo`): `~/.local/opt/tubenest`, `~/.local/share/applications`
   and `~/.local/share/icons/hicolor`.
@@ -55,10 +58,12 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 - **Cross-published archives:** the Windows-produced zips are raw publish folders, not `.app`
   bundles, and contain `README-macOS.txt` saying so.
 - **Real bundle:** on a Mac, run `scripts/build-macos-app.sh` against a raw publish folder. It
-  writes `Info.plist`, the runtime, README, notices and `TubeNest.icns`, and ad-hoc signs the
+  writes `Info.plist`, the runtime, README, LICENSE, notices and `TubeNest.icns`, and ad-hoc signs the
   bundle with `codesign --force --deep --sign -` unless `--no-sign` is passed. The release
   workflow is configured to build this bundle on `macos-15-intel` and `macos-15`.
-- **Minimum OS:** `15.0`. .NET 10 supports macOS 15 and later; macOS 14 is out of support.
+- **Minimum OS:** `15.0`, the minimum supported by the pinned .NET 10 runtime
+  ([.NET 10 supported OS](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)).
+  macOS 14 is out of support.
 - **Signing:** ad-hoc only. There is no Developer ID signature, no hardened runtime and no
   notarization. Gatekeeper may require **System Settings → Privacy & Security → Open Anyway**.
 - **Not verified:** the bundle has not been launched on a Mac. Native `sips`/`iconutil` icon
@@ -126,7 +131,8 @@ Before declaring a new platform supported, verify:
   documented alternative. The app is ad-hoc signed and not notarized. The release workflow uses
   `macos-15-intel` for `osx-x64` and `macos-15` for `osx-arm64`, but it has not run yet.
 - **All platforms:** screen-reader output and DPI scaling are not exercised by the headless suite.
-- **Windows:** the build is unsigned; SmartScreen may warn. The optional Inno Setup installer is
-  unverified.
+- **Windows:** the build and the installer are unsigned; SmartScreen may warn. The installer's
+  silent install, upgrade and uninstall paths are verified; its wizard visuals, SmartScreen on a
+  fresh machine and an elevated all-users install are not.
 - **Publish artefacts:** CI builds and tests but intentionally does not publish. Publishing is
   done by `scripts/publish.ps1`, `scripts/publish.sh` or the tag-driven release workflow.

@@ -58,7 +58,7 @@ foreach ($directory in @($publishRoot, $stagingRoot, $releaseRoot)) {
     }
 }
 
-$commonFiles = @('README.md', 'THIRD-PARTY-NOTICES.txt')
+$commonFiles = @('README.md', 'THIRD-PARTY-NOTICES.txt', 'LICENSE')
 foreach ($file in $commonFiles) {
     $path = Join-Path $repositoryRoot $file
     if (-not (Test-Path $path -PathType Leaf)) {

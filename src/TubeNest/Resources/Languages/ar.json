@@ -326,6 +326,8 @@
     "About.Repository": "مستودع GitHub",
     "About.OpenDataFolder": "فتح مجلد البيانات",
     "About.CopyDiagnostics": "نسخ معلومات التشخيص",
+    "About.License": "الترخيص",
+    "About.LicenseNotice": "مجاني للاستخدام غير التجاري. راجع ملف LICENSE.",
     "About.Privacy": "تُخزَّن مكتبتك محليًا. مفتاح YouTube API اختياري ويُخزَّن على هذا الكمبيوتر فقط.",
     "About.NonAffiliation": "TubeNest غير تابع لـ YouTube أو Google ولا معتمد منهما.",
     "About.Credits": "بُني باستخدام Avalonia UI و.NET. إشعارات الأطراف الثالثة مضمّنة مع التطبيق المنشور.",

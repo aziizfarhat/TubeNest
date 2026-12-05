@@ -29,6 +29,14 @@ public partial class AboutWindow : Window
         }
     }
 
+    private async void OnLicenseClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AboutViewModel viewModel)
+        {
+            await ExternalLauncher.LaunchUriAsync(TopLevel.GetTopLevel(this), viewModel.LicenseUri);
+        }
+    }
+
     private async void OnOpenDataFolderClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is AboutViewModel viewModel)

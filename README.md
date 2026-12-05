@@ -4,7 +4,11 @@
   <img src="src/TubeNest/Assets/logo_name.png" alt="TubeNest" width="220">
 </p>
 
-**Your Personal YouTube Channel Library** — version **0.2.0** · [Changelog](CHANGELOG.md)
+**Your Personal YouTube Channel Library** — version **0.2.0** · [Changelog](CHANGELOG.md) ·
+[PolyForm Noncommercial 1.0.0](LICENSE)
+
+**License:** public source code, free for noncommercial use. Commercial use is not permitted.
+`LICENSE` is the only authoritative text; see the [plain-language summary](#license).
 
 [![CI](https://github.com/aziizfarhat/TubeNest/actions/workflows/ci.yml/badge.svg)](https://github.com/aziizfarhat/TubeNest/actions/workflows/ci.yml)
 
@@ -163,7 +167,7 @@ track what you watched, and does not require an Internet connection to open your
 
 | Platform | Runtime | Packaging | Status |
 |---|---|---|---|
-| Windows 10/11 x64 | Verified manually on Windows | Portable ZIP verified; smoke test passed | **Primary supported platform** |
+| Windows 10/11 x64 | Verified manually on Windows | Portable ZIP verified; smoke test passed; Inno Setup installer verified | **Primary supported platform** |
 | Linux x64 | Not run on real hardware | `tar.gz` + `.desktop` + per-user `install.sh` built | **Build-only, unverified** |
 | macOS x64 (Intel) | Not run on real hardware | `.app` assembly script; cross-published raw ZIP | **Build-only, unverified** |
 | macOS ARM64 (Apple silicon) | Not run on real hardware | `.app` assembly script; cross-published raw ZIP | **Build-only, unverified** |
@@ -192,7 +196,8 @@ generated next to the archives.
 
 To **run** a published build:
 
-- Windows 10/11 x64, a Linux x64 desktop session, or macOS 15 or later (x64 or ARM64).
+- Windows 10/11 x64, a Linux x64 desktop session, or macOS 15 or later (x64 or ARM64; the
+  .NET 10 minimum).
 - No .NET installation, database, account or network connection is required.
 - A YouTube Data API key is optional and only enables metadata lookup, refresh and remote
   avatars.
@@ -214,21 +219,53 @@ To **build** from source:
 2. Run `TubeNest.exe` from that folder. No installer and no .NET installation are needed.
 3. Keep the whole folder together: the executable, DLLs and runtime files belong side by side.
 
-The build is **not code-signed**. Windows SmartScreen may show “Windows protected your PC” on
-first launch. Choose **More info → Run anyway** only if you obtained the archive from a source you
-trust, or verify `SHA256SUMS` first:
+The build and the installer are **not code-signed**. Windows SmartScreen may show “Windows
+protected your PC” on first launch. Choose **More info → Run anyway** only if you obtained the
+archive from a source you trust, or verify `SHA256SUMS` first:
 
 ```powershell
 Get-FileHash .\TubeNest-0.2.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\TubeNest-0.2.0-win-x64-setup.exe -Algorithm SHA256
 ```
 
 For a signed release, sign `TubeNest.exe` and the optional installer with an Authenticode
 certificate before distribution. Signing is not configured in this repository.
 
-**Optional installer (second method).** `packaging/windows/TubeNest.iss` and
-`scripts/build-installer.ps1` build an Inno Setup installer with the version read from
-`Directory.Build.props`. Inno Setup 6 is required. This path is **unverified**: Inno Setup was not
-installed on the build machine, so the script and `.iss` file were reviewed but never compiled.
+#### Windows installer (second method)
+
+Download `TubeNest-0.2.0-win-x64-setup.exe` if you prefer a normal Windows install.
+
+- **Per-user by default.** The installer uses `PrivilegesRequired=lowest` and installs under
+  `%LOCALAPPDATA%\Programs\TubeNest`; the wizard also offers an elevation option for an
+  all-users install under `C:\Program Files\TubeNest`.
+- **Shortcuts.** A Start Menu shortcut is always created. The desktop shortcut task is
+  unchecked by default.
+- **License page.** The wizard shows the full `LICENSE` (PolyForm Noncommercial 1.0.0) and the
+  installed folder contains `LICENSE`, `README.md` and `THIRD-PARTY-NOTICES.txt`.
+- **Wizard languages.** English, French, Arabic, Italian, German, Spanish, Brazilian Portuguese,
+  Russian, Ukrainian, Japanese and Korean. Simplified Chinese has no official Inno Setup
+  translation and falls back to English; the installed application still supports all twelve
+  languages.
+- **Uninstall.** **Settings → Apps → TubeNest → Uninstall** removes the program files, shortcuts
+  and uninstall entry. It deliberately does **not** delete `%APPDATA%\TubeNest`, so your library
+  survives an uninstall. Delete that folder yourself for a clean removal.
+- **Unsigned.** Like the portable ZIP, the installer is not code-signed. SmartScreen may warn.
+
+Silent install and uninstall (useful for scripted deployment):
+
+```powershell
+# Install into a chosen folder; /LANG=en keeps the log in English.
+.\TubeNest-0.2.0-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /DIR="$env:LOCALAPPDATA\Programs\TubeNest" /LOG="$env:TEMP\tubenest-install.log"
+
+# Uninstall silently; user data in %APPDATA%\TubeNest is kept.
+& "$env:LOCALAPPDATA\Programs\TubeNest\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="$env:TEMP\tubenest-uninstall.log"
+```
+
+**Verified:** silent install into a temporary folder and into the default
+`%LOCALAPPDATA%\Programs\TubeNest` path, isolated smoke test, install over the previous
+version, silent uninstall, shortcut/registry cleanup, and that the real
+`%APPDATA%\TubeNest` profile was not modified. **Not verified:** SmartScreen behavior on a fresh machine, the wizard's visual layout,
+and an elevated all-users install.
 
 ### Linux (tar.gz — primary)
 
@@ -276,7 +313,7 @@ On a Mac, assemble a bundle from a repository checkout and a raw publish folder:
 ```
 
 The script creates `TubeNest.app` with `Info.plist`, the published runtime, `README.md`,
-`THIRD-PARTY-NOTICES.txt` and a `TubeNest.icns` icon. It builds the `.icns` natively with `sips`
+`LICENSE`, `THIRD-PARTY-NOTICES.txt` and a `TubeNest.icns` icon. It builds the `.icns` natively with `sips`
 and `iconutil` when available, and otherwise uses the committed icon. It ad-hoc signs the bundle
 with `codesign --force --deep --sign -`; pass `--no-sign` to skip that step.
 
@@ -286,8 +323,9 @@ with `codesign --force --deep --sign -`; pass `--no-sign` to skip that step.
   **Open**.
 - A Developer ID signature and notarization require an Apple Developer account, a hardened
   runtime and `notarytool`; they are documented as future work, not implemented here.
-- The minimum macOS version is **15.0**. .NET 10 supports macOS 15 and later; macOS 14 is out of
-  support.
+- The minimum macOS version is **15.0**, the minimum supported by the pinned .NET 10 runtime
+  ([.NET 10 supported OS policy](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)).
+  macOS 14 is out of support.
 - The release workflow is configured to build a real `.app` on macOS runners and upload the
   zipped bundle. That workflow has not been executed yet.
 
@@ -362,16 +400,17 @@ Outputs (ignored by git):
 - `artifacts/releases/SHA256SUMS`.
 
 The scripts read the version once from `Directory.Build.props` through MSBuild. No binary is
-committed. The Windows script copies `README.md` and `THIRD-PARTY-NOTICES.txt` into every archive;
+committed. The Windows script copies `README.md`, `LICENSE` and `THIRD-PARTY-NOTICES.txt` into every archive;
 the Linux archive also gets the `.desktop` file, icons and `install.sh`; macOS archives get a
 `README-macOS.txt` explaining that they are raw builds unless they were produced on macOS.
 
 ### Release workflow
 
 `.github/workflows/release.yml` runs on `v*` tags and manual dispatch. It builds the four targets
-on native runners (`windows-latest`, `ubuntu-latest`, `macos-15-intel`, `macos-15`), uploads the
-archives, regenerates `SHA256SUMS`, checks that the tag matches `Directory.Build.props`, and
-creates a **draft** GitHub Release. It uses pinned major versions of the official actions,
+on native runners (`windows-latest`, `ubuntu-latest`, `macos-15-intel`, `macos-15`), builds the
+Windows installer with Inno Setup 6 on `windows-latest` (installing the pinned Chocolatey package
+if the compiler is absent), uploads the archives and installer, regenerates `SHA256SUMS`, checks
+that the tag matches `Directory.Build.props`, and creates a **draft** GitHub Release. It uses pinned major versions of the official actions,
 requests `contents: write` only in the release job, and contains no signing secrets and no
 automatic publishing. The workflow has been syntax-validated but has not run on GitHub.
 
@@ -521,15 +560,32 @@ dragging an unselected one first makes it the only selection.
 | The Linux app has no menu entry | Run `./install.sh` from the extracted archive, or check that `~/.local/share/applications/tubenest.desktop` and the hicolor icons exist. |
 | Avatars are missing offline | Remote avatars are cached after the first successful download. A missing or corrupt cache file falls back to the letter placeholder; refresh metadata or choose a local image. |
 
-## Third-party notices and license
+## License
+
+TubeNest is released under the [PolyForm Noncommercial License 1.0.0](LICENSE). The
+`LICENSE` file is the only authoritative text; the summary below is a convenience, not a
+substitute, and does not modify the license.
+
+- **Free for noncommercial use.** You may use, copy, modify and share TubeNest for any
+  noncommercial purpose, including personal projects, study and research.
+- **Commercial use is not permitted.** You may not use TubeNest, or a modified version, to make
+  money or in a commercial activity, as defined by the license.
+- **Keep the license and the notice.** Forks and redistributions must keep `LICENSE` and its
+  `Required Notice:` line, which credits TubeNest, its copyright holder and the project URL.
+- **Third-party components keep their own licenses.** See `THIRD-PARTY-NOTICES.txt`; the project
+  license does not replace them.
+
+This is **public source code with a free, noncommercial license**, not "open source" in the OSI
+sense. The application is not affiliated with, endorsed by, or sponsored by YouTube or Google.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). By contributing, you agree
+that your contribution is licensed under the same terms.
+
+## Third-party notices
 
 `THIRD-PARTY-NOTICES.txt` lists the 7 direct and 25 transitive NuGet packages with their declared
 licenses. It is generated by `scripts/Generate-ThirdPartyNotices.ps1`, included in every release
 archive and credited in the About window. The packages are used unmodified.
-
-TubeNest does **not** ship a `LICENSE` file yet. Choosing the project license is an open decision;
-the third-party notices do not choose one for you. The application is not affiliated with,
-endorsed by, or sponsored by YouTube or Google.
 
 ## Documentation
 
@@ -540,4 +596,5 @@ endorsed by, or sponsored by YouTube or Google.
 - [docs/PLATFORMS.md](docs/PLATFORMS.md) — per-platform verification status and packaging notes
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — structure and design decisions
 - [scripts/README.md](scripts/README.md) — build, publish and packaging scripts
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to report issues and contribute
 - [AGENTS.md](AGENTS.md) — permanent project rules

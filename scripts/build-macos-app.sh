@@ -100,6 +100,7 @@ chmod +x "$app/Contents/MacOS/TubeNest"
 
 cp "$repo_root/README.md" "$app/Contents/Resources/README.md"
 cp "$repo_root/THIRD-PARTY-NOTICES.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+cp "$repo_root/LICENSE" "$app/Contents/Resources/LICENSE"
 
 sed \
     -e "s|__BUNDLE_ID__|$bundle_id|g" \

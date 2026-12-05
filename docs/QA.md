@@ -26,14 +26,15 @@ replaced by deterministic fakes.
 |---|---|
 | Version flow from `Directory.Build.props` to assembly, file, manifest, About and archives | `AppInfoTests` and the smoke test pass |
 | All four self-contained Release publishes | Succeeded on Windows for `win-x64`, `linux-x64`, `osx-x64`, `osx-arm64` |
-| Archive contents | README and notices in every archive; Linux also has `.desktop`, icons and `install.sh`; macOS has `README-macOS.txt` |
-| `SHA256SUMS` | Generated and matches the four archives |
+| Archive contents | `README.md`, `LICENSE` and notices in every archive; Linux also has `.desktop`, icons and `install.sh`; macOS has `README-macOS.txt` |
+| `SHA256SUMS` | Generated and matches the four archives plus the Windows installer |
 | Windows runtime smoke test | Process alive; startup log matches `0.2.0`; icon 32×32; notices present |
-| Release-only content | No `DevSeedData`, `Sample data`, `sampleBadge` or `qps` strings in the Release or published assemblies; no `secrets.json` in publish output |
+| Windows installer | Inno Setup 6.7.3 built the setup executable; silent install (temporary and default per-user path), isolated smoke test, install-over, silent uninstall, shortcut/registry cleanup and unchanged real `%APPDATA%\TubeNest` verified |
+| Release-only content | No `DevSeedData`, `Sample data`, `sampleBadge` or `PseudoLocalization` test code in the Release or published assemblies; no `secrets.json` in publish output. (The three-letter `qps` code is not used as a scan token because it collides with random bytes in the embedded logo images.) |
 | Secrets scan | No API-key or private-key patterns in published application files; only obvious test fixtures appear in the test assembly |
 | Linux runtime and `install.sh` | **Not verified** |
 | macOS `.app` launch, signing and Gatekeeper | **Not verified** (structure and `Info.plist` checked on Windows) |
-| Inno Setup installer | **Not verified** (Inno Setup 6 not installed) |
+| Installer wizard visuals, SmartScreen and elevated install | **Not verified** (silent per-user path is verified) |
 | Release workflow on GitHub | **Not run** (YAML parsed locally) |
 
 See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
@@ -46,7 +47,7 @@ See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
 | Duplicate detection | `ChannelDuplicateTests.cs`, `ChannelManagerYouTubeTests.cs` | No end-to-end duplicate assertion after a restart. The import flow covers duplicate strategies instead. | Complete for Phase 8 semantics |
 | Category localization fallback | `LocalizationTests.cs`, `LocalizationFormatTests.cs`, `CategoryCatalogTests.cs` | None. Missing translation keys fall back to English, then to the key. | Complete |
 | L2 language catalogs | `LocalizationAuditTests.cs`, `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs`, `LanguageRegistryTests.cs`, `RealLanguageLayoutTests.cs` | None outstanding for pass L2. The six catalogs have exact key/placeholder parity, CLDR boundary coverage, culture-aware A-Z order, search folding and real-catalog layout at default/minimum size. Native review is **not** claimed; `scripts/export-translation-review.ps1` produces the review CSV. | Machine-assisted, awaiting native review |
-| L3 CJK catalogs (Japanese, Simplified Chinese, Korean) | `LocalizationAuditTests.cs`, `LocalizationTests.cs`, `LanguageRegistryTests.cs`, `TextNormalizationTests.cs`, `CultureSortingTests.cs`, `RealLanguageLayoutTests.cs`, `CjkFontCoverageTests.cs`, `ImeCompositionTests.cs` | None outstanding in the automated suite. Each catalog has 407 keys (the English set minus the ten unused non-`Other` plural variants), identical placeholders, script-specific audits, full-width search folding, CJK layout at default/minimum size, live font-chain switching and Skia glyph coverage on Windows. Native IME behaviour, real glyph rendering on Linux/macOS and native review remain manual; neither is claimed. | Machine-assisted, awaiting native review |
+| L3 CJK catalogs (Japanese, Simplified Chinese, Korean) | `LocalizationAuditTests.cs`, `LocalizationTests.cs`, `LanguageRegistryTests.cs`, `TextNormalizationTests.cs`, `CultureSortingTests.cs`, `RealLanguageLayoutTests.cs`, `CjkFontCoverageTests.cs`, `ImeCompositionTests.cs` | None outstanding in the automated suite. Each catalog has 409 keys (the English set minus the ten unused non-`Other` plural variants), identical placeholders, script-specific audits, full-width search folding, CJK layout at default/minimum size, live font-chain switching and Skia glyph coverage on Windows. Native IME behaviour, real glyph rendering on Linux/macOS and native review remain manual; neither is claimed. | Machine-assisted, awaiting native review |
 | Category management | `CategoryManagerTests.cs`, `CategoryValidatorTests.cs`, `CategoryCatalogTests.cs`, `CategoryStoreTests.cs`, `CategoryDialogViewModelTests.cs` | Deletion with channel reassignment was only unit-tested. Added restart-persisted coverage in `IntegrationFlowTests`. | Complete |
 | JSON serialization / deserialization | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs`, `SettingsStoreTests.cs`, `SecretsStoreTests.cs` | None. Round-trips, enum names, schema versions and defaults are covered. | Complete |
 | JSON corruption recovery | `JsonFileStoreTests.cs`, `ChannelStoreTests.cs`, `CategoryStoreTests.cs` | None. Invalid JSON is copied to a timestamped `.bak` before recovery; partially broken channel documents keep the readable entries. | Complete |
