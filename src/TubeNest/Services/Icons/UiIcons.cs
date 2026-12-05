@@ -19,6 +19,7 @@ public static class UiIcons
     public const string Filter = "filter";
     public const string Plus = "plus";
     public const string Settings = "settings";
+    public const string Globe = "globe";
     public const string Info = "info";
     public const string Grid = "grid";
     public const string List = "list";
@@ -50,6 +51,9 @@ public static class UiIcons
         new(Filter, "M3,5 H21 L14,13 V20 L10,18 V13 Z"),
         new(Plus, "M7,2 H11 V7 H16 V11 H11 V16 H7 V11 H2 V7 H7 Z"),
         new(Settings, "M19.4,13 C19.4,12.7 19.4,12.4 19.4,12 C19.4,11.6 19.4,11.3 19.4,11 L21.5,9.4 C21.7,9.3 21.8,9 21.6,8.8 L19.6,5.4 C19.5,5.2 19.2,5.1 19,5.2 L16.5,6.2 C16,5.8 15.5,5.5 14.9,5.2 L14.5,2.6 C14.5,2.4 14.3,2.2 14.1,2.2 H10.1 C9.9,2.2 9.7,2.4 9.7,2.6 L9.3,5.2 C8.7,5.5 8.2,5.8 7.7,6.2 L5.2,5.2 C5,5.1 4.7,5.2 4.6,5.4 L2.6,8.8 C2.4,9 2.5,9.3 2.7,9.4 L4.8,11 C4.8,11.3 4.8,11.6 4.8,12 C4.8,12.4 4.8,12.7 4.8,13 L2.7,14.6 C2.5,14.7 2.4,15 2.6,15.2 L4.6,18.6 C4.7,18.8 5,18.9 5.2,18.8 L7.7,17.8 C8.2,18.2 8.7,18.5 9.3,18.8 L9.7,21.4 C9.7,21.6 9.9,21.8 10.1,21.8 H14.1 C14.3,21.8 14.5,21.6 14.5,21.4 L14.9,18.8 C15.5,18.5 16,18.2 16.5,17.8 L19,18.8 C19.2,18.9 19.5,18.8 19.6,18.6 L21.6,15.2 C21.8,15 21.7,14.7 21.5,14.6 Z M12,15.5 A3.5,3.5 0 1 0 12,8.5 A3.5,3.5 0 1 0 12,15.5 Z"),
+        // A filled globe: outer ring, a vertical meridian ring and the equator. The
+        // overlapping subpaths leave the dark cut-outs through the even-odd fill rule.
+        new(Globe, "M8,0.75 A7.25,7.25 0 1 0 8,15.25 A7.25,7.25 0 1 0 8,0.75 Z M8,2.25 A5.75,5.75 0 1 1 8,13.75 A5.75,5.75 0 1 1 8,2.25 Z M8,1 A3.5,7 0 1 0 8,15 A3.5,7 0 1 0 8,1 Z M8,3 A1.9,5 0 1 1 8,13 A1.9,5 0 1 1 8,3 Z M2.3,7.4 H13.7 V8.6 H2.3 Z"),
         new(Info, "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 Z M11,7 H13 V9 H11 Z M11,11 H13 V17 H11 Z"),
         new(Grid, "M2,2 H8 V8 H2 Z M11,2 H17 V8 H11 Z M2,11 H8 V17 H2 Z M11,11 H17 V17 H11 Z"),
         new(List, "M2,3 H17 V6 H2 Z M2,8.5 H17 V11.5 H2 Z M2,14 H17 V17 H2 Z"),

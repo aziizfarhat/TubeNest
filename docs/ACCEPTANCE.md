@@ -1,6 +1,6 @@
 # Acceptance criteria — TubeNest 0.1.0
 
-Last updated: 2026-12-04 · Version: 0.1.0 · Status: **Phase 10 complete; release not tagged**
+Last updated: 2026-12-05 · Version: 0.1.0 · Status: **Phase 10 complete; release not tagged**
 
 This document checks the 0.1.0 acceptance criteria from the master prompt against the repository.
 The master prompt lists **23 semicolon-separated criteria**. To make each one independently
@@ -25,12 +25,12 @@ All other items map one-to-one. The original 23 items are covered without omissi
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-04 |
+| Date | 2026-12-05 |
 | Host | Windows 11 x64, .NET SDK 10.0.401 |
 | Debug build | `dotnet build TubeNest.sln --no-incremental` — **0 warnings, 0 errors** |
-| Debug tests | `dotnet test TubeNest.sln` - **1464 passed, 0 failed, 0 skipped** |
+| Debug tests | `dotnet test TubeNest.sln` - **1501 passed, 0 failed, 0 skipped** |
 | Release build | `dotnet build TubeNest.sln -c Release --no-incremental` — **0 warnings, 0 errors** |
-| Release tests | `dotnet test TubeNest.sln -c Release` - **1457 passed, 0 failed, 0 skipped** |
+| Release tests | `dotnet test TubeNest.sln -c Release` - **1494 passed, 0 failed, 0 skipped** |
 | Publish | All four RIDs published from Windows; archives and `SHA256SUMS` produced |
 | Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.1.0 starting`, icon 32×32, notices present |
 
@@ -67,7 +67,7 @@ out of Release. No test is skipped in either configuration.
 | 24 | Offline operation for local data | **Met** | `ChannelManagerTests.cs`, `ChannelDialogViewModelTests.cs`, `StartupPersistenceTests.cs`; the library opens, searches, edits, reorders, exports and imports with no network. `YouTubeServiceTests.cs` covers typed network failures without crashing. |
 | 25 | None of the excluded features | **Met** | A repository search for `TrayIcon`, `NotifyIcon`, `LastVisited`, `ViewingHistory`, `Reminder`, `BackgroundMonitor`, `OAuth` and `Login` in `src/` returns no matches. The data models contain no history or last-visited fields, and the app has no background monitor, tray icon or Google login. |
 | 26 | Publish configs for all four targets | **Met, with caveat** | Four `.pubxml` profiles, `scripts/publish.ps1`, `scripts/publish.sh`, and `.github/workflows/release.yml`. All four RIDs published successfully on Windows. Only the Windows build was launched; Linux and macOS runtime behavior is unverified. |
-| 27 | Tests pass with no known blocking errors | **Met** | 1464 Debug / 1457 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
+| 27 | Tests pass with no known blocking errors | **Met** | 1501 Debug / 1494 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.1.0. |
 | 28 | Platform support documented honestly | **Met** | [PLATFORMS.md](PLATFORMS.md), the README platform table and the DEVELOPMENT known-issues list state Windows as manually verified and Linux/macOS as build-only and unverified. Packaging and signing limits are explicit. |
 
 ## Packaging verification

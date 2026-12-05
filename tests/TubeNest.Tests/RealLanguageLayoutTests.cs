@@ -1,15 +1,18 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TubeNest.Controls;
 using TubeNest.Helpers;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
 using TubeNest.Services.Channels;
+using TubeNest.Services.Icons;
 using TubeNest.Services.Library;
 using TubeNest.Services.Localization;
 using TubeNest.Services.Themes;
@@ -27,6 +30,40 @@ namespace TubeNest.Tests;
 public class RealLanguageLayoutTests
 {
     private static readonly string[] Languages = { "it", "de", "es", "pt-BR", "ru", "uk", "ja", "zh-CN", "ko" };
+
+    /// <summary>Every shipped language, including English, French and the RTL Arabic catalog.</summary>
+    private static readonly string[] AllLanguages =
+    {
+        "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "uk", "zh-CN",
+    };
+
+    /// <summary>The native names shown in the selector, in their stable catalog order.</summary>
+    private static readonly (string Code, string NativeName)[] NativeLanguageNames =
+    {
+        ("ar", "العربية"),
+        ("de", "Deutsch"),
+        ("en", "English"),
+        ("es", "Español"),
+        ("fr", "Français"),
+        ("it", "Italiano"),
+        ("ja", "日本語"),
+        ("ko", "한국어"),
+        ("pt-BR", "Português (Brasil)"),
+        ("ru", "Русский"),
+        ("uk", "Українська"),
+        ("zh-CN", "中文（简体）"),
+    };
+
+    public static TheoryData<string> AllLanguageCases()
+    {
+        var data = new TheoryData<string>();
+        foreach (var language in AllLanguages)
+        {
+            data.Add(language);
+        }
+
+        return data;
+    }
 
     public static TheoryData<string> LanguageCases()
     {
@@ -262,6 +299,293 @@ public class RealLanguageLayoutTests
             Dispatcher.UIThread.RunJobs();
         }
     }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AllLanguageCases))]
+    public void The_settings_language_section_is_first_and_visible_in_every_language(string language)
+    {
+        var localization = TestData.CreateLocalization();
+        localization.SetLanguage(language);
+        LocalizationHost.Initialize(localization);
+        AppDirection.Initialize(localization);
+        AppFontFallback.Initialize(localization);
+
+        foreach (var size in new[] { "default", "minimum" })
+        {
+            using var dialog = new DialogLifetime(new SettingsDialog(CreateSettings(localization)));
+            if (size == "minimum")
+            {
+                dialog.Window.Width = dialog.Window.MinWidth;
+                dialog.Window.Height = dialog.Window.MinHeight;
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            AssertLanguageSectionAtTop(dialog.Window, language + "/settings/" + size);
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AllLanguageCases))]
+    public void The_sidebar_footer_keeps_its_settings_and_about_icons_in_every_language(string language)
+    {
+        using var shell = new ShellHost(language);
+        var window = shell.Window;
+
+        try
+        {
+            window.Width = 1280;
+            window.Height = 820;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            AssertFooterIcon(window, "SettingsButton", UiIcons.Settings, language + "/settings");
+            AssertFooterIcon(window, "AboutButton", UiIcons.Info, language + "/about");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AllLanguageCases))]
+    public void The_language_selector_shows_native_names_in_a_stable_order_in_every_language(string language)
+    {
+        var localization = TestData.CreateLocalization();
+        localization.SetLanguage(language);
+        LocalizationHost.Initialize(localization);
+        AppDirection.Initialize(localization);
+        AppFontFallback.Initialize(localization);
+
+        using var dialog = new DialogLifetime(new SettingsDialog(CreateSettings(localization)));
+        var selector = dialog.Window.FindControl<ComboBox>("LanguageSelector");
+        Assert.NotNull(selector);
+
+        var options = ((IEnumerable<LanguageOption>)selector!.ItemsSource!).ToArray();
+        Assert.Equal(NativeLanguageNames.Select(item => item.Code), options.Select(option => option.Code));
+        Assert.Equal(NativeLanguageNames.Select(item => item.NativeName), options.Select(option => option.NativeName));
+
+        // The selected-item display uses the same ItemTemplate, so the native name is what a
+        // user sees before opening the list.
+        var selected = Assert.IsType<LanguageOption>(selector.SelectedItem);
+        Assert.Equal(localization.CurrentLanguage, selected.Code);
+        Assert.Contains(
+            selector.GetVisualDescendants().OfType<TextBlock>(),
+            text => text.IsEffectivelyVisible && text.Text == selected.NativeName);
+
+        // Open the list and prove every native name is rendered, not only the current one.
+        selector.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        var renderedNativeNames = dialog.Window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible && text.DataContext is LanguageOption)
+            .Select(text => text.Text)
+            .Where(text => !string.IsNullOrEmpty(text))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (_, nativeName) in NativeLanguageNames)
+        {
+            Assert.Contains(nativeName, renderedNativeNames);
+        }
+
+        selector.IsDropDownOpen = false;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void AssertLanguageSectionAtTop(Window dialog, string context)
+    {
+        var scroll = dialog.FindControl<ScrollViewer>("SettingsScroll");
+        var header = dialog.FindControl<Grid>("LanguageSectionHeader");
+        var icon = dialog.FindControl<AppIcon>("LanguageSectionIcon");
+        var title = dialog.FindControl<TextBlock>("LanguageSectionTitle");
+        var selector = dialog.FindControl<ComboBox>("LanguageSelector");
+        var section = dialog.FindControl<Grid>("LanguageSection");
+        var hint = dialog.FindControl<TextBlock>("LanguageSectionHint");
+
+        Assert.NotNull(scroll);
+        Assert.NotNull(header);
+        Assert.NotNull(icon);
+        Assert.NotNull(title);
+        Assert.NotNull(selector);
+        Assert.NotNull(section);
+        Assert.NotNull(hint);
+
+        Assert.True(header!.IsEffectivelyVisible, $"{context}: the Language header is not visible.");
+        Assert.True(icon!.IsEffectivelyVisible, $"{context}: the globe is not visible.");
+        Assert.Equal(UiIcons.Globe, icon.IconKey);
+        Assert.False(icon.MirrorInRtl);
+        Assert.Equal(
+            AccessibilityView.Raw,
+            AutomationProperties.GetAccessibilityView(icon));
+        Assert.NotNull(icon.Data);
+        Assert.True(
+            icon.Data!.Bounds.Width > 0 && icon.Data.Bounds.Height > 0,
+            $"{context}: the globe geometry is empty.");
+        Assert.True(
+            icon.Bounds.Width >= 4 && icon.Bounds.Height >= 4,
+            $"{context}: the globe collapsed to {icon.Bounds}.");
+
+        var headerRect = BoundsInWindow(header, dialog);
+        var viewportTop = scroll!.TranslatePoint(new Point(0, 0), dialog);
+        var viewportBottom = scroll.TranslatePoint(new Point(0, scroll.Bounds.Height), dialog);
+        Assert.NotNull(viewportTop);
+        Assert.NotNull(viewportBottom);
+
+        Assert.True(
+            headerRect.Y >= viewportTop!.Value.Y - 1,
+            $"{context}: the Language header starts above the scroll viewport.");
+        Assert.True(
+            headerRect.Bottom <= viewportBottom!.Value.Y + 1,
+            $"{context}: the Language header is clipped by the scroll viewport; it must be " +
+            "visible without scrolling.");
+        Assert.True(
+            headerRect.X >= -1 && headerRect.Right <= dialog.ClientSize.Width + 1,
+            $"{context}: the Language header is outside the dialog at {headerRect}.");
+
+        // The whole first section, including the wrapped hint and the selector, must fit in
+        // the viewport without scrolling at the default and minimum dialog sizes.
+        var sectionRect = BoundsInWindow(section!, dialog);
+        var hintRect = BoundsInWindow(hint!, dialog);
+        Assert.True(
+            sectionRect.Y >= viewportTop.Value.Y - 1 &&
+            sectionRect.Bottom <= viewportBottom.Value.Y + 1,
+            $"{context}: the Language section {sectionRect} is clipped by the viewport " +
+            $"{viewportTop.Value.Y:0}..{viewportBottom.Value.Y:0}.");
+        Assert.True(
+            hintRect.Bottom <= viewportBottom.Value.Y + 1,
+            $"{context}: the Language hint is clipped by the scroll viewport.");
+
+        var themeHeading = dialog.FindControl<TextBlock>("ThemeSectionTitle");
+        Assert.NotNull(themeHeading);
+        var themeRect = BoundsInWindow(themeHeading!, dialog);
+        var sectionOverlap = sectionRect.Intersect(themeRect);
+        Assert.True(
+            sectionOverlap.Width <= 1 || sectionOverlap.Height <= 1,
+            $"{context}: the Language section overlaps the Theme heading by " +
+            $"{sectionOverlap.Width:0}x{sectionOverlap.Height:0}.");
+
+        // The Language section is first: every other section heading must start below it.
+        foreach (var name in new[]
+                 {
+                     "ThemeSectionTitle", "AccentSectionTitle", "YouTubeSectionTitle", "LibrarySectionTitle",
+                 })
+        {
+            var other = dialog.FindControl<TextBlock>(name);
+            Assert.NotNull(other);
+            var otherRect = BoundsInWindow(other!, dialog);
+            Assert.True(
+                otherRect.Y >= headerRect.Bottom - 1,
+                $"{context}: {name} starts at {otherRect.Y:0} above the end of the Language " +
+                $"header at {headerRect.Bottom:0}.");
+        }
+
+        // The globe sits at the start side of the title in both directions and shares its
+        // vertical centre. The ComboBox beside the section must not overlap either.
+        var iconCentre = icon.TranslatePoint(
+            new Point(icon.Bounds.Width / 2, icon.Bounds.Height / 2),
+            dialog);
+        var titleCentre = title!.TranslatePoint(
+            new Point(title.Bounds.Width / 2, title.Bounds.Height / 2),
+            dialog);
+        Assert.NotNull(iconCentre);
+        Assert.NotNull(titleCentre);
+
+        if (dialog.FlowDirection == FlowDirection.LeftToRight)
+        {
+            Assert.True(
+                iconCentre!.Value.X < titleCentre!.Value.X,
+                $"{context}: the globe is not before the title in LTR " +
+                $"({iconCentre.Value.X:0} vs {titleCentre.Value.X:0}).");
+        }
+        else
+        {
+            Assert.True(
+                iconCentre!.Value.X > titleCentre!.Value.X,
+                $"{context}: the globe is not on the right of the title in RTL " +
+                $"({iconCentre.Value.X:0} vs {titleCentre.Value.X:0}).");
+        }
+
+        Assert.True(
+            Math.Abs(iconCentre.Value.Y - titleCentre.Value.Y) <= 2.5,
+            $"{context}: the globe centre {iconCentre.Value.Y:0.#} is not aligned with the title " +
+            $"centre {titleCentre.Value.Y:0.#}.");
+
+        var selectorRect = BoundsInWindow(selector!, dialog);
+        var overlap = headerRect.Intersect(selectorRect);
+        Assert.True(
+            overlap.Width <= 1 || overlap.Height <= 1,
+            $"{context}: the Language header overlaps the selector by " +
+            $"{overlap.Width:0}x{overlap.Height:0}.");
+    }
+
+    private static void AssertFooterIcon(Window window, string buttonName, string iconKey, string context)
+    {
+        var button = window.FindControl<Button>(buttonName);
+        Assert.NotNull(button);
+
+        var icon = button!.GetVisualDescendants()
+            .OfType<AppIcon>()
+            .SingleOrDefault(candidate => candidate.IconKey == iconKey);
+        Assert.NotNull(icon);
+        Assert.True(icon!.IsEffectivelyVisible, $"{context}: the '{iconKey}' icon is not visible.");
+        Assert.False(icon.MirrorInRtl);
+        Assert.False(IsEffectivelyMirrored(icon), $"{context}: the '{iconKey}' icon mirrored in RTL.");
+        Assert.NotNull(icon.Data);
+        Assert.True(
+            icon.Data!.Bounds.Width > 0 && icon.Data.Bounds.Height > 0,
+            $"{context}: the '{iconKey}' geometry is empty.");
+        Assert.True(
+            icon.Bounds.Width >= 14 && icon.Bounds.Height >= 14,
+            $"{context}: the '{iconKey}' icon collapsed to {icon.Bounds}; the entry must stay " +
+            "recognizable from its glyph alone.");
+
+        var label = button.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text.Text) && text.IsEffectivelyVisible);
+        Assert.NotNull(label);
+
+        var iconCentre = icon.TranslatePoint(
+            new Point(icon.Bounds.Width / 2, icon.Bounds.Height / 2),
+            window);
+        var labelCentre = label!.TranslatePoint(
+            new Point(label.Bounds.Width / 2, label.Bounds.Height / 2),
+            window);
+        Assert.NotNull(iconCentre);
+        Assert.NotNull(labelCentre);
+
+        if (window.FlowDirection == FlowDirection.LeftToRight)
+        {
+            Assert.True(iconCentre!.Value.X < labelCentre!.Value.X, $"{context}: the glyph is not before its label.");
+        }
+        else
+        {
+            Assert.True(iconCentre!.Value.X > labelCentre!.Value.X, $"{context}: the glyph is not before its label in RTL.");
+        }
+    }
+
+    /// <summary>
+    /// A control's rectangle in window coordinates. In RTL the flow-direction mirror makes
+    /// <c>TranslatePoint(0, 0)</c> return the top-right corner, so the left edge is
+    /// <c>origin.X - width</c>; normalizing here keeps containment and overlap checks valid in
+    /// both directions.
+    /// </summary>
+    private static Rect BoundsInWindow(Control control, Window window)
+    {
+        var origin = control.TranslatePoint(new Point(0, 0), window);
+        Assert.NotNull(origin);
+
+        var width = control.Bounds.Width;
+        var left = window.FlowDirection == FlowDirection.LeftToRight
+            ? origin!.Value.X
+            : origin!.Value.X - width;
+
+        return new Rect(left, origin.Value.Y, width, control.Bounds.Height);
+    }
+
+    private static bool IsEffectivelyMirrored(Visual visual) =>
+        visual.GetSelfAndVisualAncestors().Count(ancestor => ancestor.HasMirrorTransform) % 2 == 1;
 
     private sealed class DialogLifetime : IDisposable
     {

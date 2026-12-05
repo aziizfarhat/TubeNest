@@ -21,17 +21,18 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1464 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1501 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1457 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1494 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These numbers were re-run on 2026-12-05 after Pass L3 (the
-Japanese, Simplified Chinese and Korean catalogs, CJK plural handling, live per-language font
-fallback, Skia glyph coverage, width folding, CJK sorting/layout and IME tests), on top of Pass
-L2, the L1 language pass, the RTL drag-and-drop coordinate fix, the sample-badge removal, the
-icon RTL policy and the blank-icon template fix described below.
+skipped in either configuration. These numbers were re-run on 2026-12-05 after Pass L3 and the
+Settings findability addition (the Japanese, Simplified Chinese and Korean catalogs, CJK plural
+handling, live per-language font fallback, Skia glyph coverage, width folding, CJK sorting/layout
+and IME tests, plus the globe-marked first Settings section), on top of Pass L2, the L1 language
+pass, the RTL drag-and-drop coordinate fix, the sample-badge removal, the icon RTL policy and the
+blank-icon template fix described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1487,13 +1488,35 @@ category names.
       `scripts/export-translation-review.ps1` marks L2/L3 rows as machine-assisted and reports
       the intentionally absent CJK plural variants as not applicable instead of missing.
 
-### Test totals after Pass L3
+### Test totals after Pass L3 and Settings findability
 
-- Debug: **1,464 passed**, 0 failed, 0 skipped, 0 warnings.
-- Release: **1,457 passed**, 0 failed, 0 skipped, 0 warnings. The 7-test difference remains the
+- Debug: **1,501 passed**, 0 failed, 0 skipped, 0 warnings.
+- Release: **1,494 passed**, 0 failed, 0 skipped, 0 warnings. The 7-test difference remains the
   Debug-only seed suite.
 - Pass L3 adds 60 tests over the L2 baseline (the CJK catalog audits, normalization, sorting,
-  startup, IME and glyph-coverage tests).
+  startup, IME and glyph-coverage tests); the Settings findability addition adds 37 more.
+
+## Settings findability (DONE)
+
+A user who switches to a language they cannot read must still be able to find the language
+selector again. The change reuses the existing chrome icon catalog and test infrastructure.
+
+- [x] **Globe marker.** `UiIcons.Globe` is a filled globe with `MirrorInRtl = false`. It is
+      rendered through `AppIcon` before the Language heading, using `TextPrimaryBrush` in both
+      themes. The heading text supplies the accessible name; the icon is marked
+      `AccessibilityView.Raw` so screen readers do not announce "Language" twice.
+- [x] **First section.** Language remains the first card section. The header, wrapped hint and
+      selector fit inside the scroll viewport at the default 720x680 and minimum 640x560 sizes
+      in all twelve languages. The globe sits on the start side of the title in LTR and RTL and
+      shares its vertical centre.
+- [x] **Footer and selector.** The pinned Settings (gear) and About (info) entries keep their
+      unmirrored glyphs in every language and direction. The selector lists all twelve languages
+      by native name in the same catalog order, including the selected-item display and the open
+      list; tests cover each current UI language.
+- [x] **Tests.** `IconCatalogTests` pins the globe key and RTL policy; the realized icon audit
+      checks its bounds, geometry, fill and contrast in LTR/RTL and light/dark; new headless
+      `RealLanguageLayoutTests` cases cover the Settings first section, the footer icons and the
+      selector for every language at default and minimum size.
 
 ## Known issues and limitations
 

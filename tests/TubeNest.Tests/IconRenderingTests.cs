@@ -483,7 +483,8 @@ public class IconRenderingTests
                     secondInstance.Close();
 
                     var settings = new SettingsDialog(CreateSettings(localization));
-                    ShowAndAudit(settings, context + "/Settings", minimum: 0);
+                    ShowAndAudit(settings, context + "/Settings", minimum: 1);
+                    AssertIconKeysVisible(settings, context + "/Settings", UiIcons.Globe);
                     settings.Close();
                 }
             }

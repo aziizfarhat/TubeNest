@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TubeNest.ViewModels"
         xmlns:loc="using:TubeNest.Helpers"
+        xmlns:controls="using:TubeNest.Controls"
         x:Class="TubeNest.Views.SettingsDialog"
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/logo.png"
@@ -21,7 +22,8 @@
             <TextBlock Classes="caption" Text="{loc:Tr App.Tagline}" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer x:Name="SettingsScroll"
+                      Grid.Row="1"
                       Margin="0,24,0,0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
@@ -30,15 +32,37 @@
                     VerticalAlignment="Top">
                 <StackPanel Spacing="22">
 
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <Grid x:Name="LanguageSection"
+                          ColumnDefinitions="*,Auto"
+                          ColumnSpacing="24">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Classes="h2" Text="{loc:Tr Settings.Language}" />
-                            <TextBlock Classes="caption"
+                            <!-- The visible localized title already names the section, so the
+                                 globe is decorative and kept out of the automation tree. It
+                                 follows the same foreground token as the heading in both themes. -->
+                            <Grid x:Name="LanguageSectionHeader"
+                                  ColumnDefinitions="Auto,*"
+                                  ColumnSpacing="10">
+                                <controls:AppIcon x:Name="LanguageSectionIcon"
+                                                  Width="18"
+                                                  Height="18"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                                  IconKey="globe"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Name="LanguageSectionTitle"
+                                           Grid.Column="1"
+                                           Classes="h2"
+                                           VerticalAlignment="Center"
+                                           Text="{loc:Tr Settings.Language}" />
+                            </Grid>
+                            <TextBlock x:Name="LanguageSectionHint"
+                                       Classes="caption"
                                        TextTrimming="None"
                                        TextWrapping="Wrap"
                                        Text="{loc:Tr Settings.LanguageHint}" />
                         </StackPanel>
-                        <ComboBox Grid.Column="1"
+                        <ComboBox x:Name="LanguageSelector"
+                                  Grid.Column="1"
                                   Width="200"
                                   VerticalAlignment="Center"
                                   ItemsSource="{Binding Languages}"
@@ -55,7 +79,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Classes="h2" Text="{loc:Tr Settings.Theme}" />
+                            <TextBlock x:Name="ThemeSectionTitle"
+                                       Classes="h2"
+                                       Text="{loc:Tr Settings.Theme}" />
                             <TextBlock Classes="caption"
                                        TextTrimming="None"
                                        TextWrapping="Wrap"
@@ -77,7 +103,9 @@
                     <Border Classes="divider" />
 
                     <StackPanel Spacing="8">
-                        <TextBlock Classes="h2" Text="{loc:Tr Settings.Accent}" />
+                        <TextBlock x:Name="AccentSectionTitle"
+                                   Classes="h2"
+                                   Text="{loc:Tr Settings.Accent}" />
                         <TextBlock Classes="caption"
                                    TextTrimming="None"
                                    TextWrapping="Wrap"
@@ -146,7 +174,9 @@
 
                     <!-- YouTube Data API -->
                     <StackPanel x:Name="YouTubeApiSection" Spacing="8">
-                        <TextBlock Classes="h2" Text="{loc:Tr Settings.YouTube.Title}" />
+                        <TextBlock x:Name="YouTubeSectionTitle"
+                                   Classes="h2"
+                                   Text="{loc:Tr Settings.YouTube.Title}" />
                         <TextBlock Classes="caption"
                                    TextTrimming="None"
                                    TextWrapping="Wrap"
@@ -221,7 +251,9 @@
 
                     <!-- Library export, import and backups -->
                     <StackPanel x:Name="LibrarySection" Spacing="8">
-                        <TextBlock Classes="h2" Text="{loc:Tr Settings.Library.Title}" />
+                        <TextBlock x:Name="LibrarySectionTitle"
+                                   Classes="h2"
+                                   Text="{loc:Tr Settings.Library.Title}" />
                         <TextBlock Classes="caption"
                                    TextTrimming="None"
                                    TextWrapping="Wrap"

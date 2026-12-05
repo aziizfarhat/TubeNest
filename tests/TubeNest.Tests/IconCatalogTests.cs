@@ -64,6 +64,22 @@ public class IconCatalogTests
     }
 
     [AvaloniaFact]
+    public void The_globe_icon_exists_and_is_never_mirrored()
+    {
+        var icon = UiIcons.Find(UiIcons.Globe);
+
+        Assert.NotNull(icon);
+        Assert.Equal(UiIcons.Globe, icon!.Key);
+        Assert.False(icon.MirrorInRtl);
+        Assert.True(UiIcons.IsKnown(UiIcons.Globe));
+
+        var geometry = Geometry.Parse(icon.PathData);
+        Assert.True(
+            geometry.Bounds.Width > 0 && geometry.Bounds.Height > 0,
+            "The globe glyph must have a non-empty geometry.");
+    }
+
+    [AvaloniaFact]
     public void An_unknown_icon_key_is_visible_or_throws_instead_of_rendering_blank()
     {
         var icon = new AppIcon();

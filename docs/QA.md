@@ -1,6 +1,6 @@
 # TubeNest — Quality assurance (Phase 9b and Phase 10)
 
-Last updated: 2026-12-04 · Version: 0.1.0
+Last updated: 2026-12-05 · Version: 0.1.0
 
 This document records what is tested, what is deliberately not tested, how the application
 behaves when the environment fails, and the measurements taken on the synthetic large library.
@@ -12,9 +12,9 @@ checks.
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **1464 passed, 0 failed, 0 skipped** |
+| `dotnet test TubeNest.sln` (Debug) | **1501 passed, 0 failed, 0 skipped** |
 | `dotnet build TubeNest.sln -c Release --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **1457 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln -c Release` | **1494 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
