@@ -76,7 +76,7 @@ never create a native window. The workflow has not yet been exercised on GitHub.
 | Single instance | `Infrastructure/SingleInstanceGuard.cs` uses an exclusive lock file | `FileStream` sharing semantics are identical on Windows, Linux and macOS; the OS releases the handle on exit, so a crash does not leave a permanent lock. |
 | File path identity | `Persistence/JsonFileStore.cs` normalizes the lock key on Windows **and macOS** | Both default file systems are case-insensitive; Linux stays case-sensitive so distinct files never share a write gate. |
 | File names inside archives and avatars | Avatar files are generated names; archive entry lookup is case-insensitive | User-supplied file names are never reused, so invalid characters and path traversal cannot escape the target folder. `LibraryArchiveReader` rejects case-only entry duplicates even on Linux. |
-| Fonts | Inter is bundled through `Avalonia.Fonts.Inter` (`WithInterFont()`); `ContentFontFamily` additionally names Segoe UI Arabic, Noto Sans Arabic, Noto Sans, Noto Sans CJK, Yu Gothic UI, Microsoft YaHei UI and Malgun Gothic | Latin UI text needs no system font. Arabic, CJK and Cyrillic user text uses platform fallback: Windows and macOS supply these fonts; Linux needs the Noto families installed (for example `fonts-noto-core`, `fonts-noto-arabic`, `fonts-noto-cjk`). No large font is bundled. |
+| Fonts | Inter is bundled through `Avalonia.Fonts.Inter` (`WithInterFont()`). `AppFontFallback` publishes a live `ContentFontFamily` chain with the existing UI font first, then the language chain from `LanguageRegistry`: Japanese uses Yu Gothic UI / Meiryo UI / Noto Sans CJK JP / Hiragino Sans; Simplified Chinese uses Microsoft YaHei UI / Noto Sans CJK SC / PingFang SC; Korean uses Malgun Gothic / Noto Sans CJK KR / Apple SD Gothic Neo. Arabic, Cyrillic and generic Noto fallbacks close the list. | Latin UI text needs no system font. Windows and macOS supply the CJK families; Linux needs `fonts-noto-cjk` (Debian/Ubuntu package; equivalent packages exist on other distributions) plus `fonts-noto-core` and `fonts-noto-arabic`. No large font is bundled. `CjkFontCoverageTests` resolves the chain through Skia on Windows and fails if any catalog character lacks a glyph; the actual rendered glyphs remain a manual owner check on every platform. |
 | Globalization (ICU) | `InvariantGlobalization` is not enabled; `LocalizedFormat` uses the active catalog culture | Linux needs ICU (normally pulled in by the .NET runtime, package `libicu`). Without ICU, CLDR plurals, culture-aware sorting and Arabic date/number formatting degrade to invariant behavior. |
 | Writing direction | `AppDirection` applies `FlowDirection` per window and on live language change; controls inherit it | Direction is an app-level decision, not read from the OS locale. Arabic mirrors the sidebar, toolbar, grids, dialogs and drag/drop feedback, and swaps Left/Right navigation; drop geometry itself stays in Avalonia's layout coordinate space, which the framework mirrors only when it renders. The Windows title bar keeps dragging, double-click maximize and Snap Layouts. |
 | Custom title bar in RTL | `WindowChrome.axaml` draws the client-area strip with framework `WindowDrawnDecorations` roles; the window direction is inherited | Windows keeps the native caption roles (drag, Snap Layouts, system menu, accessibility). Linux and macOS use `NullWindowChrome` and native decorations, so their caption placement is entirely OS-controlled. The headless host does not instantiate `WindowDrawnDecorations`, so RTL caption placement remains an owner visual check; the framework roles are unchanged, so button behaviour is not. |
@@ -100,12 +100,21 @@ Before declaring a new platform supported, verify:
    right, dialogs and menus are mirrored, Left/Right follow visual order, and a dragged card lands
    on the previewed ghost. Check that Arabic joins correctly and that CJK/Cyrillic text is not
    rendered as empty boxes.
-7. Open a channel in the default browser and open the data folder from About.
-8. Start a second instance and confirm the single-instance notice appears.
-9. Check the application icon, window icon and native title bar.
-10. On Linux, run `install.sh`, confirm the menu entry and icons, then uninstall by removing the
+8. Select Japanese, Simplified Chinese and Korean in turn. Confirm the UI switches live without a
+   restart, kana/Han/Hangul render with the documented family, buttons and tabs do not clip the
+   taller CJK line box, and a long unbroken CJK channel or category name wraps or ellipsizes
+   instead of widening the window. Reopen the app and confirm the saved language and font chain
+   are restored.
+9. With a real Japanese, Chinese or Korean IME active, type into channel search, category search,
+   the add/edit channel fields, the API key field and the category picker. Confirm the composition
+   string appears, the list does not filter on it, Enter commits the characters without loss, and
+   Escape cancels only the composition.
+10. Open a channel in the default browser and open the data folder from About.
+11. Start a second instance and confirm the single-instance notice appears.
+12. Check the application icon, window icon and native title bar.
+13. On Linux, run `install.sh`, confirm the menu entry and icons, then uninstall by removing the
     documented folders.
-11. On macOS, confirm Gatekeeper behavior, the Dock icon and the ad-hoc signature.
+14. On macOS, confirm Gatekeeper behavior, the Dock icon and the ad-hoc signature.
 
 ## Known platform risks
 

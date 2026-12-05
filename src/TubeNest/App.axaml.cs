@@ -136,6 +136,7 @@ public partial class App : Application
 
         LocalizationHost.Initialize(localization);
         AppDirection.Initialize(localization);
+        AppFontFallback.Initialize(localization);
     }
 
     /// <summary>

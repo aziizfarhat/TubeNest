@@ -26,7 +26,7 @@ namespace TubeNest.Tests;
 /// </summary>
 public class RealLanguageLayoutTests
 {
-    private static readonly string[] Languages = { "it", "de", "es", "pt-BR", "ru", "uk" };
+    private static readonly string[] Languages = { "it", "de", "es", "pt-BR", "ru", "uk", "ja", "zh-CN", "ko" };
 
     public static TheoryData<string> LanguageCases()
     {
@@ -47,11 +47,22 @@ public class RealLanguageLayoutTests
             Localization.SetLanguage(language);
             LocalizationHost.Initialize(Localization);
             AppDirection.Initialize(Localization);
+            AppFontFallback.Initialize(Localization);
+
+            // A long, unbroken CJK channel name exercises character wrapping and ellipsis,
+            // where a Latin word would have natural spaces to break at.
+            var longName = language switch
+            {
+                "ja" => "とても長いチャンネル名でカードとリストの折り返しを確認するためのテストです",
+                "zh-CN" => "这是一个用于验证卡片和列表布局中换行与省略号显示的非常长的频道名称测试",
+                "ko" => "카드와목록레이아웃의줄바꿈과말줄임표를확인하기위한매우긴채널이름테스트입니다",
+                _ => "A very long channel name that exercises the card and row layout",
+            };
 
             ViewModel = TestData.CreateViewModel(
                 TestData.CreateLibrary(
                     TestData.CreateChannel(
-                        "A very long channel name that exercises the card and row layout",
+                        longName,
                         BuiltInCategories.ArtificialIntelligenceId),
                     TestData.CreateChannel("Beta", BuiltInCategories.ScienceId),
                     TestData.CreateChannel("Gamma", BuiltInCategories.GamingId),
@@ -126,15 +137,23 @@ public class RealLanguageLayoutTests
         localization.SetLanguage(language);
         LocalizationHost.Initialize(localization);
         AppDirection.Initialize(localization);
+        AppFontFallback.Initialize(localization);
 
         using var temp = new TempDirectory();
         using var harness = new LibraryTestHarness();
         using var package = CreatePackage(LibraryArchiveTestSupport.Channel("Alpha"));
 
+        var longCategoryName = language switch
+        {
+            "ja" => "折り返しと省略表示を確認するための非常に長いカテゴリ名です",
+            "zh-CN" => "这是一个用于验证换行和省略号显示的非常长的分类名称",
+            "ko" => "줄바꿈과말줄임표표시를확인하기위한매우긴카테고리이름입니다",
+            _ => "Photography with a deliberately long category name",
+        };
         var custom = new Category
         {
             Id = "custom-photography",
-            BaseName = "Photography with a deliberately long category name",
+            BaseName = longCategoryName,
             Icon = "tag",
             Color = "#112233",
         };
@@ -322,6 +341,8 @@ public class RealLanguageLayoutTests
         AssertInteractiveControlsStayInside(window, context);
         AssertNoStackPanelOverlap(window, context);
         AssertNoTextOverflow(window, context);
+        AssertNoVerticalTextClipping(window, context);
+        AssertCjkTextFitsOrEllipsizes(window, context);
     }
 
     private static void AssertNoHorizontalClipping(Window window, string context)
@@ -429,6 +450,74 @@ public class RealLanguageLayoutTests
             }
         }
     }
+
+    private static void AssertNoVerticalTextClipping(Window window, string context)
+    {
+        foreach (var text in window.GetVisualDescendants()
+                     .OfType<TextBlock>()
+                     .Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text)))
+        {
+            var fontSize = text.FontSize > 0 ? text.FontSize : 12;
+
+            // A collapsed or clipped line is shorter than its own font size. CJK glyphs are
+            // taller than Latin ones, so the tolerance stays deliberately small and the
+            // fallback chain is installed by AppFontFallback before this assertion runs.
+            Assert.True(
+                text.Bounds.Height + 0.5 >= fontSize * 0.9,
+                $"{context}: text '{Shorten(text.Text)}' collapsed to {text.Bounds.Height:0.#} px " +
+                $"for a {fontSize:0.#} px font.");
+
+            if (text.GetVisualParent() is not Control parent || parent.Bounds.Height <= 0)
+            {
+                continue;
+            }
+
+            var origin = text.TranslatePoint(new Point(0, 0), parent);
+            if (origin is null)
+            {
+                continue;
+            }
+
+            Assert.True(
+                origin.Value.Y >= -2 &&
+                origin.Value.Y + text.Bounds.Height <= parent.Bounds.Height + 2,
+                $"{context}: text '{Shorten(text.Text)}' is vertically clipped by " +
+                $"{parent.GetType().Name}: {origin.Value.Y:0.#}+{text.Bounds.Height:0.#} " +
+                $"outside {parent.Bounds.Height:0.#}.");
+        }
+    }
+
+    private static void AssertCjkTextFitsOrEllipsizes(Window window, string context)
+    {
+        foreach (var text in window.GetVisualDescendants()
+                     .OfType<TextBlock>()
+                     .Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text)))
+        {
+            if (!text.Text!.Any(IsCjk))
+            {
+                continue;
+            }
+
+            if (text.GetVisualParent() is not Control parent || parent.Bounds.Width <= 0)
+            {
+                continue;
+            }
+
+            // CJK text has no spaces, so a regression in wrapping or ellipsis shows up as a
+            // TextBlock wider than its slot rather than as a too-long last word.
+            Assert.True(
+                text.Bounds.Width <= parent.Bounds.Width + 2,
+                $"{context}: CJK text '{Shorten(text.Text)}' is {text.Bounds.Width:0} px wide " +
+                $"inside a {parent.GetType().Name} of {parent.Bounds.Width:0} px.");
+        }
+    }
+
+    private static bool IsCjk(char character) =>
+        character is >= '\u3040' and <= '\u30FF' or
+            >= '\u3400' and <= '\u4DBF' or
+            >= '\u4E00' and <= '\u9FFF' or
+            >= '\uAC00' and <= '\uD7AF' or
+            >= '\u1100' and <= '\u11FF';
 
     private static void AssertNoTextOverflow(Window window, string context)
     {

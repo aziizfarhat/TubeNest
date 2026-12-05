@@ -83,9 +83,11 @@ Generated output goes to git-ignored `artifacts/`.
 - `export-translation-review.ps1` — writes one CSV per catalog under the git-ignored
   `artifacts/i18n-review/` folder. Columns are `Key`, `English`, `Translation`, `Context`
   and `Status`. Status is `Machine-assisted - awaiting native review` for translated values,
-  `Unchanged from English - verify it is intentional` for allow-listed terms and
-  `Missing - translate before review` for an empty value. The script never marks a catalog as
-  reviewed.
+  `Unchanged from English - verify it is intentional` for allow-listed terms,
+  `Not applicable - this language only uses the CLDR other form` for the unused Japanese,
+  Simplified Chinese and Korean plural slots, and `Missing - translate before review` for any
+  other empty value. The script never marks a catalog as reviewed. The L3 catalogs use polite
+  Japanese です/ます, concise neutral Simplified Chinese and polite Korean 합니다/하세요체.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/export-translation-review.ps1

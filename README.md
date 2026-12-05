@@ -16,9 +16,9 @@ everything on your own machine.
 - **No account required** — no Google login, no OAuth.
 - **API key optional** — paste a channel URL and add it manually at any time; add a YouTube Data
   API key to look up metadata and avatars.
-- **Nine languages** — English, French, Arabic, Italian, German, Spanish, Brazilian Portuguese,
-  Russian and Ukrainian. Switch instantly, no restart. Arabic mirrors the whole interface right
-  to left.
+- **Twelve languages** — English, French, Arabic, Italian, German, Spanish, Brazilian Portuguese,
+  Russian, Ukrainian, Japanese, Simplified Chinese and Korean. Switch instantly, no restart.
+  Arabic mirrors the whole interface right to left.
 - **Light, dark or system theme** — with a custom accent color that keeps text readable.
 - **Portable data** — export and import the whole library as a ZIP, including cached avatars.
 
@@ -58,7 +58,7 @@ track what you watched, and does not require an Internet connection to open your
 
 ### Categories
 
-- **35 built-in categories** with stable IDs, names in all nine languages, icons and colors.
+- **35 built-in categories** with stable IDs, names in all twelve languages, icons and colors.
 - Custom categories with a mandatory base name, optional per-language translations, an icon and a
   color. A missing translation falls back to the base name.
 - Create, edit and delete custom categories. Deleting a category reassigns its channels instead
@@ -85,7 +85,7 @@ track what you watched, and does not require an Internet connection to open your
 
 - Light, dark and system themes, applied instantly.
 - Eight accent presets plus a custom `#RRGGBB` accent, with automatic readable text contrast.
-- Nine languages, switchable at runtime. The interface mirrors to right-to-left as soon as
+- Twelve languages, switchable at runtime. The interface mirrors to right-to-left as soon as
   Arabic is selected, including dialogs, menus, the sidebar, the channel grid, drag-and-drop and
   keyboard Left/Right. All UI text lives in embedded JSON catalogs.
 
@@ -100,9 +100,15 @@ track what you watched, and does not require an Internet connection to open your
   | Portuguese — Brazil (`Português (Brasil)`) | `pt-BR` | LTR | Machine-assisted — awaiting native review |
   | Russian (`Русский`) | `ru` | LTR | Machine-assisted — awaiting native review |
   | Ukrainian (`Українська`) | `uk` | LTR | Machine-assisted — awaiting native review |
+  | Japanese (`日本語`) | `ja` | LTR | Machine-assisted — awaiting native review |
+  | Chinese — Simplified (`中文（简体）`) | `zh-CN` | LTR | Machine-assisted — awaiting native review |
+  | Korean (`한국어`) | `ko` | LTR | Machine-assisted — awaiting native review |
 
-  The six L2 catalogs were produced with machine assistance and have not been reviewed by a
-  native speaker. `scripts/export-translation-review.ps1` writes a per-language CSV under the
+  The nine non-English catalogs added in passes L2 and L3 were produced with machine assistance
+  and have not been reviewed by a native speaker. Traditional Chinese is deliberately not mapped
+  to the Simplified catalog: `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` keep English until a
+  real Traditional Chinese catalog exists, because the two scripts do not share wording
+  conventions. `scripts/export-translation-review.ps1` writes a per-language CSV under the
   git-ignored `artifacts/i18n-review/` folder so a reviewer can correct them; see
   `scripts/README.md` for the round-trip.
 
@@ -111,14 +117,29 @@ track what you watched, and does not require an Internet connection to open your
   names in `BuiltInCategories.cs`. The category names are domain data rather than UI strings, so
   they are the one extra place a new language must touch; `BuiltInCategoriesTests` fails until
   every built-in has a name in the new language. Region-qualified codes resolve through the
-  registry: `es-MX` uses `es`, `pt` and `pt-PT` use the `pt-BR` catalog, and `ar-EG`
-  inherits Arabic.
+  registry: `es-MX` uses `es`, `pt` and `pt-PT` use the `pt-BR` catalog, `ar-EG`
+  inherits Arabic, `zh`, `zh-CN`, `zh-SG` and `zh-Hans` use the Simplified catalog,
+  `ja-JP` uses Japanese and `ko-KR` uses Korean.
 - CLDR plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) are resolved per
-  language rather than hardcoded per string. Missing variants fall back to the active language's
-  `other`, then to English.
+  language rather than hardcoded per string. Japanese, Simplified Chinese and Korean only select
+  `other`, so their catalogs define that single form per counted key. Missing variants fall
+  back to the active language's `other`, then to English.
 - Search is script-aware: Latin diacritics are removed for Latin text, Arabic harakat (tashkeel)
   are stripped, and Japanese voiced/semi-voiced marks, Hangul and Cyrillic `й`/`ё`/`ї` are
-  preserved.
+  preserved. Full-width ASCII letters, digits, punctuation and the ideographic space fold to
+  their plain forms for channel search, category search, the pickers and URL fallback, while
+  half-width katakana, kana, Han and Hangul keep their identity; Simplified and Traditional
+  characters are never folded into each other.
+- A–Z sorting uses the active catalog's culture. Kana and Hangul have stable orders; kanji are
+  not sorted by Japanese reading, and Han pinyin order depends on the host ICU data, which the
+  tests document instead of asserting.
+- CJK fallback is applied live with the current UI font first: Yu Gothic UI / Meiryo UI /
+  Noto Sans CJK JP for Japanese, Microsoft YaHei UI / Noto Sans CJK SC / PingFang SC for
+  Simplified Chinese, and Malgun Gothic / Noto Sans CJK KR / Apple SD Gothic Neo for Korean.
+  Windows and macOS ship these families; Linux needs the Noto CJK packages. No font is bundled.
+- IME composition is never treated as committed text: channel and category search, the add/edit
+  fields, the API key field and the category picker do not filter, commit or clear while a
+  composition string is active.
 - Keyboard-only operation for the shell, dialogs, menus and reordering.
 - Screen-reader names for icon-only controls, cards, rows and navigation entries; live regions
   for notifications and validation errors.
@@ -479,8 +500,8 @@ dragging an unselected one first makes it the only selection.
 - **Contrast** is checked in both themes and for every accent preset at WCAG AA. State is never
   conveyed by color alone: selection uses a thicker border, favorites switch between filled and
   outline stars, and notifications add a success/warning/error glyph.
-- **Layout** is tested at the 900×640 minimum window size in English, French and all six L2
-  languages, with very long channel names. The shell, Settings, About and every dialog are
+- **Layout** is tested at the 900×640 minimum window size in all twelve languages, with very long
+  channel names, including unbroken CJK strings. The shell, Settings, About and every dialog are
   measured at their default and minimum sizes, and the test fails on clipping, overlapping
   interactive controls or horizontal scrolling. A test-only right-to-left pseudo-language expands
   every label by about 40% and proves the mirrored sidebar, grid order and arrow keys.

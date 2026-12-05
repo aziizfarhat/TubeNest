@@ -13,6 +13,12 @@ namespace TubeNest.Helpers;
 /// optional vocalization. Marks that change the identity of a character in other scripts are
 /// preserved: Japanese dakuten/handakuten (が vs か), Cyrillic breve and diaeresis
 /// (й, ё, ї) and Hangul jamo must survive normalization.
+///
+/// Width folding is intentionally limited to the NFKC compatibility forms that only change
+/// presentation: full-width ASCII letters, digits and punctuation (U+FF01–U+FF5E) and the
+/// ideographic space. Half-width katakana are left alone, and no kana, Han or Hangul character
+/// is ever converted to another script. Simplified and Traditional Chinese therefore remain
+/// distinct; only the width of a character is folded.
 /// </remarks>
 public static class TextNormalization
 {
@@ -26,11 +32,10 @@ public static class TextNormalization
     /// Trims, drops a leading <c>@</c>, lower-cases and strips Latin accents and Arabic harakat.
     /// Used to compare handles, URLs and API names.
     /// </summary>
-    public static string NormalizeForComparison(string? value)
-    {
-        var trimmed = (value ?? string.Empty).Trim().TrimStart('@');
-        return Transform(trimmed, lowercase: true);
-    }
+    public static string NormalizeForComparison(string? value) =>
+        // Fold width before trimming the leading mark so a full-width "@" in a pasted URL
+        // resolves to the same handle as its ASCII form.
+        Transform(value, lowercase: true).Trim().TrimStart('@');
 
     /// <summary>
     /// Lower-cases, strips Latin accents and Arabic harakat, folds Latin ligatures and collapses
@@ -76,8 +81,12 @@ public static class TextNormalization
                 continue;
             }
 
-            builder.Append(lowercase ? char.ToLowerInvariant(character) : character);
-            baseCharacter = character;
+            // Fold presentation-only width forms before casing. This makes a full-width
+            // "ＡＢＣ１２３" query match the ASCII spelling, while half-width katakana keep
+            // their identity and are never converted to full-width kana.
+            var folded = FoldWidth(character);
+            builder.Append(lowercase ? char.ToLowerInvariant(folded) : folded);
+            baseCharacter = folded;
             hasBase = true;
         }
 
@@ -129,6 +138,13 @@ public static class TextNormalization
                character is >= '\uA720' and <= '\uA7FF' ||
                character is >= '\uAB30' and <= '\uAB6F';
     }
+
+    private static char FoldWidth(char character) => character switch
+    {
+        '\u3000' => ' ',
+        >= '\uFF01' and <= '\uFF5E' => (char)(character - 0xFEE0),
+        _ => character,
+    };
 
     private static string FoldLigatures(string value) => value
         .Replace("œ", "oe", StringComparison.Ordinal)

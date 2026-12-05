@@ -18,6 +18,17 @@ public enum PluralCategory
 /// </summary>
 public static class PluralRules
 {
+    /// <summary>
+    /// The categories an integer count can actually select for <paramref name="ruleId"/>.
+    /// <c>Other</c> is always included because it is the documented fallback form. The sample
+    /// values cover every boundary the rules use, including the 1,000,000 "many" case.
+    /// </summary>
+    private static readonly int[] SampleCounts =
+    {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 25,
+        100, 101, 102, 111, 1_000, 1_000_000, 2_000_000,
+    };
+
     /// <summary>Selects the CLDR category for <paramref name="count"/> in <paramref name="ruleId"/>.</summary>
     public static PluralCategory Select(string? ruleId, int count)
     {
@@ -34,6 +45,22 @@ public static class PluralRules
             "ja" or "zh" or "ko" => PluralCategory.Other,
             _ => English(n),
         };
+    }
+
+    /// <summary>
+    /// The distinct categories an integer can select for a rule id. Used by the localization
+    /// audit so a Japanese, Chinese or Korean catalog only needs the single <c>Other</c> form
+    /// that CLDR actually defines for those languages.
+    /// </summary>
+    public static IReadOnlySet<PluralCategory> Categories(string? ruleId)
+    {
+        var categories = new HashSet<PluralCategory> { PluralCategory.Other };
+        foreach (var count in SampleCounts)
+        {
+            categories.Add(Select(ruleId, count));
+        }
+
+        return categories;
     }
 
     private static PluralCategory English(long n) =>

@@ -145,6 +145,60 @@ public class TextNormalizationTests
         Assert.Equal("が", TextNormalization.StripDiacritics("が"));
     }
 
+    [Theory]
+    [InlineData("ＡＢＣ", "abc")]
+    [InlineData("１２３", "123")]
+    [InlineData("＠ＨＡＮＤＬＥ", "@handle")]
+    [InlineData("ｆｕｌｌ　ｗｉｄｔｈ", "full width")]
+    [InlineData("Ｃｈａｎｎｅｌ　１２３", "channel 123")]
+    public void Full_width_ascii_forms_fold_to_their_plain_forms(string input, string expected) =>
+        Assert.Equal(expected, TextNormalization.NormalizeForSearch(input));
+
+    [Fact]
+    public void Full_width_folding_does_not_touch_kana_han_or_hangul()
+    {
+        Assert.Equal("がっこう", TextNormalization.NormalizeForSearch("がっこう"));
+        Assert.Equal("ガッコウ", TextNormalization.NormalizeForSearch("ガッコウ"));
+        Assert.Equal("한국어", TextNormalization.NormalizeForSearch("한국어"));
+        Assert.Equal("漢字", TextNormalization.NormalizeForSearch("漢字"));
+
+        // Half-width katakana are a presentation form of kana, not of ASCII, so they must not
+        // be folded into full-width kana or into Latin letters.
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("がっこう"),
+            TextNormalization.NormalizeForSearch("ｶﾞｯｺｳ"));
+        Assert.Equal("ｶﾞｯｺｳ", TextNormalization.NormalizeForSearch("ｶﾞｯｺｳ"));
+    }
+
+    [Fact]
+    public void Simplified_and_traditional_han_remain_distinct()
+    {
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("汉字"),
+            TextNormalization.NormalizeForSearch("漢字"));
+        Assert.NotEqual(
+            TextNormalization.NormalizeForSearch("频道"),
+            TextNormalization.NormalizeForSearch("頻道"));
+    }
+
+    [Theory]
+    [InlineData("Channel 123", "１２３")]
+    [InlineData("Channel １２３", "123")]
+    [InlineData("ＡＩ Weekly", "ai weekly")]
+    [InlineData("AI Weekly", "ａｉ ｗｅｅｋｌｙ")]
+    public void Channel_and_category_search_match_full_width_input(string name, string query)
+    {
+        Assert.True(ChannelSearch.Matches(new TubeNest.Models.Channel { Name = name }, query));
+        Assert.True(CategoryFilter.Matches(name, query));
+    }
+
+    [Fact]
+    public void Comparison_normalization_folds_a_full_width_handle_prefix()
+    {
+        Assert.Equal("handle", TextNormalization.NormalizeForComparison("＠ＨＡＮＤＬＥ"));
+        Assert.Equal("channel123", TextNormalization.NormalizeForComparison("ｃｈａｎｎｅｌ１２３"));
+    }
+
     [Fact]
     public void Search_and_picker_share_the_script_aware_normalization()
     {

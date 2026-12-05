@@ -21,7 +21,7 @@ public class LocalizationTests
         var codes = LoadCatalogs().Select(catalog => catalog.Info.Code).ToArray();
 
         Assert.Equal(
-            new[] { "ar", "de", "en", "es", "fr", "it", "pt-BR", "ru", "uk" },
+            new[] { "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "uk", "zh-CN" },
             codes.OrderBy(code => code, StringComparer.Ordinal));
     }
 
@@ -33,7 +33,15 @@ public class LocalizationTests
 
         foreach (var catalog in catalogs.Where(c => c.Info.Code != "en"))
         {
-            var missing = englishKeys.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
+            // Japanese, Chinese and Korean only use the CLDR "other" plural form, so the
+            // unused variants are not required. Every other key must be present.
+            var requiredCategories = LocalizationPlural.RequiredCategoriesFor(catalog.Info.Code);
+            var required = englishKeys
+                .Where(key => !LocalizationPlural.IsCountedVariant(key, out _, out var category) ||
+                              requiredCategories.Contains(category))
+                .ToArray();
+
+            var missing = required.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
             var extra = catalog.Strings.Keys.Except(englishKeys, StringComparer.Ordinal).ToArray();
 
             Assert.True(missing.Length == 0, $"{catalog.Info.Code} is missing keys: {string.Join(", ", missing)}");
@@ -47,7 +55,7 @@ public class LocalizationTests
         var service = new LocalizationService(LoadCatalogs());
 
         Assert.Equal(
-            new[] { "ar", "de", "en", "es", "fr", "it", "pt-BR", "ru", "uk" },
+            new[] { "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "uk", "zh-CN" },
             service.AvailableLanguages.Select(info => info.Code));
         Assert.Equal("Français", service.AvailableLanguages.Single(info => info.Code == "fr").NativeName);
         Assert.Equal("العربية", service.AvailableLanguages.Single(info => info.Code == "ar").NativeName);
@@ -59,6 +67,9 @@ public class LocalizationTests
             service.AvailableLanguages.Single(info => info.Code == "pt-BR").NativeName);
         Assert.Equal("Русский", service.AvailableLanguages.Single(info => info.Code == "ru").NativeName);
         Assert.Equal("Українська", service.AvailableLanguages.Single(info => info.Code == "uk").NativeName);
+        Assert.Equal("日本語", service.AvailableLanguages.Single(info => info.Code == "ja").NativeName);
+        Assert.Equal("中文（简体）", service.AvailableLanguages.Single(info => info.Code == "zh-CN").NativeName);
+        Assert.Equal("한국어", service.AvailableLanguages.Single(info => info.Code == "ko").NativeName);
     }
 
     [Fact]
@@ -139,11 +150,32 @@ public class LocalizationTests
     [InlineData("uk-UA", "uk")]
     [InlineData("en-US", "en")]
     [InlineData("fr-CA", "fr")]
+    [InlineData("zh", "zh-CN")]
+    [InlineData("zh-CN", "zh-CN")]
+    [InlineData("zh-SG", "zh-CN")]
+    [InlineData("zh-Hans", "zh-CN")]
+    [InlineData("ja-JP", "ja")]
+    [InlineData("ko-KR", "ko")]
     public void Regional_codes_resolve_to_an_available_catalog(string requested, string expected)
     {
         var service = new LocalizationService(LoadCatalogs());
 
         Assert.Equal(expected, service.ResolveLanguageCode(requested));
+    }
+
+    [Theory]
+    [InlineData("zh-TW")]
+    [InlineData("zh-HK")]
+    [InlineData("zh-MO")]
+    [InlineData("zh-Hant")]
+    [InlineData("zh-Hant-TW")]
+    public void Traditional_Chinese_falls_back_to_english_instead_of_simplified(string requested)
+    {
+        var service = new LocalizationService(LoadCatalogs());
+
+        Assert.Null(service.ResolveLanguageCode(requested));
+        Assert.Equal("All Channels", service.Get("Nav.AllChannels"));
+        Assert.Equal("en", service.CurrentLanguage);
     }
 
     [Fact]
@@ -159,6 +191,11 @@ public class LocalizationTests
         service.SetLanguage("es-MX");
 
         Assert.Equal("es", service.CurrentLanguage);
+
+        service.SetLanguage("zh");
+
+        Assert.Equal("zh-CN", service.CurrentLanguage);
+        Assert.Equal("中文（简体）", service.CurrentLanguageInfo.NativeName);
     }
 
     [Fact]
@@ -216,6 +253,9 @@ public class LocalizationTests
         Assert.Contains("TubeNest.Resources.Languages.pt-BR.json", names);
         Assert.Contains("TubeNest.Resources.Languages.ru.json", names);
         Assert.Contains("TubeNest.Resources.Languages.uk.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.ja.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.zh-CN.json", names);
+        Assert.Contains("TubeNest.Resources.Languages.ko.json", names);
     }
 
     [Fact]

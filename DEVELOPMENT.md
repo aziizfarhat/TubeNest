@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-04 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
+Last updated: 2026-12-05 · Version: 0.1.0 · **Current phase: 10 complete (publish profiles, packaging, release workflow and final documentation); release not tagged**
 
 ## Environment
 
@@ -21,17 +21,17 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1404 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1464 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1397 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1457 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These numbers were re-run on 2026-12-04 after Pass L2 (the
-six new catalogs, region resolution, plural boundaries, culture sorting, search folding,
-real-catalog layout tests and the translation-review script), on top of the L1 language pass,
-the RTL drag-and-drop coordinate fix, the sample-badge removal, the icon RTL policy and the
-blank-icon template fix described below.
+skipped in either configuration. These numbers were re-run on 2026-12-05 after Pass L3 (the
+Japanese, Simplified Chinese and Korean catalogs, CJK plural handling, live per-language font
+fallback, Skia glyph coverage, width folding, CJK sorting/layout and IME tests), on top of Pass
+L2, the L1 language pass, the RTL drag-and-drop coordinate fix, the sample-badge removal, the
+icon RTL policy and the blank-icon template fix described below.
 
 Verified manually on Windows 10/11 (win-x64): the app launches, renders the grid and list
 views in light and dark themes, and reflects navigation, counts and selection correctly.
@@ -1428,6 +1428,72 @@ Pass L1.
 - Release: **1,397 passed**, 0 failed, 0 skipped, 0 warnings. The 7-test difference is the
   Debug-only seed suite.
 - The L1.6 baseline was 1,237 Debug / 1,230 Release, so Pass L2 adds 167 tests.
+
+## Pass L3 - Japanese, Simplified Chinese and Korean (DONE)
+
+Three CJK catalogs were added on top of the L2 registry and audit infrastructure without touching
+XAML. Adding another language still means one catalog, one registry entry and the 35 built-in
+category names.
+
+- [x] **Catalogs.** `ja.json`, `zh-CN.json` and `ko.json` define 407 keys each: the English
+      set minus the ten unused non-`Other` variants of `Count.Channels` and
+      `Category.DeleteChannels`. Placeholders match exactly, values are non-empty, and the
+      35 built-in category names and 66 icon labels are translated. The catalogs are
+      machine-assisted and have **not** been reviewed by a native speaker.
+- [x] **Register.** Japanese uses polite です/ます with 「」 and full-width punctuation.
+      Simplified Chinese is concise and neutral with “ ” and full-width punctuation. Korean uses
+      polite formal 합니다/하세요체 with normal spacing. Latin brand and technical terms (TubeNest,
+      YouTube, API, JSON, ZIP, URL) stay in Latin.
+- [x] **Registry and region mapping.** Native names are `日本語`, `中文（简体）` and
+      `한국어`. `zh`, `zh-CN`, `zh-SG` and `zh-Hans` resolve to `zh-CN`; `ja-JP`
+      resolves to `ja` and `ko-KR` to `ko`. `zh-TW`, `zh-HK`, `zh-MO` and
+      `zh-Hant` deliberately resolve to no catalog and fall back to English until a real
+      Traditional Chinese catalog exists; this is documented rather than silently reusing
+      Simplified wording.
+- [x] **Plurals.** `PluralRules.Categories` samples the boundaries an integer can hit, and
+      `LocalizationPlural.RequiredCategoriesFor` drives the key-parity and plural audits.
+      Japanese, Simplified Chinese and Korean require only `other`, so the ten unused variants
+      may be absent without a false missing-key failure. Boundary and catalog tests cover
+      negatives, zero, one, small counts and a million.
+- [x] **Live font fallback.** `AppFontFallback` publishes `ContentFontFamily` with the current
+      UI font first and the language chain after it: Yu Gothic UI / Meiryo UI / Noto Sans CJK JP /
+      Hiragino Sans for Japanese, Microsoft YaHei UI / Noto Sans CJK SC / PingFang SC for
+      Simplified Chinese, and Malgun Gothic / Noto Sans CJK KR / Apple SD Gothic Neo for Korean.
+      It is initialized in the composition root and for the second-instance notice, and follows
+      `LanguageChanged`, so a saved language gets the correct chain at startup and a live switch
+      updates open windows. No font is bundled.
+- [x] **Glyph coverage and layout.** `CjkFontCoverageTests` resolves the same chain through Skia
+      on Windows and reports every code point without a glyph; it skips with an explicit
+      condition elsewhere because Linux and macOS font sets are outside the repository's
+      control. `RealLanguageLayoutTests` now covers ja/zh-CN/ko with long unbroken names and
+      asserts vertical line boxes and CJK fit/ellipsis in the shell, Settings, About and every
+      dialog at default and minimum size.
+- [x] **Search and sorting.** `TextNormalization` folds full-width ASCII letters, digits,
+      punctuation and the ideographic space to their plain forms, while preserving kana,
+      dakuten/handakuten, Hangul and the Simplified/Traditional Han distinction. Tests cover
+      full-width digits and Latin, kana, Hangul and Han across channel search, category search,
+      the picker and URL comparison. Culture-sorting tests assert only stable relative orders:
+      kana and Hangul have stable orders; kanji are not sorted by Japanese reading, and Han
+      pinyin order remains host-ICU dependent.
+- [x] **IME.** `ImeCompositionTests` sets the `TextPresenter` preedit string in the headless
+      host and proves that channel search, category search, the editor fields, the API key field
+      and the category picker neither filter nor commit nor clear composition text, and that the
+      committed characters arrive intact. A real OS input method remains a documented manual
+      check in `docs/PLATFORMS.md`.
+- [x] **Audits and tooling.** The localization audits now cover all twelve catalogs, including
+      script rules for CJK (Japanese may use kanji and kana but no Hangul; Simplified Chinese
+      must not contain kana or Hangul; Korean must not contain kana), the untranslated-English
+      allow-list, brand/format consistency, empty values and per-language plural completeness.
+      `scripts/export-translation-review.ps1` marks L2/L3 rows as machine-assisted and reports
+      the intentionally absent CJK plural variants as not applicable instead of missing.
+
+### Test totals after Pass L3
+
+- Debug: **1,464 passed**, 0 failed, 0 skipped, 0 warnings.
+- Release: **1,457 passed**, 0 failed, 0 skipped, 0 warnings. The 7-test difference remains the
+  Debug-only seed suite.
+- Pass L3 adds 60 tests over the L2 baseline (the CJK catalog audits, normalization, sorting,
+  startup, IME and glyph-coverage tests).
 
 ## Known issues and limitations
 

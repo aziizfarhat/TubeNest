@@ -97,6 +97,42 @@ public class StartupPersistenceTests
     }
 
     [AvaloniaFact]
+    public void A_saved_cjk_language_resolves_with_its_font_chain_on_startup()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+
+        using (var first = CompositionRoot.Build(options))
+        {
+            first.GetRequiredService<ISettingsService>().Update(current => current with { Language = "ja-JP" });
+            first.GetRequiredService<ISettingsService>().FlushAsync().GetAwaiter().GetResult();
+        }
+
+        using var second = CompositionRoot.Build(options);
+        var localization = second.GetRequiredService<ILocalizationService>();
+
+        Assert.Equal("ja", localization.CurrentLanguage);
+        Assert.Contains("Yu Gothic UI", LanguageRegistry.FontFallbackChainFor(localization.CurrentLanguage));
+    }
+
+    [AvaloniaFact]
+    public void A_saved_traditional_chinese_language_keeps_the_english_fallback_on_startup()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+
+        using (var first = CompositionRoot.Build(options))
+        {
+            first.GetRequiredService<ISettingsService>().Update(current => current with { Language = "zh-Hant" });
+            first.GetRequiredService<ISettingsService>().FlushAsync().GetAwaiter().GetResult();
+        }
+
+        using var second = CompositionRoot.Build(options);
+
+        Assert.Equal("en", second.GetRequiredService<ILocalizationService>().CurrentLanguage);
+    }
+
+    [AvaloniaFact]
     public void Startup_never_writes_the_development_sample_library()
     {
         using var temp = new TempDirectory();

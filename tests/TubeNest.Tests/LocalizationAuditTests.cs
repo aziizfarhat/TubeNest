@@ -104,16 +104,30 @@ public class LocalizationAuditTests
 
         foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
         {
+            var requiredCategories = LocalizationPlural.RequiredCategoriesFor(catalog.Info.Code);
+
             foreach (var entry in english.Strings)
             {
-                Assert.True(
-                    catalog.Strings.TryGetValue(entry.Key, out var translation),
-                    $"{catalog.Info.Code} is missing '{entry.Key}'.");
+                if (!catalog.Strings.TryGetValue(entry.Key, out var found))
+                {
+                    // Japanese, Chinese and Korean only define the CLDR "other" form, so an
+                    // unused variant is allowed to be absent. Any other missing key is a real
+                    // parity failure.
+                    if (LocalizationPlural.IsCountedVariant(entry.Key, out _, out var category) &&
+                        !requiredCategories.Contains(category))
+                    {
+                        continue;
+                    }
 
+                    Assert.Fail($"{catalog.Info.Code} is missing '{entry.Key}'.");
+                    continue;
+                }
+
+                var translation = found;
                 var expected = PlaceholderPattern.Matches(entry.Value)
                     .Select(match => match.Value)
                     .ToArray();
-                var actual = PlaceholderPattern.Matches(translation!)
+                var actual = PlaceholderPattern.Matches(translation)
                     .Select(match => match.Value)
                     .ToArray();
 
@@ -290,7 +304,13 @@ public class LocalizationAuditTests
 
         foreach (var catalog in catalogs.Where(item => item.Info.Code != "en"))
         {
-            var missing = english.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
+            var requiredCategories = LocalizationPlural.RequiredCategoriesFor(catalog.Info.Code);
+            var required = english
+                .Where(key => !LocalizationPlural.IsCountedVariant(key, out _, out var category) ||
+                              requiredCategories.Contains(category))
+                .ToHashSet(StringComparer.Ordinal);
+
+            var missing = required.Except(catalog.Strings.Keys, StringComparer.Ordinal).ToArray();
             var extra = catalog.Strings.Keys.Except(english, StringComparer.Ordinal).ToArray();
 
             Assert.True(missing.Length == 0, $"{catalog.Info.Code} is missing: {string.Join(", ", missing)}");
@@ -313,19 +333,55 @@ public class LocalizationAuditTests
     }
 
     [Fact]
-    public void Every_counted_base_has_all_six_plural_variants_in_every_catalog()
+    public void Every_counted_base_has_every_plural_variant_its_language_can_select()
     {
         foreach (var catalog in LoadCatalogs())
         {
+            var requiredCategories = LocalizationPlural.RequiredCategoriesFor(catalog.Info.Code);
+
             foreach (var keyBase in LocalizationPlural.CountedKeys)
             {
-                foreach (var category in LocalizationPlural.Categories)
+                foreach (var category in requiredCategories)
                 {
                     var key = keyBase + "." + LocalizationPlural.Suffix(category);
                     Assert.True(
                         catalog.Strings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value),
                         $"{catalog.Info.Code} is missing '{key}'.");
                 }
+            }
+        }
+    }
+
+    [Fact]
+    public void Japanese_Chinese_and_Korean_define_only_the_other_plural_variant()
+    {
+        var catalogs = LoadCatalogs();
+
+        foreach (var code in new[] { "ja", "zh-CN", "ko" })
+        {
+            var catalog = catalogs.Single(item => item.Info.Code == code);
+
+            foreach (var keyBase in LocalizationPlural.CountedKeys)
+            {
+                var variants = catalog.Strings.Keys
+                    .Where(key =>
+                        LocalizationPlural.IsCountedVariant(key, out var variantBase, out _) &&
+                        variantBase == keyBase)
+                    .ToArray();
+
+                Assert.Equal(new[] { keyBase + ".Other" }, variants);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cjk_plural_rules_select_other_at_every_boundary()
+    {
+        foreach (var language in new[] { "ja", "zh-CN", "ko" })
+        {
+            foreach (var count in new[] { int.MinValue, -1, 0, 1, 2, 3, 5, 11, 21, 100, 1_000_000 })
+            {
+                Assert.Equal(PluralCategory.Other, LocalizationPlural.Select(language, count));
             }
         }
     }
@@ -359,6 +415,15 @@ public class LocalizationAuditTests
 
                     if (scripts.Length > 1)
                     {
+                        // Latin technical terms embedded in CJK text (ID, URL, API, v3,
+                        // RRGGBB…) are normal CJK typography and are covered by the brand and
+                        // untranslated-value audits. The mixed-word rule still catches Latin
+                        // inside Cyrillic or Arabic, and CJK next to those scripts.
+                        if (scripts.All(script => script is "Latin" or "Cjk"))
+                        {
+                            continue;
+                        }
+
                         offenders.Add(
                             $"{catalog.Info.Code} -> {key}: \"{match.Value}\" mixes {string.Join("+", scripts)}");
                     }
@@ -445,8 +510,74 @@ public class LocalizationAuditTests
             >= '\u0600' and <= '\u06FF' => "Arabic",
             >= '\u0750' and <= '\u077F' => "Arabic",
             >= '\u08A0' and <= '\u08FF' => "Arabic",
+
+            // Han, kana and Hangul are reported as one CJK group for the generic
+            // mixed-word audit. Japanese legitimately writes kanji and kana together,
+            // and Korean can use hanja, so treating them as separate scripts would
+            // create false positives. The per-language test below still forbids the
+            // scripts that do not belong to each CJK catalog.
+            >= '\u3040' and <= '\u30FF' => "Cjk",
+            >= '\u3400' and <= '\u4DBF' => "Cjk",
+            >= '\u4E00' and <= '\u9FFF' => "Cjk",
+            >= '\uAC00' and <= '\uD7AF' => "Cjk",
+            >= '\u1100' and <= '\u11FF' => "Cjk",
             _ => null,
         };
+
+    [Fact]
+    public void Cjk_catalogs_use_their_own_scripts_and_no_foreign_kana_or_hangul()
+    {
+        foreach (var catalog in LoadCatalogs().Where(item => item.Info.Code is "ja" or "zh-CN" or "ko"))
+        {
+            foreach (var (key, value) in catalog.Strings)
+            {
+                var hasKana = value.Any(IsKana);
+                var hasHangul = value.Any(IsHangul);
+
+                if (catalog.Info.Code == "ja")
+                {
+                    Assert.False(hasHangul, $"ja -> {key}: Korean Hangul in a Japanese value.");
+                }
+                else if (catalog.Info.Code == "zh-CN")
+                {
+                    Assert.False(hasKana, $"zh-CN -> {key}: kana in a Simplified Chinese value.");
+                    Assert.False(hasHangul, $"zh-CN -> {key}: Hangul in a Simplified Chinese value.");
+                }
+                else
+                {
+                    Assert.False(hasKana, $"ko -> {key}: kana in a Korean value.");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Cjk_catalogs_are_not_mostly_latin_copies()
+    {
+        foreach (var catalog in LoadCatalogs().Where(item => item.Info.Code is "ja" or "zh-CN" or "ko"))
+        {
+            var values = catalog.Strings.Values.ToArray();
+            var localized = catalog.Info.Code switch
+            {
+                "ja" => values.Count(value => value.Any(character => IsKana(character) || IsHan(character))),
+                "zh-CN" => values.Count(value => value.Any(IsHan)),
+                _ => values.Count(value => value.Any(IsHangul)),
+            };
+
+            Assert.True(
+                localized >= values.Length * 9 / 10,
+                $"{catalog.Info.Code} has only {localized}/{values.Length} values containing its own script.");
+        }
+    }
+
+    private static bool IsKana(char character) =>
+        character is >= '\u3040' and <= '\u30FF';
+
+    private static bool IsHan(char character) =>
+        character is >= '\u3400' and <= '\u4DBF' or >= '\u4E00' and <= '\u9FFF';
+
+    private static bool IsHangul(char character) =>
+        character is >= '\uAC00' and <= '\uD7AF' or >= '\u1100' and <= '\u11FF';
 
     [Fact]
     public void Only_allow_listed_values_are_left_untranslated()

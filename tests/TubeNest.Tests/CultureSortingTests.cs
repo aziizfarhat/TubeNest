@@ -91,6 +91,53 @@ public class CultureSortingTests
     }
 
     [Fact]
+    public void Japanese_sorts_kana_in_script_order_but_does_not_claim_kanji_reading_order()
+    {
+        var hiragana = Sorted("ja", "うみ", "あさ", "いぬ");
+        var katakana = Sorted("ja", "ウミ", "アサ", "イヌ");
+
+        // Kana have a stable collation order. Kanji are sorted by the host's collation data,
+        // not by their Japanese reading, so only determinism is asserted for them below.
+        Assert.Equal(new[] { "あさ", "いぬ", "うみ" }, hiragana);
+        Assert.Equal(new[] { "アサ", "イヌ", "ウミ" }, katakana);
+
+        var mixed = new[] { "漫画", "漢字", "あさ", "カナ" };
+        var first = Sorted("ja", mixed);
+        var second = Sorted("ja", mixed);
+
+        Assert.Equal(first, second);
+        Assert.Equal(mixed.OrderBy(value => value, StringComparer.Ordinal), first.OrderBy(value => value, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Korean_sorts_hangul_syllables_in_their_stable_order()
+    {
+        var sorted = Sorted("ko", "다", "가", "나", "A", "B");
+
+        // Hangul syllable order is stable, but ICU places Hangul before Latin in Korean.
+        // Assert the relative order inside each script rather than a cross-script position.
+        Assert.True(Array.IndexOf(sorted, "가") < Array.IndexOf(sorted, "나"));
+        Assert.True(Array.IndexOf(sorted, "나") < Array.IndexOf(sorted, "다"));
+        Assert.True(Array.IndexOf(sorted, "A") < Array.IndexOf(sorted, "B"));
+    }
+
+    [Fact]
+    public void Simplified_Chinese_sorts_latin_stably_and_han_deterministically()
+    {
+        var latin = Sorted("zh-CN", "C", "A", "B");
+        Assert.Equal(new[] { "A", "B", "C" }, latin);
+
+        // Pinyin order for Han characters depends on the host's ICU collation data. The test
+        // therefore asserts a deterministic full order rather than a specific linguistic one.
+        var han = new[] { "上海", "北京", "广州", "深圳" };
+        var first = Sorted("zh-CN", han);
+        var second = Sorted("zh-CN", han);
+
+        Assert.Equal(first, second);
+        Assert.Equal(han.OrderBy(value => value, StringComparer.Ordinal), first.OrderBy(value => value, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Descending_reverses_the_culture_aware_order()
     {
         var ascending = Sorted("de", "Zebra", "Äpfel", "Ohr");

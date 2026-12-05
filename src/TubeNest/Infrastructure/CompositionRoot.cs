@@ -52,6 +52,7 @@ public static class CompositionRoot
         var localization = provider.GetRequiredService<ILocalizationService>();
         LocalizationHost.Initialize(localization);
         AppDirection.Initialize(localization);
+        AppFontFallback.Initialize(localization);
 
         ApplyStartupSettings(
             provider.GetRequiredService<ISettingsService>().Current,

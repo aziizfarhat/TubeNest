@@ -92,6 +92,11 @@ function Get-TranslationContext([string]$key) {
     return 'General UI text'
 }
 
+# Japanese, Simplified Chinese and Korean only select the CLDR "other" category for an
+# integer count, so their catalogs intentionally omit the unused variants. Report those rows as
+# not applicable instead of missing.
+$otherOnlyLanguages = @('ja', 'zh-CN', 'ko')
+
 $written = @()
 foreach ($file in $files) {
     $catalog = Get-Content -Raw -LiteralPath $file.FullName | ConvertFrom-Json
@@ -100,7 +105,13 @@ foreach ($file in $files) {
         $key = $property.Name
         $translation = $catalog.strings.PSObject.Properties[$key].Value
 
-        $status = if ([string]::IsNullOrWhiteSpace($translation)) {
+        $isUnusedPluralVariant = $otherOnlyLanguages -contains $code -and
+            $key -match '^(Count\.Channels|Category\.DeleteChannels)\.(Zero|One|Two|Few|Many)$'
+
+        $status = if ($isUnusedPluralVariant) {
+            'Not applicable - this language only uses the CLDR other form'
+        }
+        elseif ([string]::IsNullOrWhiteSpace($translation)) {
             'Missing - translate before review'
         }
         elseif ($translation -eq $property.Value) {
@@ -127,6 +138,7 @@ foreach ($file in $files) {
 
 Write-Host ''
 Write-Host 'Review notes:'
-Write-Host '  - The new pass L2 catalogs are machine-assisted and have not been reviewed by a native speaker.'
+Write-Host '  - The pass L2 and L3 catalogs are machine-assisted and have not been reviewed by a native speaker.'
+Write-Host '  - Japanese uses polite です/ます, Simplified Chinese is concise and neutral, Korean uses polite 합니다/하세요체.'
 Write-Host '  - Correct the JSON catalog, then run the Debug test suite and this script again.'
 Write-Host ("  - Output folder (git-ignored): {0}" -f (Resolve-Path -LiteralPath $OutputDirectory))
