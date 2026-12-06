@@ -76,11 +76,11 @@ out of Release. No test is skipped in either configuration.
 
 | Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.2.1-win-x64.zip` | 47.9 MiB | `cf319da77b478c5c00c0da7fa14f64a13542da8c7883747a13d687d05ab43d43` |
-| `TubeNest-0.2.1-linux-x64.tar.gz` | 46.1 MiB | `e7b4a3db670c382015eaeed948c30c8bb6b32bc8afffbd703d748f8a451fbb35` |
-| `TubeNest-0.2.1-osx-x64.zip` | 47.7 MiB | `38de8dddc62c8e40f0e7e8c96e7f02343198c49854b38f2b2f657b9a53d161df` |
-| `TubeNest-0.2.1-osx-arm64.zip` | 45.6 MiB | `83bb0e38a2a221028ac9dab76d891bb550d8fcc09a405735dbd46821bec26aa4` |
-| `TubeNest-0.2.1-win-x64-setup.exe` | 36.3 MiB | `a146a4c89607082052bfd840807d55eb3ae260b4b04d797878aee6e7157ce4d1` |
+| `TubeNest-0.2.1-win-x64.zip` | 47.9 MiB | `57c5db4c334aa4ee9ad0bd5c298da157714e4d067a065d963b580f17ab6d15a4` |
+| `TubeNest-0.2.1-linux-x64.tar.gz` | 46.1 MiB | `79f035402154bee51d6d4e304fc67c62b00fdc552e607e7f31e8f65ecac0d8e5` |
+| `TubeNest-0.2.1-osx-x64.zip` | 47.7 MiB | `f4d8cccf698c1f5681e88d18fe5a2b6d8baab59b8bc7faa671d34163aae52389` |
+| `TubeNest-0.2.1-osx-arm64.zip` | 45.6 MiB | `43f6f9e439cf1c529bb37b98b34487e2d295c97eca8b3f0599ff50b682ba16b2` |
+| `TubeNest-0.2.1-win-x64-setup.exe` | 36.3 MiB | `30ba65290baec5ac91c23a1010ec5b2f8040d50a703e3fad01619489c26a06ec` |
 
 `artifacts/releases/SHA256SUMS` contains the same five hashes. The archives are git-ignored and
 were not committed. `artifacts/releases` contains only the `0.2.1` set; the earlier `0.2.0`
