@@ -13,6 +13,8 @@ internal sealed class FakeSettingsStore : ISettingsStore
 
     public Func<AppSettings, Task>? SaveOverride { get; set; }
 
+    public StoreLoadStatus LastLoadStatus { get; set; } = StoreLoadStatus.Unknown;
+
     public int SaveCount
     {
         get
@@ -61,7 +63,7 @@ internal sealed class FakeChannelStore : IChannelStore
 
     public Func<IReadOnlyList<Channel>, Task>? SaveOverride { get; set; }
 
-    public ChannelStoreLoadStatus LastLoadStatus { get; set; } = ChannelStoreLoadStatus.Unknown;
+    public StoreLoadStatus LastLoadStatus { get; set; } = StoreLoadStatus.Unknown;
 
     public int SaveCount
     {
@@ -111,6 +113,8 @@ internal sealed class FakeCategoryStore : ICategoryStore
     public CategoryDocument? LoadResult { get; set; }
 
     public Func<CategoryDocument, Task>? SaveOverride { get; set; }
+
+    public StoreLoadStatus LastLoadStatus { get; set; } = StoreLoadStatus.Unknown;
 
     public int SaveCount
     {

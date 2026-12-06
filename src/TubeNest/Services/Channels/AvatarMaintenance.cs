@@ -11,8 +11,8 @@ namespace TubeNest.Services.Channels;
 public static class AvatarMaintenance
 {
     /// <summary>True only when the channel file was absent or read normally.</summary>
-    public static bool CanSweepAfterLoad(ChannelStoreLoadStatus status) =>
-        status is ChannelStoreLoadStatus.Missing or ChannelStoreLoadStatus.Loaded;
+    public static bool CanSweepAfterLoad(StoreLoadStatus status) =>
+        status is StoreLoadStatus.Missing or StoreLoadStatus.Loaded;
 
     /// <summary>Startup sweep, skipped when the load was unsafe or sample channels are loaded.</summary>
     public static AvatarSweepResult SweepAtStartup(

@@ -8,6 +8,41 @@ TubeNest has not published a tagged GitHub release yet. The version in
 `Directory.Build.props` is the single source for the application, the Windows manifest,
 the About window, the installer metadata and the archive names.
 
+## [Unreleased]
+
+### Added
+
+- Explicit load health for every persisted document. `channels.json` or `categories.json`
+  that exists but cannot be read now blocks the main window with a localized recovery screen
+  (Retry, Open data folder, Quit) instead of silently starting empty. Nothing is overwritten
+  before a successful retry, and a best-effort `.bak` copy is kept beside an unreadable file.
+- Up to three bounded read retries with a short delay, so a transient lock no longer looks like
+  a corrupt file.
+- A persistent "Changes are not saved" banner with a Retry action, and a close warning offering
+  Retry or Quit anyway. Library, category and settings writes share the same observable state.
+- A shared `SerializedSaveQueue<T>` with ordered and coalescing modes, `LastError`,
+  `HasUnsavedChanges`, state notifications and shutdown flushing.
+- `FireAndForget` logs an unexpected background exception to `tubenest.log` and shows a
+  localized error notification instead of leaving an unobserved task.
+
+### Changed
+
+- Failed channel and category loads never activate persistence; settings and credentials fall
+  back to defaults in memory with a non-blocking notice and never overwrite the unreadable file.
+- A recovered or failed load never falls back to Debug sample data.
+- Channel writes now report `SaveFailed` and keep the change in memory for retry. An old avatar
+  is only deleted after the new state reached the disk.
+- Each queued channel save captures a deep copy on the UI thread, so a later edit cannot change
+  what an earlier write stores.
+- JSON stores and the ZIP exporter call `Flush(flushToDisk: true)` before the replacing move,
+  so a power loss cannot publish a truncated file.
+- The twelve catalogs add the storage recovery, unsaved-changes and notification strings.
+
+### Fixed
+
+- Silent data loss when a load or save failed: unreadable files are preserved, failures stay
+  observable, and no empty library replaces a file that was not actually read.
+
 ## [0.2.0] - 2026-12-05
 
 The first version that ships the complete twelve-language interface. No new product

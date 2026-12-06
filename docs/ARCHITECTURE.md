@@ -102,7 +102,8 @@ other data catalog).
   so bulk loads do not produce N notifications. Its content comes from `channels.json` at
   startup; the observable surface stays the same for the view models.
 - `ChannelLibraryFactory` applies one order: stored channels, then (Debug builds only) the
-  sample library when no file exists, then an empty library. An existing empty file is respected.
+  sample library when no file exists, then an empty library. An existing empty file is respected;
+  a recovered or failed load never falls back to sample data.
 - `MainWindowViewModel` projects the library into **one** `ChannelViewModel` per channel. Both
   the grid and the list bind to the same `VisibleChannels` collection, so selection and filtering
   cannot diverge between presentations. View mode only toggles which presentation is visible.
@@ -162,8 +163,10 @@ other data catalog).
   channel. `Channel.DisplayName` falls back user name → metadata name → handle → URL.
 - **One mutation path.** `ChannelManager` validates the draft, checks duplicates and categories,
   imports an optional avatar, mutates the library and queues the save. Create and delete await the
-  write; favorite and category changes queue a snapshot. Failures return a typed
-  `ChannelValidationError` mapped to a localized message by the dialog.
+  write; favorite and category changes queue a snapshot. A failed write returns
+  `ChannelValidationError.SaveFailed`, keeps the change in memory for the retry banner and leaves
+  the previous avatar on disk. Every other failure also returns a typed `ChannelValidationError`
+  mapped to a localized message by the dialog.
 - **Avatars are untrusted input.** `AvatarCache` validates magic bytes (PNG, JPEG, GIF, BMP, WebP),
   enforces a 5 MB limit, copies to `avatars/<32-hex-guid>.<detected-ext>` and stores the path
   relative to the data folder. `Resolve` and `Delete` reject rooted, nested, traversal and
@@ -182,26 +185,50 @@ other data catalog).
   per-user data folder resolved by `AppDataPaths` (Release: `TubeNest`; Debug: `TubeNest-Dev`).
   User-chosen avatars are copied into `avatars/` in the same folder; `channels.json` stores only
   the relative path.
-- **Schema.** Every document has a `schemaVersion`. The current version is 1; version 0 is treated
-  as 1 because there are no migrations yet. A newer version is copied to a `.bak` file and never
-  interpreted as current data.
-- **Safe writes.** `JsonFileStore<T>` serializes to a temporary file in the target folder, flushes,
-  then replaces the target with `File.Move(..., overwrite: true)`. A per-path semaphore serializes
-  writes from any store instance in the process. Files are UTF-8 without a BOM, with readable
-  non-ASCII text.
+- **Schema.** Every document has a `schemaVersion`. Channels are at version 2 (version 1 had no
+  guaranteed unique global rank); settings, categories and secrets are at version 1, and version 0
+  is treated as 1 because there are no migrations yet. A newer version is copied to a `.bak` file
+  and never interpreted as current data.
+- **Safe writes.** `JsonFileStore<T>` serializes to a temporary file in the target folder, flushes
+  the stream with `Flush(flushToDisk: true)`, then replaces the target with
+  `File.Move(..., overwrite: true)`. `LibraryArchiveExporter` does the same for its ZIP before the
+  move. A per-path semaphore serializes writes from any store instance in the process. Files are
+  UTF-8 without a BOM, with readable non-ASCII text.
+- **Load health.** Every store exposes `LastLoadStatus`: `Missing` (fresh profile), `Loaded`,
+  `Recovered` (a file existed but was repaired or reset), or `Failed` (the file exists but could
+  not be read at all). Reads retry a transient I/O failure three times with a short delay. On an
+  unrecoverable read the original file is copied beside itself, best effort, and is never
+  overwritten by defaults or sample data.
 - **Recovery.** Unreadable or empty files are copied to `<name>.<reason>-<timestamp>-<guid>.bak`
   before falling back. Settings are sanitized per field; channel entries are repaired individually
   (blank or duplicate IDs, whitespace, missing URLs that can be rebuilt). One broken entry never
   discards a valid library.
-- **Autosave.** `SettingsService` keeps the immutable `AppSettings` in memory and chains writes
-  on a background queue; `ChannelLibraryPersistence` does the same for the library, capturing a
-  snapshot per change. `FlushAsync` is awaited at shutdown. Neither service writes on construction
-  or on the startup load.
+- **Blocking startup recovery.** If `channels.json` or `categories.json` is `Failed`, the
+  composition root records it in `StartupLoadReport`, does not activate channel persistence and
+  the application shows `StorageRecoveryWindow` instead of the shell. Retry rebuilds the
+  composition root and only opens the main window after both loads succeed; Open data folder and
+  Quit are the other actions. Nothing is written before a successful retry.
+- **Non-blocking load notices.** A failed or recovered settings or credentials file uses safe
+  defaults in memory, refuses to overwrite the original file, and shows a localized notice. A
+  recovered channels or categories file also shows a notice, but the shell stays usable.
+- **Shared save queue.** `SerializedSaveQueue<T>` runs writes one at a time in order, records the
+  last failure, exposes `HasUnsavedChanges`, raises a state event and supports a shutdown flush.
+  Channel, category and settings services all use it. A save failure never throws into the UI
+  thread; the shell shows a persistent "Changes are not saved" banner with Retry, and closing the
+  window offers Retry or Quit anyway.
+- **Snapshots.** Each channel save captures a deep `ChannelDocument` copy on the UI thread before
+  it is queued, so a later edit cannot change what an earlier write stores. Category writes build
+  their document the same way.
 - **Activation.** The composition root loads settings, applies language and theme, then activates
   channel persistence. This ordering is what guarantees that merely opening the app never
-  rewrites the library (in particular, never writes the Debug sample data).
+  rewrites the library (in particular, never writes the Debug sample data). A blocked load skips
+  activation entirely.
 - **Secrets.** `secrets.json` is separate by design so the YouTube API key can never leak into
-  exported preferences. Nothing consumes it yet; the API settings UI arrives later.
+  exported preferences. The YouTube service reads it lazily for each request; the key is never
+  logged or copied into settings.
+- **Fire-and-forget.** `FireAndForget.Run` observes background work started from a synchronous UI
+  path, logs an unexpected exception with `AppLog` (never the library, settings or secrets) and
+  raises a localized error notification instead of leaving an unobserved task.
 
 ## Testing strategy
 

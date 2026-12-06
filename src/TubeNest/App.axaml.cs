@@ -38,16 +38,118 @@ public partial class App : Application
             }
 
             Dispatcher.UIThread.UnhandledException += OnDispatcherUnhandledException;
+            desktop.Exit += OnExit;
 
             _services = CompositionRoot.Build();
-            AppLog.Initialize(
-                _services.GetRequiredService<PersistencePaths>().DataDirectory,
-                echoToStderr: IsDebugBuild);
-            desktop.MainWindow = _services.GetRequiredService<MainWindow>();
-            desktop.Exit += OnExit;
+            InitializeLogging(_services);
+
+            var report = _services.GetRequiredService<StartupLoadReport>();
+            if (report.IsBlocked)
+            {
+                ShowStorageRecovery(desktop, report);
+            }
+            else
+            {
+                desktop.MainWindow = _services.GetRequiredService<MainWindow>();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Points the diagnostic log at the active profile. Called again after a successful recovery
+    /// rebuild, so late failures still land in the current data folder.
+    /// </summary>
+    private static void InitializeLogging(IServiceProvider services) =>
+        AppLog.Initialize(
+            services.GetRequiredService<PersistencePaths>().DataDirectory,
+            echoToStderr: IsDebugBuild);
+
+    /// <summary>
+    /// Shows the blocking recovery screen instead of the main window. Nothing was written to the
+    /// unreadable files; the user can retry the load, open the folder or quit.
+    /// </summary>
+    private void ShowStorageRecovery(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        StartupLoadReport report)
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        var localization = _services.GetRequiredService<ILocalizationService>();
+        var dataDirectory = _services.GetRequiredService<PersistencePaths>().DataDirectory;
+        var viewModel = new StorageRecoveryViewModel(localization, report, dataDirectory);
+        var window = new StorageRecoveryWindow(viewModel);
+
+        viewModel.RetryRequested += OnRecoveryRetry;
+        viewModel.QuitRequested += (_, _) => desktop.Shutdown();
+
+        desktop.MainWindow = window;
+        window.Show();
+    }
+
+    /// <summary>
+    /// Rebuilds the whole composition root so every file is read again. The main window is only
+    /// created and persistence only activated when both channel and category loads succeeded.
+    /// </summary>
+    private void OnRecoveryRetry(object? sender, EventArgs e)
+    {
+        if (sender is not StorageRecoveryViewModel viewModel || _services is null)
+        {
+            return;
+        }
+
+        viewModel.IsRetrying = true;
+        try
+        {
+            ServiceProvider rebuilt;
+            try
+            {
+                // File reads and UI resource setup both happen on the UI thread; this is a
+                // one-off startup action and keeping it here avoids cross-thread Avalonia access.
+                rebuilt = CompositionRoot.Build();
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("storage-recovery", exception);
+                viewModel.ShowStillUnreadable();
+                return;
+            }
+
+            var report = rebuilt.GetRequiredService<StartupLoadReport>();
+            if (report.IsBlocked)
+            {
+                rebuilt.Dispose();
+                viewModel.ShowStillUnreadable();
+                return;
+            }
+
+            var previous = _services;
+            _services = rebuilt;
+            InitializeLogging(rebuilt);
+            previous.Dispose();
+
+            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+            var mainWindow = rebuilt.GetRequiredService<MainWindow>();
+            if (desktop is not null)
+            {
+                desktop.MainWindow = mainWindow;
+                mainWindow.Show();
+            }
+
+            foreach (var window in desktop?.Windows.OfType<StorageRecoveryWindow>().ToList()
+                                 ?? new List<StorageRecoveryWindow>())
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            viewModel.IsRetrying = false;
+        }
     }
 
     private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)

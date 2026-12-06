@@ -9,4 +9,7 @@ public interface ISettingsStore
     AppSettings Load();
 
     Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default);
+
+    /// <summary>How the most recent <see cref="Load"/> ended.</summary>
+    StoreLoadStatus LastLoadStatus => StoreLoadStatus.Unknown;
 }

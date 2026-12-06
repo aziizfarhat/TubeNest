@@ -1,5 +1,4 @@
 using System.Collections.Specialized;
-using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Services.Channels;
 
@@ -12,38 +11,47 @@ namespace TubeNest.Persistence;
 /// Create and <see cref="Activate"/> this after the startup load. Development sample data is
 /// in-memory only: it is written to disk as soon as the user actually changes the library,
 /// and even then it goes to the development data folder (see <see cref="AppDataPaths"/>).
+/// A store whose load failed never activates, so its file cannot be overwritten.
 /// </remarks>
 public sealed class ChannelLibraryPersistence : IDisposable
 {
     private readonly ChannelLibrary _library;
     private readonly IChannelStore _store;
+    private readonly SerializedSaveQueue<ChannelDocument> _queue;
     private readonly object _gate = new();
-
-    private Task _pending = Task.CompletedTask;
-    private Exception? _lastError;
     private bool _active;
 
     public ChannelLibraryPersistence(ChannelLibrary library, IChannelStore store)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _queue = new SerializedSaveQueue<ChannelDocument>(
+            (document, _) => _store.SaveAsync(document.Channels),
+            "channel-save");
+        _queue.StateChanged += (_, _) => SaveStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The last write failure, or <c>null</c>. Saves never throw on the caller's thread.</summary>
-    public Exception? LastError
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _lastError;
-            }
-        }
-    }
+    public Exception? LastError => _queue.LastError;
+
+    /// <summary>True when a snapshot has not reached the disk (including after a failed write).</summary>
+    public bool HasUnsavedChanges => _queue.HasUnsavedChanges;
+
+    /// <summary>True when the startup load failed and writes must stay disabled.</summary>
+    public bool IsWriteBlocked => _store.LastLoadStatus == StoreLoadStatus.Failed;
+
+    /// <summary>Raised when a snapshot is queued, succeeds or fails. May be on a worker thread.</summary>
+    public event EventHandler? SaveStateChanged;
 
     /// <summary>Starts observing the library. Calling this more than once has no effect.</summary>
+    /// <remarks>A failed load refuses to activate so the unreadable file is never overwritten.</remarks>
     public void Activate()
     {
+        if (IsWriteBlocked)
+        {
+            return;
+        }
+
         lock (_gate)
         {
             if (_active)
@@ -74,16 +82,8 @@ public sealed class ChannelLibraryPersistence : IDisposable
     }
 
     /// <summary>Waits until every queued write has completed.</summary>
-    public async Task FlushAsync(CancellationToken cancellationToken = default)
-    {
-        Task pending;
-        lock (_gate)
-        {
-            pending = _pending;
-        }
-
-        await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
-    }
+    public Task FlushAsync(CancellationToken cancellationToken = default) =>
+        _queue.FlushAsync(cancellationToken);
 
     /// <summary>
     /// Queues a save of the current channel set even though no collection change occurred.
@@ -92,22 +92,18 @@ public sealed class ChannelLibraryPersistence : IDisposable
     /// <returns>The queued write, which completes when that snapshot reaches the disk.</returns>
     public Task SaveSnapshotAsync(CancellationToken cancellationToken = default)
     {
-        Task pending;
-        lock (_gate)
+        if (IsWriteBlocked)
         {
-            // Snapshot now so later UI changes cannot alter what this queued write stores.
-            IReadOnlyList<Channel> snapshot = _library.ToList();
-            _pending = _pending.ContinueWith(
-                _ => SaveCoreAsync(snapshot),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default).Unwrap();
-
-            pending = _pending;
+            return Task.CompletedTask;
         }
 
-        return pending.WaitAsync(cancellationToken);
+        var snapshot = ChannelDocument.Capture(_library);
+        return _queue.EnqueueAsync(snapshot, cancellationToken);
     }
+
+    /// <summary>Queues the latest full library again after a failed write.</summary>
+    public Task RetryAsync(CancellationToken cancellationToken = default) =>
+        SaveSnapshotAsync(cancellationToken);
 
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -118,36 +114,9 @@ public sealed class ChannelLibraryPersistence : IDisposable
                 return;
             }
 
-            // Snapshot now: later UI changes must not alter what this queued write stores.
-            IReadOnlyList<Channel> snapshot = _library.ToList();
-            _pending = _pending.ContinueWith(
-                _ => SaveCoreAsync(snapshot),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default).Unwrap();
-        }
-    }
-
-    private async Task SaveCoreAsync(IReadOnlyList<Channel> channels)
-    {
-        Exception? error = null;
-        try
-        {
-            await _store.SaveAsync(channels).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            error = exception;
-        }
-
-        lock (_gate)
-        {
-            _lastError = error;
-        }
-
-        if (error is not null)
-        {
-            AppLog.SaveFailed("channel-save", error);
+            // Capture a deep copy now: later UI changes must not alter what this write stores.
+            var snapshot = ChannelDocument.Capture(_library);
+            _ = _queue.EnqueueAsync(snapshot);
         }
     }
 }

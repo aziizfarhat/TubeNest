@@ -17,11 +17,14 @@ public sealed class SettingsStore : ISettingsStore
     /// <summary>Path of the underlying JSON file, exposed for diagnostics and tests.</summary>
     public string Path => _file.Path;
 
+    public StoreLoadStatus LastLoadStatus { get; private set; } = StoreLoadStatus.Unknown;
+
     public AppSettings Load()
     {
         var document = _file.Load();
         if (document is null)
         {
+            LastLoadStatus = _file.LastLoadStatus;
             return new AppSettings();
         }
 
@@ -30,16 +33,24 @@ public sealed class SettingsStore : ISettingsStore
             // A newer build wrote this file. Keep a copy and fall back to defaults rather
             // than silently discarding fields the current version does not understand.
             _file.Backup("newer-schema");
+            LastLoadStatus = StoreLoadStatus.Recovered;
             return new AppSettings();
         }
 
         // Version 0 (or a missing value) is treated as version 1: there are no migrations yet.
+        LastLoadStatus = StoreLoadStatus.Loaded;
         return document.ToSettings();
     }
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        if (LastLoadStatus == StoreLoadStatus.Failed)
+        {
+            throw new StoreUnavailableException(Path);
+        }
+
         return _file.SaveAsync(SettingsDocument.From(settings), cancellationToken);
     }
 }

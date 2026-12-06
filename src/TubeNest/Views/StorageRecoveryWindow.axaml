@@ -1,0 +1,86 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TubeNest.ViewModels"
+        xmlns:loc="using:TubeNest.Helpers"
+        xmlns:controls="using:TubeNest.Controls"
+        x:Class="TubeNest.Views.StorageRecoveryWindow"
+        x:DataType="vm:StorageRecoveryViewModel"
+        Icon="/Assets/logo.png"
+        Classes="dialog"
+        Title="{Binding Title}"
+        Width="620"
+        Height="430"
+        CanResize="False"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid Margin="30" RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+        <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <controls:AppIcon Width="18"
+                                  Height="18"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource WarningBrush}"
+                                  IconKey="warning" />
+                <TextBlock Classes="h1"
+                           VerticalAlignment="Center"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{Binding Title}" />
+            </StackPanel>
+            <TextBlock Classes="body"
+                       TextTrimming="None"
+                       TextWrapping="Wrap"
+                       Text="{Binding Body}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="6" Margin="0,22,0,0">
+            <TextBlock Classes="h2" Text="{Binding DataFolderLabel}" />
+            <Border Background="{DynamicResource SurfaceAltBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusSm}"
+                    Padding="12,9">
+                <TextBlock Classes="caption"
+                           TextTrimming="None"
+                           TextWrapping="Wrap"
+                           Text="{Binding DataDirectory}" />
+            </Border>
+        </StackPanel>
+
+        <TextBlock Grid.Row="2"
+                   Classes="error"
+                   Margin="0,14,0,0"
+                   IsVisible="{Binding HasStatus}"
+                   AutomationProperties.LiveSetting="Assertive"
+                   AutomationProperties.Name="{Binding Status}"
+                   Text="{Binding Status}" />
+
+        <StackPanel Grid.Row="4"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,18,0,0">
+            <Button x:Name="QuitButton"
+                    Classes="secondary"
+                    Content="{Binding QuitLabel}"
+                    Click="OnQuitClick"
+                    AutomationProperties.Name="{Binding QuitLabel}" />
+            <Button x:Name="OpenFolderButton"
+                    Classes="secondary"
+                    Content="{Binding OpenFolderLabel}"
+                    Click="OnOpenFolderClick"
+                    AutomationProperties.Name="{Binding OpenFolderLabel}" />
+            <Button x:Name="RetryButton"
+                    Classes="primary"
+                    Content="{Binding RetryLabel}"
+                    IsDefault="True"
+                    IsEnabled="{Binding !IsRetrying}"
+                    Click="OnRetryClick"
+                    AutomationProperties.Name="{Binding RetryLabel}" />
+        </StackPanel>
+
+    </Grid>
+
+</Window>

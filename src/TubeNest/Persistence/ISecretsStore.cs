@@ -9,4 +9,7 @@ public interface ISecretsStore
     AppSecrets Load();
 
     Task SaveAsync(AppSecrets secrets, CancellationToken cancellationToken = default);
+
+    /// <summary>How the most recent <see cref="Load"/> ended.</summary>
+    StoreLoadStatus LastLoadStatus => StoreLoadStatus.Unknown;
 }

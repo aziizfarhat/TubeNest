@@ -28,6 +28,60 @@ public sealed class ChannelDocument
     }
 
     /// <summary>
+    /// Captures a deep copy of the current library. Building this on the UI thread before a save
+    /// is queued means a later edit can never change what an earlier write stores.
+    /// </summary>
+    public static ChannelDocument Capture(IReadOnlyList<Channel> channels)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+
+        return new ChannelDocument
+        {
+            SchemaVersion = ChannelStore.CurrentSchemaVersion,
+            Channels = channels
+                .Where(channel => !channel.IsSample)
+                .Select(Clone)
+                .ToList(),
+        };
+    }
+
+    /// <summary>Deep-copies one channel, including its metadata, so snapshots never share state.</summary>
+    public static Channel Clone(Channel source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return new Channel
+        {
+            Id = source.Id,
+            ChannelId = source.ChannelId,
+            Name = source.Name,
+            Handle = source.Handle,
+            Url = source.Url,
+            Description = source.Description,
+            ThumbnailPath = source.ThumbnailPath,
+            IsAvatarAutomatic = source.IsAvatarAutomatic,
+            CategoryId = source.CategoryId,
+            IsFavorite = source.IsFavorite,
+            SortOrder = source.SortOrder,
+            DateAdded = source.DateAdded,
+            CustomNotes = source.CustomNotes,
+            Metadata = source.Metadata is null
+                ? null
+                : new ChannelMetadata
+                {
+                    ChannelId = source.Metadata.ChannelId,
+                    Name = source.Metadata.Name,
+                    Handle = source.Metadata.Handle,
+                    Description = source.Metadata.Description,
+                    AvatarUrl = source.Metadata.AvatarUrl,
+                    CanonicalUrl = source.Metadata.CanonicalUrl,
+                    RetrievedAt = source.Metadata.RetrievedAt,
+                },
+            IsSample = source.IsSample,
+        };
+    }
+
+    /// <summary>
     /// Returns the channels that could be recovered, repairing the values that can be
     /// repaired instead of failing the whole file. Entries with no usable name or identity
     /// are dropped because they cannot be displayed or opened.

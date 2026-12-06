@@ -190,10 +190,10 @@ public class AvatarCleanupTests
     }
 
     [Theory]
-    [InlineData(ChannelStoreLoadStatus.Failed)]
-    [InlineData(ChannelStoreLoadStatus.Recovered)]
-    [InlineData(ChannelStoreLoadStatus.Unknown)]
-    public void Startup_sweep_is_refused_after_an_unsafe_load(ChannelStoreLoadStatus status)
+    [InlineData(StoreLoadStatus.Failed)]
+    [InlineData(StoreLoadStatus.Recovered)]
+    [InlineData(StoreLoadStatus.Unknown)]
+    public void Startup_sweep_is_refused_after_an_unsafe_load(StoreLoadStatus status)
     {
         using var context = new Context();
         var orphan = CreateAvatar(context.Avatars, "orphan.png", Old);
@@ -215,7 +215,7 @@ public class AvatarCleanupTests
         var orphan = CreateAvatar(context.Avatars, "orphan.png", Old);
         var sample = TestData.CreateChannel("Sample");
         sample.IsSample = true;
-        var store = new FakeChannelStore { LastLoadStatus = ChannelStoreLoadStatus.Loaded };
+        var store = new FakeChannelStore { LastLoadStatus = StoreLoadStatus.Loaded };
 
         var result = AvatarMaintenance.SweepAtStartup(
             store,
@@ -231,7 +231,7 @@ public class AvatarCleanupTests
     {
         using var context = new Context();
         CreateAvatar(context.Avatars, "orphan.png", Old);
-        var store = new FakeChannelStore { LastLoadStatus = ChannelStoreLoadStatus.Loaded };
+        var store = new FakeChannelStore { LastLoadStatus = StoreLoadStatus.Loaded };
 
         var result = AvatarMaintenance.SweepAtStartup(
             store,

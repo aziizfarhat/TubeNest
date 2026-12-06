@@ -1,4 +1,3 @@
-using TubeNest.Infrastructure;
 using TubeNest.Models;
 
 namespace TubeNest.Persistence;
@@ -9,16 +8,18 @@ namespace TubeNest.Persistence;
 public sealed class SettingsService : ISettingsService
 {
     private readonly ISettingsStore _store;
+    private readonly SerializedSaveQueue<AppSettings> _queue;
     private readonly object _gate = new();
 
     private AppSettings _current;
-    private Task _pending = Task.CompletedTask;
-    private Exception? _lastError;
+    private bool _blockedPending;
 
     public SettingsService(ISettingsStore store)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _current = store.Load() ?? new AppSettings();
+        LoadStatus = store.LastLoadStatus;
+        _queue = CreateQueue();
     }
 
     /// <summary>Constructor overload for tests that need to start from specific settings.</summary>
@@ -26,7 +27,15 @@ public sealed class SettingsService : ISettingsService
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _current = initial ?? throw new ArgumentNullException(nameof(initial));
+        LoadStatus = store.LastLoadStatus;
+        _queue = CreateQueue();
     }
+
+    /// <summary>How the last startup load of <c>settings.json</c> ended.</summary>
+    public StoreLoadStatus LoadStatus { get; }
+
+    /// <summary>True when the file could not be read; in-memory changes are never written.</summary>
+    public bool IsWriteBlocked => LoadStatus == StoreLoadStatus.Failed;
 
     public AppSettings Current
     {
@@ -41,13 +50,19 @@ public sealed class SettingsService : ISettingsService
 
     public event EventHandler? Changed;
 
-    public Exception? LastError
+    /// <summary>Raised when a snapshot is queued, succeeds or fails. May be on a worker thread.</summary>
+    public event EventHandler? SaveStateChanged;
+
+    public Exception? LastError => _queue.LastError;
+
+    /// <summary>True while the newest in-memory value has not reached the disk.</summary>
+    public bool HasUnsavedChanges
     {
         get
         {
             lock (_gate)
             {
-                return _lastError;
+                return _blockedPending || _queue.HasUnsavedChanges;
             }
         }
     }
@@ -67,50 +82,52 @@ public sealed class SettingsService : ISettingsService
 
             _current = updated;
 
-            // Chain each save after the previous one. A failed write records its error and
-            // lets the next write proceed, so a transient failure cannot stall the queue.
-            var snapshot = updated;
-            _pending = _pending.ContinueWith(
-                _ => SaveCoreAsync(snapshot),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default).Unwrap();
+            if (IsWriteBlocked)
+            {
+                // The file exists but could not be read. Keep the value in memory, never
+                // overwrite the unknown original, and let the shell show a persistent notice.
+                _blockedPending = true;
+            }
+            else
+            {
+                _ = _queue.EnqueueAsync(updated);
+            }
+        }
+
+        if (IsWriteBlocked)
+        {
+            SaveStateChanged?.Invoke(this, EventArgs.Empty);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public async Task FlushAsync(CancellationToken cancellationToken = default)
+    public Task FlushAsync(CancellationToken cancellationToken = default) =>
+        _queue.FlushAsync(cancellationToken);
+
+    /// <summary>Queues the newest settings again after a failed write.</summary>
+    public Task RetryAsync(CancellationToken cancellationToken = default)
     {
-        Task pending;
-        lock (_gate)
+        if (IsWriteBlocked)
         {
-            pending = _pending;
+            return Task.CompletedTask;
         }
 
-        await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
+        AppSettings snapshot;
+        lock (_gate)
+        {
+            snapshot = _current;
+        }
+
+        return _queue.EnqueueAsync(snapshot, cancellationToken);
     }
 
-    private async Task SaveCoreAsync(AppSettings settings)
+    private SerializedSaveQueue<AppSettings> CreateQueue()
     {
-        Exception? error = null;
-        try
-        {
-            await _store.SaveAsync(settings).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            error = exception;
-        }
-
-        lock (_gate)
-        {
-            _lastError = error;
-        }
-
-        if (error is not null)
-        {
-            AppLog.SaveFailed("settings-save", error);
-        }
+        var queue = new SerializedSaveQueue<AppSettings>(
+            (settings, _) => _store.SaveAsync(settings),
+            "settings-save");
+        queue.StateChanged += (_, _) => SaveStateChanged?.Invoke(this, EventArgs.Empty);
+        return queue;
     }
 }

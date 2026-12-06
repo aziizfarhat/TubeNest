@@ -17,15 +17,16 @@ public sealed class ChannelStore : IChannelStore
     /// <summary>Path of the underlying JSON file, exposed for diagnostics and tests.</summary>
     public string Path => _file.Path;
 
-    public ChannelStoreLoadStatus LastLoadStatus { get; private set; } = ChannelStoreLoadStatus.Unknown;
+    public StoreLoadStatus LastLoadStatus { get; private set; } = StoreLoadStatus.Unknown;
 
     public IReadOnlyList<Channel>? Load()
     {
-        var existed = File.Exists(_file.Path);
         var document = _file.Load();
         if (document is null)
         {
-            LastLoadStatus = existed ? ChannelStoreLoadStatus.Failed : ChannelStoreLoadStatus.Missing;
+            // Missing, Recovered or Failed: preserve the file-store diagnosis instead of
+            // collapsing every null into "missing".
+            LastLoadStatus = _file.LastLoadStatus;
             return null;
         }
 
@@ -34,11 +35,11 @@ public sealed class ChannelStore : IChannelStore
             // Never silently drop fields written by a newer build, and never let the sample
             // library replace a file we cannot understand: keep a copy and start empty.
             _file.Backup("newer-schema");
-            LastLoadStatus = ChannelStoreLoadStatus.Recovered;
+            LastLoadStatus = StoreLoadStatus.Recovered;
             return Array.Empty<Channel>();
         }
 
-        LastLoadStatus = ChannelStoreLoadStatus.Loaded;
+        LastLoadStatus = StoreLoadStatus.Loaded;
 
         // Version 1 stored the same fields but did not guarantee a unique global rank. Loading
         // normalizes duplicate or negative ranks without writing at startup; the next save stores
@@ -49,6 +50,12 @@ public sealed class ChannelStore : IChannelStore
     public Task SaveAsync(IReadOnlyList<Channel> channels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(channels);
+
+        if (LastLoadStatus == StoreLoadStatus.Failed)
+        {
+            throw new StoreUnavailableException(Path);
+        }
+
         return _file.SaveAsync(ChannelDocument.From(channels), cancellationToken);
     }
 }

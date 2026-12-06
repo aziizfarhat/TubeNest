@@ -29,6 +29,9 @@ public enum ChannelValidationError
 
     /// <summary>The YouTube lookup failed; see <see cref="ChannelSaveResult.YouTubeFailure"/>.</summary>
     MetadataFailed,
+
+    /// <summary>The change was kept in memory but could not be written to disk.</summary>
+    SaveFailed,
 }
 
 /// <summary>Outcome of a channel create/update/delete/toggle operation.</summary>

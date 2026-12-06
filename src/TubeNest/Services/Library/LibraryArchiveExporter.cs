@@ -79,49 +79,56 @@ public sealed class LibraryArchiveExporter
                              FileShare.None,
                              bufferSize: 81920,
                              useAsync: true))
-            using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: false))
             {
-                WriteJson(archive, LibraryArchiveFormat.ChannelsEntry, ChannelDocument.From(channels));
-                progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
-
-                WriteJson(archive, LibraryArchiveFormat.CategoriesEntry, CategoryDocument.From(categories));
-                progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
-
-                WriteJson(archive, LibraryArchiveFormat.SettingsEntry, LibraryArchiveSettingsDocument.From(_settings.Current));
-                progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
-
-                var manifest = new LibraryArchiveManifest
+                // Keep the stream open so it can be flushed to the device after the archive has
+                // written its central directory. Without that, a crash or power loss can leave a
+                // truncated ZIP that the move would otherwise publish as complete.
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
                 {
-                    AppVersion = AppInfo.Version,
-                    ExportedAt = DateTimeOffset.UtcNow,
-                    ChannelCount = channels.Count,
-                    CategoryCount = categories.Count,
-                    CustomCategoryCount = categories.Count(category => !category.IsBuiltIn),
-                    AvatarCount = avatarPlan.Count,
-                };
-
-                WriteJson(archive, LibraryArchiveFormat.ManifestEntry, manifest);
-                progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
-
-                foreach (var item in avatarPlan)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var entry = archive.CreateEntry(item.EntryName, CompressionLevel.Optimal);
-                    await using (var source = new FileStream(
-                                     item.SourcePath,
-                                     FileMode.Open,
-                                     FileAccess.Read,
-                                     FileShare.Read,
-                                     bufferSize: 81920,
-                                     useAsync: true))
-                    await using (var target = entry.Open())
-                    {
-                        await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-                    }
-
+                    WriteJson(archive, LibraryArchiveFormat.ChannelsEntry, ChannelDocument.From(channels));
                     progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
+
+                    WriteJson(archive, LibraryArchiveFormat.CategoriesEntry, CategoryDocument.From(categories));
+                    progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
+
+                    WriteJson(archive, LibraryArchiveFormat.SettingsEntry, LibraryArchiveSettingsDocument.From(_settings.Current));
+                    progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
+
+                    var manifest = new LibraryArchiveManifest
+                    {
+                        AppVersion = AppInfo.Version,
+                        ExportedAt = DateTimeOffset.UtcNow,
+                        ChannelCount = channels.Count,
+                        CategoryCount = categories.Count,
+                        CustomCategoryCount = categories.Count(category => !category.IsBuiltIn),
+                        AvatarCount = avatarPlan.Count,
+                    };
+
+                    WriteJson(archive, LibraryArchiveFormat.ManifestEntry, manifest);
+                    progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
+
+                    foreach (var item in avatarPlan)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        var entry = archive.CreateEntry(item.EntryName, CompressionLevel.Optimal);
+                        await using (var source = new FileStream(
+                                         item.SourcePath,
+                                         FileMode.Open,
+                                         FileAccess.Read,
+                                         FileShare.Read,
+                                         bufferSize: 81920,
+                                         useAsync: true))
+                        await using (var target = entry.Open())
+                        {
+                            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+                        }
+
+                        progress?.Report(new LibraryArchiveProgress(LibraryArchiveStage.Writing, ++completed, total));
+                    }
                 }
+
+                stream.Flush(flushToDisk: true);
             }
 
             File.Move(temporaryPath, fullPath, overwrite: true);

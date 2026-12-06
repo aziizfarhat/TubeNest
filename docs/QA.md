@@ -1,6 +1,6 @@
-# TubeNest — Quality assurance (Phase 9b and Phase 10)
+# TubeNest — Quality assurance (Phase 9b, Phase 10 and data safety)
 
-Last updated: 2026-12-05 · Version: 0.2.0
+Last updated: 2026-12-06 · Version: 0.2.0
 
 This document records what is tested, what is deliberately not tested, how the application
 behaves when the environment fails, and the measurements taken on the synthetic large library.
@@ -12,9 +12,9 @@ checks.
 | Configuration | Result |
 |---|---|
 | `dotnet build TubeNest.sln --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln` (Debug) | **1501 passed, 0 failed, 0 skipped** |
+| `dotnet test TubeNest.sln` (Debug) | **1519 passed, 0 failed, 0 skipped** |
 | `dotnet build TubeNest.sln -c Release --no-incremental` | 0 warnings, 0 errors |
-| `dotnet test TubeNest.sln -c Release` | **1494 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
+| `dotnet test TubeNest.sln -c Release` | **1512 passed, 0 failed, 0 skipped** (the 7 seed-only tests are compiled out) |
 
 Every test runs against temporary directories. No test reads or writes the real user profile,
 depends on the system clock, or reaches the network; the YouTube API and avatar downloader are
@@ -82,6 +82,12 @@ See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
 | Data folder empty | Built-in categories and default settings are used; nothing is written at startup. | `StartupPersistenceTests` |
 | Path too long / unsupported path | `AvatarCache.Resolve` returns `null`, so the placeholder is shown; stores surface the failure as a save error. | `AvatarCacheTests`, `JsonFileStoreTests` |
 | Locked file during save | The atomic temp-file replace fails cleanly and is reported; the previous file remains intact. | `JsonFileStoreTests`, `ChannelStoreTests` |
+| File exists but cannot be read at startup | After three short retries the store reports `Failed`, a best-effort `.bak` copy is made, the main window is replaced by the blocking recovery screen and nothing is written until Retry succeeds. | `DataSafetyTests`, `StartupPersistenceTests` |
+| Save failure (disk full, read-only, denied) | The change stays in memory, `LastError` and `HasUnsavedChanges` are set, the persistent banner offers Retry, and closing offers Retry or Quit anyway. | `DataSafetyTests`, `ChannelLibraryPersistenceTests`, `SettingsServiceTests`, `CategoryManagerTests` |
+| Recovered or failed channel/category load | The library starts empty, never from Debug sample data; a recovered file shows a non-blocking notice. | `DataSafetyTests`, `ChannelLibraryFactoryTests` |
+| Recovered or failed settings/secrets load | Defaults are used in memory, the original file is preserved and a non-blocking notice is shown. | `DataSafetyTests`, `StartupPersistenceTests` |
+| Failed channel write before an avatar change | The new in-memory value is kept for retry, but the old avatar file is only deleted after a successful write. | `DataSafetyTests` |
+| Unexpected background exception | The task is observed, the exception is logged without data or secrets and a localized error notification is raised. | `DataSafetyTests` |
 | Corrupted JSON | Copied to `*.invalid-json-*.bak`, then recovered; readable channel entries survive. | `JsonFileStoreTests`, `ChannelStoreTests` |
 | Vanished / corrupted avatar | Lazy decode catches the I/O/format error and falls back to the initial letter. | `AvaloniaAvatarImageProvider`, `ChannelViewModelTests` |
 | Offline / DNS failure | Typed `NetworkFailure`; a localized message is shown and only `network failure` is logged. | `YouTubeServiceTests`, `AppLogTests` |
@@ -96,6 +102,40 @@ See [ACCEPTANCE.md](ACCEPTANCE.md) for the full criterion-by-criterion evidence.
 - Failed API calls log the reason and HTTP status only — never the request URL, query string or key.
 - Expected user-input rejections stay one-line warnings without stack traces.
 - Library, settings and archive contents are never written to the log.
+
+## Data safety regression scenarios (2026-12-06)
+
+These scenarios were added after an external review of silent data loss. Each scenario names the
+automated suite that covers it, or the code review used where the behaviour is not observable
+without a real window or a filesystem fault injector.
+
+1. **Unreadable channels file blocks startup.** Lock `channels.json`, build the composition root:
+   the report is `Failed`, persistence is not activated and the original bytes are unchanged after
+   an attempted library change.
+2. **Unreadable categories file blocks startup.** Same contract for `categories.json`.
+3. **Retry re-reads every file.** `StorageRecoveryWindow` retry rebuilds the composition root; the
+   main window only appears after a successful load. Quit leaves the files untouched. *(Reviewed in
+   `App.axaml.cs`; the headless suite does not open the recovery window.)*
+4. **Recovered file is not sample data.** A corrupted channels or categories file starts empty and
+   shows a notice; the Debug sample library is only used for `Missing`/`Unknown`.
+5. **Settings and secrets never overwrite a failed file.** In-memory defaults are used; changing a
+   setting flags unsaved changes without writing. *(Settings are automated; the separate secrets
+   store is a mechanical mirror reviewed in `SecretsStore.cs`.)*
+6. **Save failure stays visible.** A throwing store leaves `LastError` and `HasUnsavedChanges`
+   set; the shell banner appears and Retry clears both after the store recovers.
+7. **Close warning.** Closing with unsaved changes opens the localized Retry / Quit anyway dialog;
+   Quit anyway is the only path that closes with pending writes. *(Reviewed in
+   `MainWindow.axaml.cs`; the headless suite does not close a real window.)*
+8. **Deep snapshot.** Mutating a channel immediately after a change does not alter the queued
+   snapshot; the saved name and description are the values at enqueue time.
+9. **Write ordering.** Rapid changes produce one ordered save per snapshot in the default mode;
+   coalescing mode keeps the first in-flight write and the newest pending state.
+10. **Cancellation.** Cancelling the caller's wait does not cancel the queued write.
+11. **Failed update keeps the avatar.** A failed channel update returns `SaveFailed` and the
+    previous avatar file still exists.
+12. **Flush before move.** `JsonFileStore` and `LibraryArchiveExporter` flush to disk before the
+    replacing move; verified by code review because the stream flush is not observable through
+    the public API without a filesystem fault injector.
 
 ## Performance measurements
 
@@ -124,12 +164,15 @@ Conclusions:
 - Build, search and sort are linear and comfortably below the thresholds. No speculative rewrite
   was needed.
 
-Save behaviour was also reviewed. Library, settings and category writes run off the UI thread on a
-serialized queue; the last snapshot wins and pending writes are flushed on shutdown. A time-based
-debounce was evaluated but not added: the real workload consists of discrete user actions (each
-producing one write), the queue already prevents overlapping I/O, and a debounce would risk losing
-the last change unless every exit path flushed. The main add/edit/reorder/category flows are also
-exercised with the UI-thread guard enabled.
+Save behaviour was also reviewed. Library, settings and category writes run off the UI thread on
+one shared `SerializedSaveQueue<T>`. The normal service paths preserve every snapshot in order;
+the queue also supports an optional coalescing mode for callers that only need the newest state.
+Pending writes are flushed on shutdown, and a failed write stays visible through
+`LastError`/`HasUnsavedChanges` instead of disappearing. A time-based debounce was evaluated but
+not added: the real workload consists of discrete user actions (each producing one write), the
+queue already prevents overlapping I/O, and a debounce would risk losing the last change unless
+every exit path flushed. The main add/edit/reorder/category flows are also exercised with the
+UI-thread guard enabled.
 
 ## Dependency audit
 

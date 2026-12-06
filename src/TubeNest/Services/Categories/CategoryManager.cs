@@ -1,4 +1,3 @@
-using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Channels;
@@ -20,10 +19,10 @@ public sealed class CategoryManager
     private readonly ICategoryStore _store;
     private readonly ChannelLibraryPersistence _channelPersistence;
     private readonly HashSet<string>? _supportedLanguages;
+    private readonly SerializedSaveQueue<CategoryDocument> _queue;
     private readonly object _gate = new();
 
-    private Task _pending = Task.CompletedTask;
-    private Exception? _lastError;
+    private bool _blockedPending;
 
     /// <param name="supportedLanguages">
     /// When provided, translations outside this set are dropped instead of stored.
@@ -42,19 +41,34 @@ public sealed class CategoryManager
         _supportedLanguages = supportedLanguages is null
             ? null
             : new HashSet<string>(supportedLanguages, StringComparer.OrdinalIgnoreCase);
+
+        IsWriteBlocked = store.LastLoadStatus == StoreLoadStatus.Failed;
+        _queue = new SerializedSaveQueue<CategoryDocument>(
+            (document, _) => _store.SaveAsync(document),
+            "category-save");
+        _queue.StateChanged += (_, _) => SaveStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The last failed category write, or <c>null</c>. Saves never throw at the caller.</summary>
-    public Exception? LastError
+    /// <summary>True when the startup load of <c>categories.json</c> failed and writes are disabled.</summary>
+    public bool IsWriteBlocked { get; }
+
+    /// <summary>True while the newest category document has not reached the disk.</summary>
+    public bool HasUnsavedChanges
     {
         get
         {
             lock (_gate)
             {
-                return _lastError;
+                return _blockedPending || _queue.HasUnsavedChanges;
             }
         }
     }
+
+    /// <summary>Raised when a category snapshot is queued, succeeds or fails.</summary>
+    public event EventHandler? SaveStateChanged;
+
+    /// <summary>The last failed category write, or <c>null</c>. Saves never throw at the caller.</summary>
+    public Exception? LastError => _queue.LastError;
 
     /// <summary>Categories in display order (read-only view used by the delete dialog).</summary>
     public IReadOnlyList<Category> Categories => _catalog.Categories;
@@ -196,14 +210,20 @@ public sealed class CategoryManager
     /// <summary>Waits for category writes and the channel reassignment writes they queued.</summary>
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
-        Task pending;
-        lock (_gate)
+        await _queue.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await _channelPersistence.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Queues the newest category document again after a failed write.</summary>
+    public Task RetryAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsWriteBlocked)
         {
-            pending = _pending;
+            return Task.CompletedTask;
         }
 
-        await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
-        await _channelPersistence.FlushAsync(cancellationToken).ConfigureAwait(false);
+        var document = CategoryDocument.From(_catalog.Categories);
+        return _queue.EnqueueAsync(document, cancellationToken);
     }
 
     private CategoryDraft Normalize(CategoryDraft draft)
@@ -214,38 +234,20 @@ public sealed class CategoryManager
 
     private void EnqueueSave()
     {
+        // The document is a deep copy built now, so a later edit cannot change this write.
         var document = CategoryDocument.From(_catalog.Categories);
 
-        lock (_gate)
+        if (IsWriteBlocked)
         {
-            _pending = _pending.ContinueWith(
-                _ => SaveCoreAsync(document),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default).Unwrap();
-        }
-    }
+            lock (_gate)
+            {
+                _blockedPending = true;
+            }
 
-    private async Task SaveCoreAsync(CategoryDocument document)
-    {
-        Exception? error = null;
-        try
-        {
-            await _store.SaveAsync(document).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            error = exception;
+            SaveStateChanged?.Invoke(this, EventArgs.Empty);
+            return;
         }
 
-        lock (_gate)
-        {
-            _lastError = error;
-        }
-
-        if (error is not null)
-        {
-            AppLog.SaveFailed("category-save", error);
-        }
+        _ = _queue.EnqueueAsync(document);
     }
 }

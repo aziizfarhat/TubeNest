@@ -1,6 +1,6 @@
 # Platform support — TubeNest
 
-Last updated: 2026-12-05 · Version: 0.2.0
+Last updated: 2026-12-06 · Version: 0.2.0
 
 TubeNest targets `net10.0` with Avalonia 12.1.6 and uses only cross-platform .NET APIs outside a
 single, guarded Windows title-bar helper. This document states what has actually been verified,
@@ -13,7 +13,7 @@ not what is expected to work.
 | Windows 10/11 x64 | Verified locally | Verified locally (Debug and Release) | **Verified manually** | Portable ZIP verified; smoke test passed; Inno Setup installer built and silently tested |
 | Linux x64 | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | `tar.gz`, `.desktop`, hicolor icons and `install.sh` built; installation not run |
 | macOS x64 (Intel) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
-| macOS ARM64 (Apple silicon) | Verified locally (cross-publish) and in CI | Headless suite in CI | **Not verified** | Raw ZIP cross-published; `.app` assembly script tested for structure only; not launched |
+| macOS ARM64 (Apple silicon) | **Verified by external reviewer** (SDK 10.0.401) | **1501/1501 passed** (external reviewer, before the data-safety tests) | **Launched**; no full manual QA | Not verified |
 
 “CI build only” means the GitHub Actions workflow restores, builds Release and runs the headless
 Avalonia test suite. It does **not** open a GUI: the runner has no desktop session and the tests
@@ -53,7 +53,7 @@ never create a native window. The workflow has not yet been exercised on GitHub.
   installer script document `chmod +x`. Wayland vs X11 input, drag and drop, and `xdg-open` are
   untested.
 
-### macOS x64 / ARM64 — build-only, unverified
+### macOS x64 / ARM64 — the app and tests run; the `.app` bundle is unverified
 
 - **Cross-published archives:** the Windows-produced zips are raw publish folders, not `.app`
   bundles, and contain `README-macOS.txt` saying so.
@@ -66,9 +66,23 @@ never create a native window. The workflow has not yet been exercised on GitHub.
   macOS 14 is out of support.
 - **Signing:** ad-hoc only. There is no Developer ID signature, no hardened runtime and no
   notarization. Gatekeeper may require **System Settings → Privacy & Security → Open Anyway**.
-- **Not verified:** the bundle has not been launched on a Mac. Native `sips`/`iconutil` icon
-  generation, the ad-hoc signature and Gatekeeper behavior remain untested. The bundle structure
-  and `Info.plist` values were verified on Windows with a `--no-sign` assembly.
+- **Not verified:** the assembled `.app` bundle has not been launched. An external reviewer
+  started the built application from a source build, but did not run `build-macos-app.sh`,
+  `sips`/`iconutil`, the ad-hoc signature or Gatekeeper. The bundle structure and `Info.plist`
+  values were verified on Windows with a `--no-sign` assembly.
+
+### External macOS Apple silicon review (2026-12-06)
+
+An external reviewer built and ran the project on Apple silicon with .NET SDK 10.0.401 and
+reported:
+
+- the build succeeded;
+- **1501 of 1501 tests passed** (a revision from before the data-safety regression tests);
+- the application started.
+
+This is **not** a full manual QA pass. Window rendering, DPI scaling, accessibility output,
+Gatekeeper/notarization, Linux and the .app assembly script were not exercised by that review.
+Treat macOS as "builds, tests and starts" only, and Linux as still unverified at runtime.
 
 ## What is intentionally platform-specific
 

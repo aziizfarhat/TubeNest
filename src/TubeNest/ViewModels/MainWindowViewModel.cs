@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TubeNest.Infrastructure;
 using TubeNest.Models;
 using TubeNest.Persistence;
 using TubeNest.Services.Categories;
@@ -31,6 +32,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     private readonly ChannelManager? _channelManager;
     private readonly IAvatarImageProvider? _avatars;
     private readonly INotificationScheduler _notificationScheduler;
+    private readonly PersistenceStatusMonitor? _persistenceStatus;
+    private readonly StartupLoadReport? _startupLoad;
     private readonly List<ChannelViewModel> _allChannels = new();
 
     private ChannelViewModel? _dropPreviewChannel;
@@ -104,6 +107,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
     [NotifyPropertyChangedFor(nameof(IsNotificationError))]
     private NotificationSeverity _notificationLevel = NotificationSeverity.Success;
 
+    /// <summary>True while a channel, category or settings change has not reached the disk.</summary>
+    [ObservableProperty]
+    private bool _hasUnsavedChanges;
+
     public MainWindowViewModel(
         ChannelLibrary library,
         CategoryCatalog catalog,
@@ -112,7 +119,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         bool isDevelopmentSeed = false,
         ChannelManager? channelManager = null,
         IAvatarImageProvider? avatars = null,
-        INotificationScheduler? notificationScheduler = null)
+        INotificationScheduler? notificationScheduler = null,
+        PersistenceStatusMonitor? persistenceStatus = null,
+        StartupLoadReport? startupLoad = null)
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -121,6 +130,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         _channelManager = channelManager;
         _avatars = avatars;
         _notificationScheduler = notificationScheduler ?? SystemNotificationScheduler.Instance;
+        _persistenceStatus = persistenceStatus;
+        _startupLoad = startupLoad;
 
         IsDevelopmentSeed = isDevelopmentSeed;
 
@@ -155,8 +166,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
             _channelManager.Changed += OnChannelsChanged;
         }
 
+        if (_persistenceStatus is not null)
+        {
+            _persistenceStatus.Changed += OnPersistenceChanged;
+        }
+
         UpdateLocalizedText();
         ReloadChannels();
+        RefreshPersistenceState();
+        ShowStartupNotices();
     }
 
     /// <summary>Raised when the user asks to open the settings dialog.</summary>
@@ -369,6 +387,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         {
             _channelManager.Changed -= OnChannelsChanged;
         }
+
+        if (_persistenceStatus is not null)
+        {
+            _persistenceStatus.Changed -= OnPersistenceChanged;
+        }
     }
 
     [RelayCommand]
@@ -432,6 +455,27 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         HasNotification = false;
         NotificationMessage = string.Empty;
         _notificationKey = null;
+    }
+
+    /// <summary>Queues the newest full snapshot of every store after a failed write.</summary>
+    [RelayCommand]
+    private async Task RetrySavesAsync()
+    {
+        if (_persistenceStatus is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _persistenceStatus.RetryAsync().ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        RefreshPersistenceState();
     }
 
     /// <summary>Finds a channel by id, using the live library so dialogs always see current values.</summary>
@@ -1193,7 +1237,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
         DeleteChannelRequested?.Invoke(this, new ChannelRequestedEventArgs(channel.Channel.Id));
 
     void IChannelInteraction.RefreshMetadata(ChannelViewModel channel) =>
-        _ = RefreshMetadataAsync(channel);
+        FireAndForget.Run(
+            () => RefreshMetadataAsync(channel),
+            "ui-refresh",
+            _ => ShowNotification("Storage.Notice.UnexpectedError", NotificationSeverity.Error));
 
     void IChannelInteraction.MoveUp(ChannelViewModel channel)
     {
@@ -1345,6 +1392,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable, IC
 
         expiry.Cancel();
         expiry.Dispose();
+    }
+
+    private void OnPersistenceChanged(object? sender, EventArgs e) => RefreshPersistenceState();
+
+    private void RefreshPersistenceState()
+    {
+        HasUnsavedChanges = _persistenceStatus?.HasUnsavedChanges == true;
+    }
+
+    /// <summary>Shows the first non-blocking load notice once the shell exists.</summary>
+    private void ShowStartupNotices()
+    {
+        var key = _startupLoad?.NoticeKeys().FirstOrDefault();
+        if (key is not null)
+        {
+            ShowNotification(key, NotificationSeverity.Warning);
+        }
     }
 
     private void OnLibraryChanged(object? sender, NotifyCollectionChangedEventArgs e) => ReloadChannels();

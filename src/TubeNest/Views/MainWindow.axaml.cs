@@ -88,6 +88,8 @@ public partial class MainWindow : Window
     private DispatcherTimer? _dropAutoScrollTimer;
     private readonly bool _reducedMotion = ReducedMotion.IsEnabled();
     private int _shiftAnimationGeneration;
+    private bool _allowClose;
+    private bool _closeWarningVisible;
 
     public MainWindow()
     {
@@ -162,11 +164,58 @@ public partial class MainWindow : Window
         viewModel.ChangeChannelCategoryRequested += OnChangeChannelCategoryRequested;
         viewModel.DeleteChannelRequested += OnDeleteChannelRequested;
         viewModel.ConfirmRefreshOverwrite = ConfirmRefreshOverwriteAsync;
+        Closing += OnWindowClosing;
         Closed += OnWindowClosed;
+    }
+
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_allowClose ||
+            _closeWarningVisible ||
+            DataContext is not MainWindowViewModel viewModel ||
+            !viewModel.HasUnsavedChanges)
+        {
+            return;
+        }
+
+        // Keep the window open, give the user a chance to retry the write, and honor an explicit
+        // "quit anyway". The flag prevents a second warning while the first is visible.
+        e.Cancel = true;
+        _closeWarningVisible = true;
+        try
+        {
+            var localization = _localization ?? LocalizationHost.CurrentOrDefault;
+            if (localization is null)
+            {
+                _allowClose = true;
+                Close();
+                return;
+            }
+
+            var dialog = new UnsavedChangesWindow(
+                new UnsavedChangesViewModel(localization),
+                async () =>
+                {
+                    await viewModel.RetrySavesCommand.ExecuteAsync(null);
+                    return !viewModel.HasUnsavedChanges;
+                });
+
+            var quitAnyway = await dialog.ShowDialog<bool>(this);
+            if (quitAnyway)
+            {
+                _allowClose = true;
+                Close();
+            }
+        }
+        finally
+        {
+            _closeWarningVisible = false;
+        }
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        Closing -= OnWindowClosing;
         SizeChanged -= OnWindowSizeChanged;
         Deactivated -= OnWindowDeactivated;
 

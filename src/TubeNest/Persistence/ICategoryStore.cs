@@ -13,4 +13,7 @@ public interface ICategoryStore
 
     /// <summary>Copies the current file aside before it is repaired or replaced.</summary>
     string? Backup(string reason);
+
+    /// <summary>How the most recent <see cref="Load"/> ended.</summary>
+    StoreLoadStatus LastLoadStatus => StoreLoadStatus.Unknown;
 }

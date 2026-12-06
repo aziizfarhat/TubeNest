@@ -480,6 +480,39 @@
                         </Button>
                     </Grid>
                 </Border>
+
+                <!-- Persistent save-failure banner. It stays until a retry reaches the disk. -->
+                <Border x:Name="UnsavedChangesBanner"
+                        Classes="card"
+                        Margin="0,8,0,0"
+                        Padding="12,8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource WarningBrush}"
+                        Background="{DynamicResource SurfaceAltBrush}"
+                        IsVisible="{Binding HasUnsavedChanges}"
+                        AutomationProperties.LiveSetting="Assertive"
+                        AutomationProperties.Name="{loc:Tr Storage.Unsaved.Message}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <controls:AppIcon Grid.Column="0"
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource WarningBrush}"
+                                          IconKey="warning" />
+                        <TextBlock x:Name="UnsavedChangesText"
+                                   Grid.Column="1"
+                                   Text="{loc:Tr Storage.Unsaved.Message}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WarningBrush}" />
+                        <Button x:Name="RetrySavesButton"
+                                Grid.Column="2"
+                                Classes="secondary"
+                                Content="{loc:Tr Storage.Unsaved.Retry}"
+                                Command="{Binding RetrySavesCommand}"
+                                AutomationProperties.Name="{loc:Tr Storage.Unsaved.Retry}" />
+                    </Grid>
+                </Border>
             </StackPanel>
 
             <!-- Library -->

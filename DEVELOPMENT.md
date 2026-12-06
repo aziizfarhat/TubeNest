@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-05 · Version: 0.2.0 · **Current phase: 0.2.0 addition pass complete (PolyForm license, Windows installer, rebuilt archives); release not tagged, pushed or published**
+Last updated: 2026-12-06 · Version: 0.2.0 · **Current phase: data-safety pass complete (load health, save-failure reporting, shared save queue, recovery screen); release not tagged, pushed or published**
 
 ## Environment
 
@@ -21,14 +21,14 @@ current LTS (support until 2028-11).
 
 ```
 dotnet build TubeNest.sln --no-incremental          ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln                           ->  1501 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln                           ->  1519 passed, 0 failed, 0 skipped
 dotnet build TubeNest.sln -c Release --no-incremental ->  0 warnings, 0 errors
-dotnet test  TubeNest.sln -c Release                ->  1494 passed, 0 failed, 0 skipped
+dotnet test  TubeNest.sln -c Release                ->  1512 passed, 0 failed, 0 skipped
 ```
 
 The 7-test difference is expected: Debug-only seed tests are compiled out of Release. No test is
-skipped in either configuration. These numbers were re-run on 2026-12-05 after the 0.2.0 version
-bump and release hygiene; the totals did not change. The same suite covers Pass L3 (Japanese,
+skipped in either configuration. These numbers were re-run on 2026-12-06 after the data-safety
+pass (18 new tests). The same suite covers Pass L3 (Japanese,
 Simplified Chinese and Korean catalogs, CJK plural handling, live per-language font fallback,
 Skia glyph coverage, width folding, CJK sorting/layout and IME tests), the globe-marked first
 Settings section, Pass L2, the L1 language pass, the RTL drag-and-drop coordinate fix, the
@@ -92,7 +92,7 @@ became active in Phase 4. Metadata refresh became active inside the channel menu
 - [x] `AppSettings` model: language, theme, accent color, default view and card size
 - [x] `settings.json`, `channels.json` and a separate `secrets.json`, each with `schemaVersion`
 - [x] `JsonFileStore`: temporary file + replacing move, UTF-8 without BOM, one lock per file
-- [x] Ordered autosave queues, so rapid changes are written in order and the last one wins
+- [x] Ordered autosave queues, later unified into one tested `SerializedSaveQueue<T>`
 - [x] Settings restored at startup (language, theme, accent color, default view, card size)
 - [x] Channel library loaded at startup and saved on every change
 - [x] Corrupted or invalid JSON is copied to a timestamped `.bak` file, then recovered
@@ -1880,6 +1880,43 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 6. Export the review CSV with `scripts/export-translation-review.ps1 -Language <code>` and give
    it to a native speaker. Do not mark the catalog as reviewed until the corrections are merged
    and the script is re-run.
+
+## Data safety pass (2026-12-06)
+
+Triggered by an external review of silent data loss. Each claim was checked against the real code
+before it was changed.
+
+- [x] `StoreLoadStatus` (`Unknown`, `Missing`, `Loaded`, `Recovered`, `Failed`) on every store.
+  Three bounded read retries with a short delay; a best-effort `.bak` copy when the file exists
+  but cannot be read.
+- [x] `Failed` channels/categories never activate persistence and never overwrite the file. The
+  shell is replaced by `StorageRecoveryWindow` (Retry / Open data folder / Quit). Retry rebuilds
+  the composition root; Quit changes nothing.
+- [x] Recovered or failed loads never fall back to Debug sample data. Recovered files and failed
+  settings/credentials show localized, non-blocking notices.
+- [x] `SerializedSaveQueue<T>`: ordered writes, optional coalescing, `LastError`,
+  `HasUnsavedChanges`, state events, flush and cancellation-safe waits. Channel, category and
+  settings services use it.
+- [x] Persistent "Changes are not saved" banner with Retry, and a close warning with Retry / Quit
+  anyway. `ChannelManager` async writes return `SaveFailed` and only delete a replaced avatar
+  after the write succeeded.
+- [x] Channel snapshots are deep copies captured on the UI thread before enqueue.
+- [x] `JsonFileStore` and `LibraryArchiveExporter` call `Flush(flushToDisk: true)` before the
+  replacing move.
+- [x] `FireAndForget.Run` observes background work, logs through `AppLog` and raises a localized
+  error notification. The metadata refresh uses it.
+- [x] Twenty new keys in all twelve catalogs; the localization audit stays green.
+- [x] 18 new tests: `DataSafetyTests` plus mechanical status renames in the existing suites.
+  Debug 1519 passed, Release 1512 passed, 0 warnings/errors.
+
+### Non-reproducible review claims
+
+- The review implied every channel load failure seeded sample data. The existing `ChannelStore`
+  already distinguished `Failed`; the real defect was `ChannelLibraryFactory` checking only
+  `stored is null`. Fixed there, not by rewriting the store.
+- The review described the queue as coalescing. The existing services intentionally preserved every
+  snapshot (tests assert it). The shared queue keeps ordered mode as the default; coalescing is
+  available but not used by the normal service paths.
 
 ## Next steps
 

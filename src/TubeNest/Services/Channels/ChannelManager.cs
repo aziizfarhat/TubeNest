@@ -74,6 +74,11 @@ public sealed class ChannelManager
     {
         ArgumentNullException.ThrowIfNull(draft);
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         var normalized = Normalize(draft);
         var basicError = ValidateBasics(normalized);
         if (basicError != ChannelValidationError.None)
@@ -144,7 +149,10 @@ public sealed class ChannelManager
         }
 
         _library.Add(channel);
-        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+        if (!await FlushAndReportAsync(cancellationToken).ConfigureAwait(true))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
 
         return ChannelSaveResult.Success(channel);
     }
@@ -166,6 +174,11 @@ public sealed class ChannelManager
         if (channel.IsSample)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
         }
 
         var normalized = Normalize(draft);
@@ -243,6 +256,13 @@ public sealed class ChannelManager
         }
 
         await _persistence.SaveSnapshotAsync(cancellationToken).ConfigureAwait(true);
+        if (_persistence.LastError is not null)
+        {
+            // The in-memory edit is kept for the unsaved-changes banner, but the old avatar is
+            // still the last value that reached the disk and must not be deleted.
+            Changed?.Invoke(this, EventArgs.Empty);
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
 
         // Only the final persisted state decides whether the old file is still in use. This keeps
         // a hash-named remote avatar that another channel still references.
@@ -304,6 +324,11 @@ public sealed class ChannelManager
     {
         ArgumentNullException.ThrowIfNull(preview);
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         var channel = FindChannel(preview.ChannelId);
         if (channel is null)
         {
@@ -313,6 +338,11 @@ public sealed class ChannelManager
         if (channel.IsSample)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
+        }
+
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
         }
 
         var previousThumbnail = channel.ThumbnailPath;
@@ -327,6 +357,12 @@ public sealed class ChannelManager
 
         // The previous automatic avatar is removed only when the save succeeded and no other
         // channel still points at the same file.
+        if (_persistence.LastError is not null)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         DeleteAvatarIfUnreferenced(previousThumbnail);
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -349,9 +385,17 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         var thumbnail = channel.ThumbnailPath;
         _library.Remove(channel);
-        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+        if (!await FlushAndReportAsync(cancellationToken).ConfigureAwait(true))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
 
         // A cached remote avatar can be shared by several channels (the file name is a hash), so
         // the file only disappears once the final persisted state no longer references it.
@@ -374,8 +418,13 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         channel.IsFavorite = !channel.IsFavorite;
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channel);
     }
@@ -399,8 +448,13 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.CategoryNotFound);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         channel.CategoryId = categoryId;
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channel);
     }
@@ -440,12 +494,17 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.SampleLocked);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         if (!ChannelRanking.Reorder(_library, visibleIds, movedId, targetId, placeAfter))
         {
             return ChannelSaveResult.Success(moved);
         }
 
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(moved);
     }
@@ -485,12 +544,17 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         if (!ChannelRanking.MoveToSlot(_library, visibleIds, movedIds, slot))
         {
             return ChannelSaveResult.Success(moved[0]);
         }
 
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(moved[0]);
     }
@@ -511,6 +575,11 @@ public sealed class ChannelManager
             return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
         }
 
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
+
         var changed = false;
         foreach (var channel in channels)
         {
@@ -526,7 +595,7 @@ public sealed class ChannelManager
             return ChannelSaveResult.Success(channels[0]);
         }
 
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channels[0]);
     }
@@ -540,6 +609,11 @@ public sealed class ChannelManager
         if (channels.Count == 0)
         {
             return ChannelSaveResult.Fail(ChannelValidationError.NotFound);
+        }
+
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
         }
 
         var changed = false;
@@ -557,7 +631,7 @@ public sealed class ChannelManager
             return ChannelSaveResult.Success(channels[0]);
         }
 
-        _ = _persistence.SaveSnapshotAsync();
+        QueueSnapshotSave();
         Changed?.Invoke(this, EventArgs.Empty);
         return ChannelSaveResult.Success(channels[0]);
     }
@@ -572,6 +646,11 @@ public sealed class ChannelManager
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
+
+        if (_persistence.IsWriteBlocked)
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
 
         var channels = ResolveModifiable(ids);
         if (channels.Count == 0)
@@ -590,7 +669,10 @@ public sealed class ChannelManager
             .Where(channel => !removedIds.Contains(channel.Id))
             .ToList();
         _library.Replace(remaining);
-        await FlushQuietlyAsync(cancellationToken).ConfigureAwait(true);
+        if (!await FlushAndReportAsync(cancellationToken).ConfigureAwait(true))
+        {
+            return ChannelSaveResult.Fail(ChannelValidationError.SaveFailed);
+        }
 
         foreach (var thumbnail in thumbnails)
         {
@@ -854,20 +936,20 @@ public sealed class ChannelManager
 
     private int NextSortOrder() => ChannelRanking.NextRank(_library);
 
-    private async Task FlushQuietlyAsync(CancellationToken cancellationToken)
+    /// <summary>Waits for the snapshot and reports whether the newest state reached the disk.</summary>
+    private async Task<bool> FlushAndReportAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await _persistence.FlushAsync(cancellationToken).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The failure is already recorded by ChannelLibraryPersistence.LastError.
-        }
+        await _persistence.FlushAsync(cancellationToken).ConfigureAwait(true);
+        return !_persistence.HasUnsavedChanges && _persistence.LastError is null;
+    }
+
+    /// <summary>
+    /// Queues a snapshot from a synchronous command. The queue records any failure for the
+    /// unsaved-changes banner instead of throwing into the UI thread.
+    /// </summary>
+    private void QueueSnapshotSave()
+    {
+        _ = _persistence.SaveSnapshotAsync();
     }
 
     private static string? TrimToNull(string? value) =>

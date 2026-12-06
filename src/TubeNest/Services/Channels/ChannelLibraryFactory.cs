@@ -9,8 +9,9 @@ namespace TubeNest.Services.Channels;
 /// </summary>
 /// <remarks>
 /// An existing but empty library is respected and never re-seeded, because the user may
-/// simply have removed every channel. Creating the library never writes to disk; only an
-/// actual later change is persisted.
+/// simply have removed every channel. Sample data is only a replacement for a genuinely
+/// missing file: a recovered or failed load always starts empty so fictional channels can
+/// never hide a data problem. Creating the library never writes to disk.
 /// </remarks>
 public static class ChannelLibraryFactory
 {
@@ -27,6 +28,14 @@ public static class ChannelLibraryFactory
             return library;
         }
 
+        // A file that existed but could not be read (Recovered/Failed) must never be replaced
+        // by sample data in the user's mind or on the next save. Only a truly missing file (or
+        // an unknown custom store) may use the development samples.
+        if (store.LastLoadStatus is not (StoreLoadStatus.Missing or StoreLoadStatus.Unknown))
+        {
+            return library;
+        }
+
 #if DEBUG
         if (useSeedData)
         {
@@ -34,8 +43,6 @@ public static class ChannelLibraryFactory
             // then only into the development data folder.
             library.Replace(DevSeedData.CreateChannels());
         }
-#else
-        _ = useSeedData;
 #endif
 
         return library;
