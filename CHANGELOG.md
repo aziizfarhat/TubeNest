@@ -8,40 +8,30 @@ TubeNest has not published a tagged GitHub release yet. The version in
 `Directory.Build.props` is the single source for the application, the Windows manifest,
 the About window, the installer metadata and the archive names.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-06
 
-### Added
-
-- Explicit load health for every persisted document. `channels.json` or `categories.json`
-  that exists but cannot be read now blocks the main window with a localized recovery screen
-  (Retry, Open data folder, Quit) instead of silently starting empty. Nothing is overwritten
-  before a successful retry, and a best-effort `.bak` copy is kept beside an unreadable file.
-- Up to three bounded read retries with a short delay, so a transient lock no longer looks like
-  a corrupt file.
-- A persistent "Changes are not saved" banner with a Retry action, and a close warning offering
-  Retry or Quit anyway. Library, category and settings writes share the same observable state.
-- A shared `SerializedSaveQueue<T>` with ordered and coalescing modes, `LastError`,
-  `HasUnsavedChanges`, state notifications and shutdown flushing.
-- `FireAndForget` logs an unexpected background exception to `tubenest.log` and shows a
-  localized error notification instead of leaving an unobserved task.
-
-### Changed
-
-- Failed channel and category loads never activate persistence; settings and credentials fall
-  back to defaults in memory with a non-blocking notice and never overwrite the unreadable file.
-- A recovered or failed load never falls back to Debug sample data.
-- Channel writes now report `SaveFailed` and keep the change in memory for retry. An old avatar
-  is only deleted after the new state reached the disk.
-- Each queued channel save captures a deep copy on the UI thread, so a later edit cannot change
-  what an earlier write stores.
-- JSON stores and the ZIP exporter call `Flush(flushToDisk: true)` before the replacing move,
-  so a power loss cannot publish a truncated file.
-- The twelve catalogs add the storage recovery, unsaved-changes and notification strings.
+Data-safety patch. No new features and no behaviour change on a healthy data folder.
 
 ### Fixed
 
-- Silent data loss when a load or save failed: unreadable files are preserved, failures stay
-  observable, and no empty library replaces a file that was not actually read.
+- An unreadable `channels.json` or `categories.json` no longer starts an empty library. The app
+  shows a localized recovery dialog (Retry, Open data folder, Quit) and writes nothing until the
+  file can be read; a best-effort `.bak` copy is kept beside the unreadable file.
+- Failed saves no longer disappear. A persistent "Changes are not saved" banner offers Retry,
+  and closing offers Retry or Quit anyway.
+- A replaced avatar file is deleted only after the new channel state reached the disk.
+- Each queued channel write stores a deep copy captured before it was enqueued, so a later edit
+  cannot change an earlier save.
+- JSON stores and the ZIP exporter flush to disk before the replacing move.
+- Unexpected background exceptions are logged without data or secrets and raised as a localized
+  notification.
+
+### Notes
+
+- The external macOS Apple silicon review is recorded exactly as reported in
+  [`docs/PLATFORMS.md`](docs/PLATFORMS.md): SDK 10.0.401, build succeeded, 1501/1501 tests passed
+  on a revision before the data-safety tests, and the application started. It is not a full
+  manual QA pass.
 
 ## [0.2.0] - 2026-12-05
 

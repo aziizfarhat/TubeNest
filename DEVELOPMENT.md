@@ -1,6 +1,6 @@
 # Development status — TubeNest
 
-Last updated: 2026-12-06 · Version: 0.2.0 · **Current phase: data-safety pass complete (load health, save-failure reporting, shared save queue, recovery screen); release not tagged, pushed or published**
+Last updated: 2026-12-06 · Version: 0.2.1 · **Current phase: 0.2.1 data-safety patch release prepared; release not tagged, pushed or published**
 
 ## Environment
 
@@ -469,7 +469,7 @@ outside any target), so a `finally` block clears the visual feedback in every ca
       ICO is committed so normal builds need no Windows-only tooling. Linux icon sets and the macOS
       `.icns` bundle remain Phase 10 work.
 - [x] Localized **About** window reached from the sidebar footer next to Settings: `logo_name.png`,
-      app name and tagline, assembly version (currently 0.2.0), Debug/Release configuration, .NET, Avalonia and
+      app name and tagline, assembly version (currently 0.2.1), Debug/Release configuration, .NET, Avalonia and
       OS descriptions, data-folder path, "GitHub repository", "Open data folder",
       "Copy diagnostic info", the local-storage/privacy note, the non-affiliation notice and
       Avalonia/.NET credits. Escape closes it. `AppInfo.RepositoryUrl` is the single URL constant,
@@ -676,7 +676,7 @@ Root causes were confirmed by code reading and are now pinned by regression test
   the Phase 9a diagnostics work.
 
 **Sidebar brand.** The logo is no longer repeated in the sidebar header. The header shows
-"TubeNest" with `AppInfo.DisplayVersion` (`v0.2.0`) directly below in the muted `caption` style,
+"TubeNest" with `AppInfo.DisplayVersion` (`v0.2.1`) directly below in the muted `caption` style,
 read from the assembly so there is one source of truth. The footer no longer shows a second
 version. The logo remains the window and executable icon and the About window artwork.
 
@@ -1079,9 +1079,9 @@ runtimes, documents the distribution methods and records exactly what was and wa
 ### One version source
 
 `Directory.Build.props` is now the only place that defines the product version (currently
-`0.2.0`):
+`0.2.1`):
 
-- `$(Version)` drives `AssemblyVersion` (`0.2.0.0`), `FileVersion` and the informational version.
+- `$(Version)` drives `AssemblyVersion` (`0.2.1.0`), `FileVersion` and the informational version.
 - `app.manifest.template` is copied to `obj/<config>/<tfm>/app.manifest` by the
   `GenerateTubeNestAppManifest` target and stamped with `$(AssemblyVersion)`; the committed
   `app.manifest` with a hardcoded version was removed.
@@ -1615,7 +1615,7 @@ selector again. The change reuses the existing chrome icon catalog and test infr
 | macOS signing and notarization not implemented | `build-macos-app.sh` ad-hoc signs the bundle; it does not use a Developer ID, a hardened runtime or `notarytool`. Gatekeeper behavior on a real Mac is unverified. |
 | Release workflow not executed | `.github/workflows/release.yml` was syntax-validated with PyYAML but has not run on GitHub; the draft release path is untested. |
 | License is noncommercial | TubeNest is public source code under PolyForm Noncommercial 1.0.0, not OSI open source. Commercial use is not permitted. Forks must keep `LICENSE` and its `Required Notice:` line. |
-| Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.2.0. Refresh it manually if the project is published. |
+| Screenshots are from Phase 8 | The headless test host cannot capture a real desktop window, so `docs/screenshots/` was not regenerated for 0.2.1. Refresh it manually if the project is published. |
 | Accessibility scope | Keyboard, automation names and contrast are covered by headless tests. DPI scaling and actual screen-reader announcements were not verified with a real accessibility bridge. |
 
 ## Architecture decisions (Phase 1)
@@ -1918,10 +1918,70 @@ before it was changed.
   snapshot (tests assert it). The shared queue keeps ordered mode as the default; coalescing is
   available but not used by the normal service paths.
 
+## Release 0.2.1 — data-safety patch (DONE)
+
+A patch release for the data-safety work above. It adds no product features and no refactor. The
+version is `0.2.1` in the single source; the changelog records the user-visible fixes only.
+
+- [x] **Version.** `Directory.Build.props` is `0.2.1`; assembly, file and informational versions,
+      the generated Windows manifest, `AppInfo`/sidebar/About, the installer metadata, the macOS
+      `Info.plist` and the archive names all derive from it. No current-version literal remains
+      outside the historical changelog and development notes.
+- [x] **Changelog.** `[0.2.1] - 2026-12-06` replaces `[Unreleased]` and is factual and short.
+- [x] **Verification.** Debug and Release builds have 0 warnings and 0 errors; 1519 Debug and 1512
+      Release tests passed; no vulnerable NuGet packages; secret and Release-only string scans are
+      clean.
+- [x] **Packaging.** Four self-contained archives, the Windows installer and `SHA256SUMS` were
+      produced under git-ignored `artifacts/releases/`. Every archive contains the executable,
+      `README.md`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`; Linux adds `.desktop`, `install.sh`
+      and the hicolor icons; the macOS raw zips add `README-macOS.txt`. ZIP entries use forward-slash
+      names, and `publish.ps1` rejects backslash entries so extraction keeps the folder structure.
+      Each published `TubeNest.dll`
+      embeds all twelve catalogs, contains no `DevSeedData`, `Sample data`, `sampleBadge` or
+      `PseudoLocalization` string, and no publish folder contains `secrets.json`.
+- [x] **Windows smoke test.** The published `win-x64` executable ran with an isolated
+      `TUBENEST_DATA_DIR`: process alive, log line `TubeNest 0.2.1 starting`, icon 32×32, notices
+      present. The real `%APPDATA%\TubeNest` profile was not opened.
+- [x] **macOS `Info.plist`.** `build-macos-app.sh --no-sign` assembled a `0.2.1` `TubeNest.app` from
+      the `osx-arm64` publish folder with Git Bash on Windows. `Info.plist` reports
+      `CFBundleShortVersionString` and `CFBundleVersion` `0.2.1`, bundle id
+      `io.github.aziizfarhat.tubenest`, minimum macOS `15.0`, executable `TubeNest` and icon
+      `TubeNest.icns`. The bundle was not launched.
+- [x] **Installer.** Inno Setup 6.7.3 built `TubeNest-0.2.1-win-x64-setup.exe` with `ProductVersion`
+      `0.2.1`. A silent test installed `0.2.0` into a temporary folder, upgraded it to `0.2.1`
+      (executable `0.2.0.0` → `0.2.1.0`, uninstall entry `0.2.1`), smoke-tested the upgraded
+      installation with isolated data, and uninstalled it; the executable, Start Menu shortcut and
+      uninstall registry entry were removed. The real `%APPDATA%\TubeNest` profile was byte-for-byte
+      unchanged. `0.2.1` was then installed at the default per-user location.
+- [x] **Docs.** README, DEVELOPMENT.md, docs/QA.md, docs/ACCEPTANCE.md and docs/PLATFORMS.md were
+      updated to 0.2.1; scripts already read the version from `Directory.Build.props`.
+
+### Archives produced on 2026-12-06 (0.2.1)
+
+| Archive | Size | SHA-256 |
+|---|---|---|
+| `TubeNest-0.2.1-win-x64.zip` | 47.9 MiB | `cf319da77b478c5c00c0da7fa14f64a13542da8c7883747a13d687d05ab43d43` |
+| `TubeNest-0.2.1-linux-x64.tar.gz` | 46.1 MiB | `e7b4a3db670c382015eaeed948c30c8bb6b32bc8afffbd703d748f8a451fbb35` |
+| `TubeNest-0.2.1-osx-x64.zip` | 47.7 MiB | `38de8dddc62c8e40f0e7e8c96e7f02343198c49854b38f2b2f657b9a53d161df` |
+| `TubeNest-0.2.1-osx-arm64.zip` | 45.6 MiB | `83bb0e38a2a221028ac9dab76d891bb550d8fcc09a405735dbd46821bec26aa4` |
+| `TubeNest-0.2.1-win-x64-setup.exe` | 36.3 MiB | `a146a4c89607082052bfd840807d55eb3ae260b4b04d797878aee6e7157ce4d1` |
+
+Smoke test output:
+
+```
+Version       : 0.2.1
+Alive         : True
+Log           : ... [startup] TubeNest 0.2.1 starting (PID ...)
+Icon          : 32x32
+Notices       : True
+```
+
+`artifacts/releases` contains only the 0.2.1 set. Nothing was tagged, pushed or published.
+
 ## Next steps
 
-The product work and the 0.2.0 release pass are complete. What remains is validation on real
-hardware and the explicit owner decision to publish:
+The product work, the 0.2.0 release and the 0.2.1 data-safety patch are complete. What remains
+is validation on real hardware and the explicit owner decision to publish:
 
 1. Launch the Linux `tar.gz` and run `install.sh` on a real desktop; follow the manual checklist
    in `docs/PLATFORMS.md` and move Linux out of “unverified”.
@@ -1940,8 +2000,8 @@ hardware and the explicit owner decision to publish:
 8. If releasing, commit the final tree, then create the annotated tag and push it deliberately:
 
    ```powershell
-   git tag -a v0.2.0 -m "TubeNest 0.2.0"
-   git push origin v0.2.0
+   git tag -a v0.2.1 -m "TubeNest 0.2.1"
+   git push origin v0.2.1
    ```
 
    The tag must match `Directory.Build.props`. The release workflow then rebuilds the four RIDs on

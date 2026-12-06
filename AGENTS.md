@@ -6,7 +6,7 @@ They are intentionally short and binding; details live in `DEVELOPMENT.md`.
 ## Project facts
 
 - Name: **TubeNest** — "Your Personal YouTube Channel Library"
-- Version: `0.2.0`
+- Version: `0.2.1`
 - License: **PolyForm Noncommercial 1.0.0**. Free for noncommercial use; commercial use is
   not permitted. `LICENSE` at the repository root is the only authoritative text, and every
   copy must keep its `Required Notice:` line.

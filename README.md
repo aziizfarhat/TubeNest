@@ -4,7 +4,7 @@
   <img src="src/TubeNest/Assets/logo_name.png" alt="TubeNest" width="220">
 </p>
 
-**Your Personal YouTube Channel Library** — version **0.2.0** · [Changelog](CHANGELOG.md) ·
+**Your Personal YouTube Channel Library** — version **0.2.1** · [Changelog](CHANGELOG.md) ·
 [PolyForm Noncommercial 1.0.0](LICENSE)
 
 **License:** public source code, free for noncommercial use. Commercial use is not permitted.
@@ -32,7 +32,7 @@ everything on your own machine.
 
 > The screenshots show the Phase 8 interface. The sidebar brand now shows the version under the
 > "TubeNest" title and the logo remains the window and executable icon. The headless test host
-> cannot capture a real desktop window, so the screenshots were not regenerated for 0.2.0;
+> cannot capture a real desktop window, so the screenshots were not regenerated for 0.2.1;
 > refresh them manually if you publish the project.
 
 ## What it is — and what it is not
@@ -214,8 +214,8 @@ To **build** from source:
 
 ### Windows (portable ZIP — primary)
 
-1. Download `TubeNest-0.2.0-win-x64.zip` and extract it. The archive contains a
-   `TubeNest-0.2.0-win-x64` folder.
+1. Download `TubeNest-0.2.1-win-x64.zip` and extract it. The archive contains a
+   `TubeNest-0.2.1-win-x64` folder.
 2. Run `TubeNest.exe` from that folder. No installer and no .NET installation are needed.
 3. Keep the whole folder together: the executable, DLLs and runtime files belong side by side.
 
@@ -224,8 +224,8 @@ protected your PC” on first launch. Choose **More info → Run anyway** only i
 archive from a source you trust, or verify `SHA256SUMS` first:
 
 ```powershell
-Get-FileHash .\TubeNest-0.2.0-win-x64.zip -Algorithm SHA256
-Get-FileHash .\TubeNest-0.2.0-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\TubeNest-0.2.1-win-x64.zip -Algorithm SHA256
+Get-FileHash .\TubeNest-0.2.1-win-x64-setup.exe -Algorithm SHA256
 ```
 
 For a signed release, sign `TubeNest.exe` and the optional installer with an Authenticode
@@ -233,7 +233,7 @@ certificate before distribution. Signing is not configured in this repository.
 
 #### Windows installer (second method)
 
-Download `TubeNest-0.2.0-win-x64-setup.exe` if you prefer a normal Windows install.
+Download `TubeNest-0.2.1-win-x64-setup.exe` if you prefer a normal Windows install.
 
 - **Per-user by default.** The installer uses `PrivilegesRequired=lowest` and installs under
   `%LOCALAPPDATA%\Programs\TubeNest`; the wizard also offers an elevation option for an
@@ -255,7 +255,7 @@ Silent install and uninstall (useful for scripted deployment):
 
 ```powershell
 # Install into a chosen folder; /LANG=en keeps the log in English.
-.\TubeNest-0.2.0-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /DIR="$env:LOCALAPPDATA\Programs\TubeNest" /LOG="$env:TEMP\tubenest-install.log"
+.\TubeNest-0.2.1-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /DIR="$env:LOCALAPPDATA\Programs\TubeNest" /LOG="$env:TEMP\tubenest-install.log"
 
 # Uninstall silently; user data in %APPDATA%\TubeNest is kept.
 & "$env:LOCALAPPDATA\Programs\TubeNest\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="$env:TEMP\tubenest-uninstall.log"
@@ -269,11 +269,11 @@ and an elevated all-users install.
 
 ### Linux (tar.gz — primary)
 
-1. Download `TubeNest-0.2.0-linux-x64.tar.gz` and extract it:
+1. Download `TubeNest-0.2.1-linux-x64.tar.gz` and extract it:
 
    ```bash
-   tar -xzf TubeNest-0.2.0-linux-x64.tar.gz
-   cd TubeNest-0.2.0-linux-x64
+   tar -xzf TubeNest-0.2.1-linux-x64.tar.gz
+   cd TubeNest-0.2.1-linux-x64
    ```
 
 2. Make the executable runnable. Archives built on Windows may lose the executable bit:
@@ -307,9 +307,9 @@ On a Mac, assemble a bundle from a repository checkout and a raw publish folder:
 
 ```bash
 ./scripts/build-macos-app.sh \
-  --publish-dir /path/to/TubeNest-0.2.0-osx-arm64 \
+  --publish-dir /path/to/TubeNest-0.2.1-osx-arm64 \
   --output /path/to/output \
-  --version 0.2.0
+  --version 0.2.1
 ```
 
 The script creates `TubeNest.app` with `Info.plist`, the published runtime, `README.md`,
@@ -416,7 +416,7 @@ automatic publishing. The workflow has been syntax-validated but has not run on 
 
 ### Version
 
-`0.2.0` is defined once in `Directory.Build.props` as `$(Version)`. Assembly, file and
+`0.2.1` is defined once in `Directory.Build.props` as `$(Version)`. Assembly, file and
 informational versions, the generated Windows manifest, `AppInfo.DisplayVersion`, the sidebar,
 the About window, installer metadata and archive names all derive from it. `AppInfoTests` and the
 smoke test fail if the displayed version and the build version diverge.
@@ -589,7 +589,7 @@ archive and credited in the About window. The packages are used unmodified.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — release notes for `0.1.0` and `0.2.0`
+- [CHANGELOG.md](CHANGELOG.md) — release notes for `0.1.0`, `0.2.0` and `0.2.1`
 - [DEVELOPMENT.md](DEVELOPMENT.md) — phase status, build/test results, decisions, known issues
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — the 28 acceptance checks and their evidence
 - [docs/QA.md](docs/QA.md) — coverage matrix, robustness and performance measurements

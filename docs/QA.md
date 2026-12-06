@@ -1,6 +1,6 @@
 # TubeNest — Quality assurance (Phase 9b, Phase 10 and data safety)
 
-Last updated: 2026-12-06 · Version: 0.2.0
+Last updated: 2026-12-06 · Version: 0.2.1
 
 This document records what is tested, what is deliberately not tested, how the application
 behaves when the environment fails, and the measurements taken on the synthetic large library.
@@ -26,10 +26,11 @@ replaced by deterministic fakes.
 |---|---|
 | Version flow from `Directory.Build.props` to assembly, file, manifest, About and archives | `AppInfoTests` and the smoke test pass |
 | All four self-contained Release publishes | Succeeded on Windows for `win-x64`, `linux-x64`, `osx-x64`, `osx-arm64` |
-| Archive contents | `README.md`, `LICENSE` and notices in every archive; Linux also has `.desktop`, icons and `install.sh`; macOS has `README-macOS.txt` |
+| Archive contents | `README.md`, `LICENSE` and notices in every archive; Linux also has `.desktop`, icons and `install.sh`; macOS has `README-macOS.txt`; ZIP entries use `/` separators (verified, with a guard in `publish.ps1`) |
 | `SHA256SUMS` | Generated and matches the four archives plus the Windows installer |
-| Windows runtime smoke test | Process alive; startup log matches `0.2.0`; icon 32×32; notices present |
-| Windows installer | Inno Setup 6.7.3 built the setup executable; silent install (temporary and default per-user path), isolated smoke test, install-over, silent uninstall, shortcut/registry cleanup and unchanged real `%APPDATA%\TubeNest` verified |
+| Windows runtime smoke test | Process alive; startup log matches `0.2.1`; icon 32×32; notices present |
+| macOS `Info.plist` | Bundle id, version `0.2.1`, minimum macOS `15.0`, executable and icon checked by assembling `osx-arm64` with `--no-sign` on Windows; not launched |
+| Windows installer | Inno Setup 6.7.3 built the setup executable with `ProductVersion` `0.2.1`; silent temp install of `0.2.0`, upgrade to `0.2.1`, isolated smoke test, silent uninstall, shortcut/registry cleanup, unchanged real `%APPDATA%\TubeNest`, then a default per-user `0.2.1` install |
 | Release-only content | No `DevSeedData`, `Sample data`, `sampleBadge` or `PseudoLocalization` test code in the Release or published assemblies; no `secrets.json` in publish output. (The three-letter `qps` code is not used as a scan token because it collides with random bytes in the embedded logo images.) |
 | Secrets scan | No API-key or private-key patterns in published application files; only obvious test fixtures appear in the test assembly |
 | Linux runtime and `install.sh` | **Not verified** |

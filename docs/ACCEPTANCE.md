@@ -1,8 +1,8 @@
-# Acceptance criteria — TubeNest 0.2.0
+# Acceptance criteria — TubeNest 0.2.1
 
-Last updated: 2026-12-05 · Version: 0.2.0 · Status: **final release pass complete; release not tagged, pushed or published**
+Last updated: 2026-12-06 · Version: 0.2.1 · Status: **data-safety patch release prepared; release not tagged, pushed or published**
 
-This document checks the 0.2.0 acceptance criteria from the master prompt against the repository.
+This document checks the 0.2.1 acceptance criteria from the master prompt against the repository.
 The master prompt lists **23 semicolon-separated criteria**. To make each one independently
 checkable, five composite items were split into separate rows, giving **28 rows**:
 
@@ -25,14 +25,14 @@ All other items map one-to-one. The original 23 items are covered without omissi
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-05 |
+| Date | 2026-12-06 |
 | Host | Windows 11 x64, .NET SDK 10.0.401 |
 | Debug build | `dotnet build TubeNest.sln --no-incremental` — **0 warnings, 0 errors** |
-| Debug tests | `dotnet test TubeNest.sln` - **1501 passed, 0 failed, 0 skipped** |
+| Debug tests | `dotnet test TubeNest.sln` - **1519 passed, 0 failed, 0 skipped** |
 | Release build | `dotnet build TubeNest.sln -c Release --no-incremental` — **0 warnings, 0 errors** |
-| Release tests | `dotnet test TubeNest.sln -c Release` - **1494 passed, 0 failed, 0 skipped** |
+| Release tests | `dotnet test TubeNest.sln -c Release` - **1512 passed, 0 failed, 0 skipped** |
 | Publish | All four RIDs published from Windows; archives and `SHA256SUMS` produced |
-| Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.2.0 starting`, icon 32×32, notices present |
+| Windows smoke test | Process stayed alive, startup log contained `TubeNest 0.2.1 starting`, icon 32×32, notices present |
 
 The 7-test difference between Debug and Release is expected: Debug-only seed tests are compiled
 out of Release. No test is skipped in either configuration.
@@ -41,7 +41,7 @@ out of Release. No test is skipped in either configuration.
 
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
-| 1 | App named **TubeNest** showing version **0.2.0** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.2.0`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
+| 1 | App named **TubeNest** showing version **0.2.1** | **Met** | `Directory.Build.props` defines `$(Version)` once; `Infrastructure/AppInfo.cs` reads it; sidebar and About show `v0.2.1`; `AppInfoTests.cs`, `AboutViewModelTests.cs`; the Windows smoke test matches the startup log against the MSBuild version. |
 | 2 | C# + Avalonia + clean MVVM | **Met** | `src/TubeNest/TubeNest.csproj` (`net10.0`, Avalonia 12.1.6), `App.axaml`, `ViewModels/`, `Views/`, a single composition root in `Infrastructure/CompositionRoot.cs`; no service locator outside the documented localization host. Build is warning-free. |
 | 3 | English default, French and Arabic available; L2 adds Italian, German, Spanish, Brazilian Portuguese, Russian and Ukrainian; L3 adds Japanese, Simplified Chinese and Korean | **Met, with caveat** | `Resources/Languages/` holds twelve catalogs: `en`, `fr`, `ar`, `it`, `de`, `es`, `pt-BR`, `ru`, `uk`, `ja`, `zh-CN` and `ko`. English has 419 keys; the three CJK catalogs have 409 because CLDR selects only `other` for their counted strings. `LanguageRegistry.cs` declares direction, plural rule, native name and a font fallback chain; `PluralRules.cs` implements CLDR categories; `LocalizationAuditTests.cs` checks key/placeholder parity, per-language plural completeness, non-empty values, the untranslated allow-list, mixed scripts adapted to CJK and brand names; `PluralBoundaryTests.cs`, `CultureSortingTests.cs`, `TextNormalizationTests.cs` and `ImeCompositionTests.cs` cover the L2/L3 behaviour; `LocalizationTests.cs`, `LanguageRegistryTests.cs` and `ShellTests.cs` prove live switching, fallback (including the deliberate Traditional Chinese fallback to English) and region resolution; `RtlLayoutTests.cs`, `RealLanguageLayoutTests.cs` and `CjkFontCoverageTests.cs` prove live mirroring, drop parity, minimum-size layouts and Windows glyph coverage. The nine catalogs added in passes L2 and L3 are machine-assisted and awaiting native review; this is stated in the README and the review CSV. |
 | 4 | 18 translated built-in categories | **Met (exceeded)** | The original master prompt asked for 18; the app now has **35** built-ins with names in all twelve shipped languages plus all 66 icon labels in every catalog. `BuiltInCategoriesTests.cs` asserts 35, unique IDs and the L2/L3 names; the localization audit covers the rest. |
@@ -67,24 +67,28 @@ out of Release. No test is skipped in either configuration.
 | 24 | Offline operation for local data | **Met** | `ChannelManagerTests.cs`, `ChannelDialogViewModelTests.cs`, `StartupPersistenceTests.cs`; the library opens, searches, edits, reorders, exports and imports with no network. `YouTubeServiceTests.cs` covers typed network failures without crashing. |
 | 25 | None of the excluded features | **Met** | A repository search for `TrayIcon`, `NotifyIcon`, `LastVisited`, `ViewingHistory`, `Reminder`, `BackgroundMonitor`, `OAuth` and `Login` in `src/` returns no matches. The data models contain no history or last-visited fields, and the app has no background monitor, tray icon or Google login. |
 | 26 | Publish configs for all four targets | **Met, with caveat** | Four `.pubxml` profiles, `scripts/publish.ps1`, `scripts/publish.sh`, and `.github/workflows/release.yml`. All four RIDs published successfully on Windows. Only the Windows build was launched; Linux and macOS runtime behavior is unverified. |
-| 27 | Tests pass with no known blocking errors | **Met** | 1501 Debug / 1494 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.2.0. |
+| 27 | Tests pass with no known blocking errors | **Met** | 1519 Debug / 1512 Release passed, 0 failed, 0 skipped; builds have 0 warnings and 0 errors. Known limitations are documented in [DEVELOPMENT.md](../DEVELOPMENT.md#known-issues-and-limitations); none blocks 0.2.1. |
 | 28 | Platform support documented honestly | **Met** | [PLATFORMS.md](PLATFORMS.md), the README platform table and the DEVELOPMENT known-issues list state Windows as manually verified and Linux/macOS as build-only and unverified. Packaging and signing limits are explicit. |
 
 ## Packaging verification
 
-### Produced on 2026-12-05
+### Produced on 2026-12-06
 
 | Archive | Size | SHA-256 |
 |---|---|---|
-| `TubeNest-0.2.0-win-x64.zip` | 47.84 MiB | `2a01d80e33307fa6324a745f201506179a2706ff12cb92b1f3f01e5e17ecec26` |
-| `TubeNest-0.2.0-linux-x64.tar.gz` | 46.04 MiB | `82e01394785269f1a4787bc0f407c3d63b2be0b9481a2c7b36d130c41cd4871f` |
-| `TubeNest-0.2.0-osx-x64.zip` | 47.67 MiB | `d3df40981c7c1bcb98bf59909c39f366ab0b1e0555a3b06bfc6ea109638e9868` |
-| `TubeNest-0.2.0-osx-arm64.zip` | 45.56 MiB | `08869f19b29d9cace9bc5908de0ae2b55459d96f98f60ee690e83f9510ea0b28` |
-| `TubeNest-0.2.0-win-x64-setup.exe` | 36.32 MiB | `49417dfffe4ecd7f47dbb1e4a236d9803806d71d40ed93ac2b170074722a7ec2` |
+| `TubeNest-0.2.1-win-x64.zip` | 47.9 MiB | `cf319da77b478c5c00c0da7fa14f64a13542da8c7883747a13d687d05ab43d43` |
+| `TubeNest-0.2.1-linux-x64.tar.gz` | 46.1 MiB | `e7b4a3db670c382015eaeed948c30c8bb6b32bc8afffbd703d748f8a451fbb35` |
+| `TubeNest-0.2.1-osx-x64.zip` | 47.7 MiB | `38de8dddc62c8e40f0e7e8c96e7f02343198c49854b38f2b2f657b9a53d161df` |
+| `TubeNest-0.2.1-osx-arm64.zip` | 45.6 MiB | `83bb0e38a2a221028ac9dab76d891bb550d8fcc09a405735dbd46821bec26aa4` |
+| `TubeNest-0.2.1-win-x64-setup.exe` | 36.3 MiB | `a146a4c89607082052bfd840807d55eb3ae260b4b04d797878aee6e7157ce4d1` |
 
 `artifacts/releases/SHA256SUMS` contains the same five hashes. The archives are git-ignored and
-were not committed. These are the final `0.2.0` archives; the earlier `0.1.0` set was removed
-from `artifacts/releases` before this publish.
+were not committed. `artifacts/releases` contains only the `0.2.1` set; the earlier `0.2.0`
+archives were removed before this publish.
+
+Every ZIP entry name uses a forward slash (`/`), the separator the format requires. `publish.ps1`
+writes the entries explicitly and rejects an archive that contains a backslash, so macOS and Linux
+extraction keeps the `TubeNest-0.2.1-<rid>` folder structure instead of flattening it.
 
 ### Windows x64 — verified
 
@@ -92,7 +96,7 @@ from `artifacts/releases` before this publish.
   smoke-tested.
 - `scripts/smoke-test.ps1` launched the published executable with an isolated
   `TUBENEST_DATA_DIR`, confirmed the process stayed alive, found the startup line
-  `TubeNest 0.2.0 starting (PID …)`, extracted a 32×32 application icon, and found
+  `TubeNest 0.2.1 starting (PID …)`, extracted a 32×32 application icon, and found
   `THIRD-PARTY-NOTICES.txt`.
 - The real desktop window, visual layout and DPI scaling remain the owner's manual check. The
   smoke test deliberately does not claim to replace it.
@@ -101,7 +105,7 @@ from `artifacts/releases` before this publish.
 
 - Cross-published successfully on Windows; the `tar.gz` contains the executable, `README.md`,
   `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `tubenest.desktop`, `install.sh` and hicolor icons from
-  16 to 512 px.
+  16 to 512 px. The archive contents were listed and checked after publishing.
 - The executable bit is lost when the archive is built on Windows, so the README documents
   `chmod +x TubeNest install.sh`.
 - Not launched on a Linux desktop; `install.sh` and the `.desktop` entry are unverified.
@@ -110,28 +114,33 @@ from `artifacts/releases` before this publish.
 
 - Both RIDs cross-published successfully. On Windows the archives are raw publish folders plus
   `README-macOS.txt`; they are not `.app` bundles.
-- `scripts/build-macos-app.sh --no-sign` was run with Git Bash on Windows against the `0.2.0`
+- `scripts/build-macos-app.sh --no-sign` was run with Git Bash on Windows against the `0.2.1`
   `osx-arm64` publish folder to validate the assembly logic. The resulting bundle contained
-  `Info.plist` (bundle id
-  `io.github.aziizfarhat.tubenest`, version `0.2.0`, minimum macOS `15.0`, executable `TubeNest`,
-  icon `TubeNest.icns`), the runtime, `README.md`, `LICENSE` and the notices.
+  `Info.plist` (bundle id `io.github.aziizfarhat.tubenest`, version `0.2.1`, minimum macOS `15.0`,
+  executable `TubeNest`, icon `TubeNest.icns`), the runtime, `README.md`, `LICENSE` and the notices.
 - The native `sips`/`iconutil` icon generation, ad-hoc signing and Gatekeeper behavior require a
   Mac and remain unverified. Notarization and Developer ID signing are documented future work.
+- An external reviewer built, tested and started the project on Apple silicon with SDK 10.0.401.
+  The report is recorded exactly in [PLATFORMS.md](PLATFORMS.md): 1501/1501 tests passed on a
+  revision from before the data-safety tests. It is not a full manual QA pass.
 
 ### Optional Windows installer — verified silently
 
 `packaging/windows/TubeNest.iss` and `scripts/build-installer.ps1` were compiled with Inno Setup
-6.7.3 into `TubeNest-0.2.0-win-x64-setup.exe`. The installer is per-user by default, offers an
+6.7.3 into `TubeNest-0.2.1-win-x64-setup.exe`. The installer is per-user by default, offers an
 elevation option, creates a Start Menu shortcut and an unchecked desktop shortcut, shows the full
-`LICENSE`, registers an uninstaller and never deletes `%APPDATA%\TubeNest`.
+`LICENSE`, registers an uninstaller and never deletes `%APPDATA%\TubeNest`. Its `ProductVersion`
+metadata is `0.2.1`.
 
-The silent test installed into a temporary folder and into the default
-`%LOCALAPPDATA%\Programs\TubeNest` path, smoke-tested the installed executable with an isolated
-`TUBENEST_DATA_DIR`, installed over the previous copy, uninstalled silently, and checked that the
-Start Menu shortcut, files and uninstall entry were removed while the real `%APPDATA%\TubeNest`
-profile was unchanged. The portable ZIP remains the primary method. The
-wizard's visual layout, SmartScreen on a fresh machine and an elevated all-users install were not
-verified.
+The silent test installed `0.2.0` into a temporary folder, installed `0.2.1` over it, verified the
+executable version changed from `0.2.0.0` to `0.2.1.0`, smoke-tested the upgraded installation
+with an isolated `TUBENEST_DATA_DIR`, uninstalled silently, and checked that the executable,
+Start Menu shortcut and uninstall registry entry were removed. The real `%APPDATA%\TubeNest`
+profile was byte-for-byte unchanged throughout. `0.2.1` was then installed at the default
+per-user `%LOCALAPPDATA%\Programs\TubeNest` path; the profile stayed unchanged.
+
+The portable ZIP remains the primary method. The wizard's visual layout, SmartScreen on a fresh
+machine and an elevated all-users install were not verified.
 
 ## What remains unverified
 

@@ -38,6 +38,7 @@ foreach ($rid in $RuntimeIdentifier) {
     }
 }
 
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $versionJson = (& dotnet msbuild $project -getProperty:Version -getProperty:AssemblyVersion) -join "`n"
@@ -74,6 +75,34 @@ function Write-Utf8NoBom {
 
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($Path, $Text, $utf8)
+}
+
+# ZipFile::CreateFromDirectory stores backslash separators on Windows, which macOS and
+# Linux unzip treat as literal filename characters. Write standard forward-slash entries.
+function New-ZipArchive {
+    param(
+        [string]$SourceDirectory,
+        [string]$ArchivePath
+    )
+
+    $sourceRoot = (Resolve-Path -LiteralPath $SourceDirectory).Path.TrimEnd('\')
+    $baseName = Split-Path -Leaf $sourceRoot
+    $archive = [System.IO.Compression.ZipFile]::Open(
+        $ArchivePath,
+        [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        Get-ChildItem -LiteralPath $sourceRoot -Recurse -File | ForEach-Object {
+            $relativePath = $_.FullName.Substring($sourceRoot.Length + 1).Replace('\', '/')
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive,
+                $_.FullName,
+                "$baseName/$relativePath",
+                [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
 }
 
 Write-Host "TubeNest $version - publishing $($RuntimeIdentifier -join ', ')"
@@ -140,11 +169,18 @@ See README.md and docs/PLATFORMS.md. macOS support is build-only and unverified.
         }
     }
     else {
-        [System.IO.Compression.ZipFile]::CreateFromDirectory(
-            $stagingDir,
-            $archivePath,
-            [System.IO.Compression.CompressionLevel]::Optimal,
-            $true)
+        New-ZipArchive -SourceDirectory $stagingDir -ArchivePath $archivePath
+
+        $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+        try {
+            $badEntry = @($zipCheck.Entries | Where-Object { $_.FullName.Contains('\') })
+            if ($badEntry.Count -gt 0) {
+                throw "Archive $archiveName contains backslash path separators."
+            }
+        }
+        finally {
+            $zipCheck.Dispose()
+        }
     }
 
     $size = (Get-Item $archivePath).Length
